@@ -27,8 +27,9 @@ especificação de design.
 - **Desempenho**: divisão de código por rota (Mundo, Mods, Atividade e os gráficos carregam sob
   demanda); orçamento de tamanho do bundle da rota do Painel verificado no CI; uma biblioteca leve
   de séries temporais (por exemplo, uPlot) em vez de uma biblioteca de gráficos genérica e pesada.
-- **Componentes**: uma biblioteca sem estilo próprio e acessível (por exemplo, React Aria
-  Components ou Radix), encapsulada em `shared/ui`; a escolha final sai junto com o design.
+- **Componentes**: uma biblioteca sem estilo próprio e acessível, encapsulada em `shared/ui`.
+  Decidido no [ADR-0011](0011-shadcn-ui-tailwind.md): shadcn/ui (Radix) + Tailwind, com os tokens
+  do design.
 
 ## Opções consideradas
 
@@ -70,4 +71,4 @@ pastas novas, e não edições espalhadas.
 1. [ ] Criar `app/`, `routes/`, `features/` e `shared/`, com as regras de fronteira no lint.
 2. [ ] Implementar o cliente da API, o mapeamento de erros e o distribuidor de eventos SSE.
 3. [ ] Adicionar o orçamento de bundle e as verificações do axe ao CI.
-4. [ ] Escolher a biblioteca de componentes junto com a especificação de design.
+4. [x] Escolher a biblioteca de componentes junto com a especificação de design (ADR-0011).

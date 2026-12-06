@@ -200,7 +200,11 @@ liga.
 
 ## 6. Frontend
 
-([ADR-0007](adr/0007-frontend-spa-architecture.md))
+([ADR-0007](adr/0007-frontend-spa-architecture.md), [ADR-0011](adr/0011-shadcn-ui-tailwind.md);
+estrutura detalhada em [`folder-structure.md`](folder-structure.md))
+
+Componentes com **shadcn/ui** (Radix) + **Tailwind CSS v4**, usando os tokens `--dz-*` do design
+como fonte da verdade.
 
 ```
 apps/web/src/
@@ -305,8 +309,9 @@ recusa gravações e o Painel mostra o motivo.
 - `api` e `controller`: empacotados com tsup/esbuild em um arquivo cada; os módulos nativos
   (SQLite, argon2) ficam de fora e são instalados com `yarn workspaces focus --production`.
   Imagem base `node:<lts>-slim` (glibc, para evitar surpresas com módulos nativos no musl).
-- Publicação manual a partir da `main` (§12):
-  `git pull && docker compose -f deploy/compose.yaml up -d --build`.
+- Publicação manual, sempre de uma tag da `main` (§12, [ADR-0012](adr/0012-branches-and-releases.md)):
+  `git checkout vX.Y.Z && docker compose -f deploy/compose.yaml up -d --build`.
+- Fluxo: branch de trabalho → PR para a `develop` → PR de release para a `main` → tag.
 
 ## 11. Riscos e pontos a validar cedo
 
@@ -352,7 +357,10 @@ Podem mudar o desenho e devem ser conferidos antes ou durante as primeiras taref
 | [0008](adr/0008-sqlite-access-library.md) | Drizzle ORM sobre SQLite | Aceito (a confirmar num teste rápido) |
 | [0009](adr/0009-fake-game-container.md) | Contêiner de jogo falso para desenvolvimento e E2E | Substituído pelo 0010 |
 | [0010](adr/0010-environments-and-simulation.md) | Ambientes (sem homologação na VPS), simulação por fronteira e janela de validação em produção | Aceito |
+| [0011](adr/0011-shadcn-ui-tailwind.md) | shadcn/ui + Tailwind CSS, com os tokens do design | Aceito |
+| [0012](adr/0012-branches-and-releases.md) | Fluxo de branches (`develop` → `main`), revisão por PR e releases | Aceito |
 
-Continuam em aberto no PRD (§16) e não são decididos aqui: biblioteca de componentes (#7, junto com
-o design), proxy reverso compartilhado com outros serviços da VPS (#1), tempos limite (#3),
-detecção de nova versão (#4), "Criar backup agora" (#5) e domínio (#11).
+Continuam em aberto no PRD (§16) e não são decididos aqui: proxy reverso compartilhado com outros
+serviços da VPS (#1: o dashboard sobe com o próprio Caddy; se o home lab for público, os dois passam
+a usar um único proxy), tempos limite (#3), detecção de nova versão (#4), "Criar backup agora" (#5)
+e domínio (#11). As decisões que aparecem durante as tarefas estão no [backlog](backlog.md).

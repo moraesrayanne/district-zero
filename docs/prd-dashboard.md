@@ -360,9 +360,9 @@ Monorepo com workspaces:
 ## 12. Qualidade e entrega
 - **Gerenciador de pacotes:** Yarn 4 com workspaces e `nodeLinker: node-modules` (compatível com Vite, Vitest e Fastify). A versão do Yarn fica no próprio repositório (`yarn set version`, `.yarn/releases`, `yarnPath`) e não depende do Corepack, que deixou de vir com o Node a partir da versão 25. A versão do Node é fixada em `.nvmrc` e `engines`.
 - **Em cada pull request:** `yarn install --immutable`, lint, typecheck, testes (Vitest), build e busca de segredos (gitleaks).
-- **Branch `main` protegida:** sem push direto nem forçado. Só recebe pull requests com todas as verificações aprovadas.
+- **Branches `main` e `develop` protegidas:** sem push direto nem forçado, sem exceções. Todo trabalho, inclusive documentação, entra por PR na `develop`; a `main` só recebe o PR de release vindo da `develop` (ADR-0012).
 - **Antes do commit:** um hook local roda lint, typecheck e testes para encontrar erros cedo.
-- **Publicação:** manual, só a partir da `main` aprovada, por um comando na VPS (`git pull` e `docker compose up -d --build`) ou por um workflow acionado à mão. Não há deploy automático a cada merge, porque ele exigiria uma credencial do GitHub na VPS.
+- **Publicação:** manual, só a partir de uma tag da `main` aprovada, por um comando na VPS (`git checkout vX.Y.Z` e `docker compose up -d --build`) ou por um workflow acionado à mão. Não há deploy automático a cada merge, porque ele exigiria uma credencial do GitHub na VPS.
 - **Testes prioritários:** leitor e gravador de `.ini` e de `SandboxVars.lua`; regras de pendência e de trava; lista de operações do controller; um fluxo ponta a ponta com Playwright contra um contêiner de teste.
 - **Validação antes do uso real:** toda funcionalidade que grava arquivos é testada num contêiner de teste antes de operar no servidor real. Na Fase 1, a primeira gravação real é a instalação ou a remoção de um mod, feita com um backup recente disponível.
 
@@ -412,7 +412,7 @@ Mudanças no servidor que a implementação exige. Cada uma é feita na hora da 
 | 4 | Como detectar uma nova versão do jogo. | Comparar o `buildid` do `appmanifest` instalado com o mais recente informado pelo SteamCMD. Se não for viável, o alerta sai do MVP. |
 | 5 | Como acionar "Criar backup agora" com segurança (F3). | A definir. |
 | 6 | Fase da ação "Verificar atualizações" dos mods. | F1 ou F2. |
-| 7 | Biblioteca de componentes da interface. | Definir junto com o design. |
+| 7 | Biblioteca de componentes da interface. | Decidido: shadcn/ui + Tailwind (ADR-0011). |
 | 8 | Biblioteca de acesso ao SQLite. | A definir. |
 | 9 | Prazos de retenção: IP na Atividade, cópias de arquivo e amostras de métricas. | 90 dias, 20 cópias e 30 dias, respectivamente. |
 | 10 | Manter a política `unless-stopped` no contêiner do jogo. | Manter. |
