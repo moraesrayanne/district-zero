@@ -1,6 +1,7 @@
-# Backlog · rascunho da quebra de tarefas
+# Backlog · quebra de tarefas
 
-**Status:** Rascunho para revisão. Nada aqui vira issue antes de ser aprovado.
+**Status:** Aprovado em 2026-12-06. Cada tarefa vira uma issue escrita conforme o
+[guia das issues](issue-guide.md).
 **Base:** [PRD](prd-dashboard.md), [arquitetura](architecture.md), [ADRs](adr/),
 [estrutura de pastas](folder-structure.md) e o Specs do design.
 
@@ -266,6 +267,7 @@ Critérios de aceite 14, 15 e 16.
 
 ## 8. Próximos passos
 
-1. Revisar este rascunho: cortar, juntar, reordenar ou detalhar tarefas.
-2. Com o rascunho aprovado: criar labels, milestones, o Project e as issues (em português).
+1. ~~Revisar este rascunho.~~ Aprovado em 2026-12-06.
+2. Criar labels, milestones e o Project; depois as issues, um épico por vez, seguindo o
+   [guia das issues](issue-guide.md) e com o "ok" da mantenedora antes de criar cada épico.
 3. Começar pela F0.

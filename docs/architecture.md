@@ -128,6 +128,7 @@ apps/api/src/
     controller-client/    cliente HTTP do controller e o simulador (só fora de produção)
     steam/                cliente da Steam Web API
     files/                gravação atômica, cópias, restrição de caminhos
+    crypto/               cifragem do segredo TOTP (AES-256-GCM, chave do ambiente)
     clock/, events/, logger/, config/
 ```
 

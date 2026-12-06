@@ -33,7 +33,7 @@ e quando.
 - [PRD](docs/prd-dashboard.md): o que o produto faz e por quê.
 - [Arquitetura](docs/architecture.md) e [decisões (ADRs)](docs/adr/).
 - [Estrutura de pastas](docs/folder-structure.md).
-- [Backlog](docs/backlog.md): quebra de tarefas por fase (rascunho).
+- [Backlog](docs/backlog.md): quebra de tarefas por fase, e o [guia das issues](docs/issue-guide.md).
 
 ## Como contribuir
 Todo trabalho entra por **pull request para a branch `develop`**, revisado no GitHub. A `main` só

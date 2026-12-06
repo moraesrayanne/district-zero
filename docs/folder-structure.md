@@ -133,7 +133,7 @@ apps/api/src/
 │   ├── steam/                      cliente da Steam Web API
 │   ├── files/                      gravação atômica, cópias, restrição de caminhos
 │   ├── events/                     barramento de eventos interno
-│   ├── clock/ · logger/ · config/
+│   ├── crypto/ · clock/ · logger/ · config/
 │
 └── test/
     ├── fixtures/                   arquivos de exemplo sintéticos (ini, logs, respostas da Steam)
