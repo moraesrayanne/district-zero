@@ -108,7 +108,7 @@ apps/api/src/
     composition-root.ts   Liga os adaptadores aos módulos (injeção manual, sem contêiner de DI)
     http.ts               Instância do Fastify, plugins, tratamento de erros, hooks de autenticação
   modules/
-    auth/                 login, TOTP, códigos de recuperação, sessões, bloqueio, nova senha em ações sensíveis
+    auth/                 login, TOTP, sessões, bloqueio, nova senha em ações sensíveis
     server/               supervisor, máquina de estados, energia, jogadores
     mods/                 instalados, busca na Workshop, instalar e remover, proteções
     world/                esquema e valores do SandboxVars (F2)
@@ -158,7 +158,6 @@ Todos os horários são gravados em UTC e exibidos em `America/Sao_Paulo`.
 | Tabela | Uso |
 |---|---|
 | `users` | usuário, hash argon2, segredo TOTP cifrado, último passo TOTP aceito, `must_change_password`, contadores de bloqueio |
-| `recovery_codes` | códigos de uso único (hash), `used_at` |
 | `sessions` | hash do token, usuário, criação e último uso, IP, navegador, encerrada |
 | `activity` | data, autor (`NULL` = Sistema), ação, detalhes (JSON), IP (apagado após 90 d) |
 | `change_sets` | grupo de mudanças aplicado em um ciclo do servidor: `pending`, `applied`, `discarded`, `rolled_back` |
@@ -219,7 +218,8 @@ apps/web/src/
   routes/         rotas finas (caminhos em inglês): carregam dados e montam as funcionalidades
   features/
     auth/ panel/ power/ mods/ world/ activity/ account/ alerts/
-      api/          funções que chamam a API (sem React) e as chaves do cache
+      api.ts        funções que chamam a API (sem React)
+      keys.ts       chaves do cache do TanStack Query
       hooks/        hooks do TanStack Query e hooks de interface da funcionalidade
       components/   interface da funcionalidade
       utils/        funções puras (formatação, dados prontos para a tela)

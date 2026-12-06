@@ -72,7 +72,7 @@ já passa por lint, typecheck, testes, build, E2E e gitleaks, e nada entra na `m
 | F0-09 | Rulesets da `main` e da `develop` (ADR-0012): PR obrigatório, check obrigatório, sem force push, métodos de merge, **sem exceções** | infra | F0-07 | Push direto é recusado; PR sem CI verde não pode ser mergeado |
 | F0-10 | Dependabot (npm, GitHub Actions, Docker), apontando para a `develop`, com atualizações agrupadas | infra | F0-07 | O primeiro PR do Dependabot aponta para a `develop` |
 | F0-11 | Organização: template de PR, modelos de issue (tarefa, bug), labels, milestones e o Project | infra | F0-01 | Issue nova usa o modelo; o Project existe com as colunas |
-| F0-12 | `README` (inglês), `CONTRIBUTING` (fluxo do ADR-0012), `LICENSE` (MIT), `SECURITY.md` | docs | F0-01 | Arquivos na `develop` |
+| F0-12 | Completar o `README` (português: como rodar, scripts), `CONTRIBUTING` (português, fluxo do ADR-0012), `LICENSE` (MIT), `SECURITY.md` | docs | F0-01 | Arquivos na `develop` |
 | F0-13 | Docker: Dockerfiles em estágios (`web` → imagem do Caddy, `api`, `controller`), base `node:<lts>-slim`, usuário sem privilégio (UID 1000 na `api`); `deploy/compose.yaml` com as redes `edge` e `control` e limites; Caddyfile provisório; `.env.example`; build das imagens no CI | infra | F0-03 | `docker compose build` funciona local e no CI |
 | F0-14 | **Spike** Drizzle + better-sqlite3 (ADR-0008): tabela, migração na inicialização, build na imagem slim | api | F0-13 | Funciona dentro da imagem; resultado registrado no ADR-0008 |
 | F0-15 | Base visual: Tailwind v4 + shadcn + `theme.css` com os tokens `--dz-*` do Specs + Geist servida pelo build | web | F0-03 | Página provisória usa os tokens; axe sem erros |
@@ -117,18 +117,18 @@ PRD: AUT-01 a AUT-09, ATV-02. Critérios de aceite 1, 2 e 3.
 | ID | Tarefa | Camada | Depende de | Pronto quando |
 |---|---|---|---|---|
 | E3-01 | Contratos de autenticação e conta | shared | E1-03 | Esquemas usados pela API e pelo web |
-| E3-02 | Tabelas `users`, `recovery_codes`, `sessions` + CLI: criar usuário com senha temporária; redefinir senha e 2FA | api | E1-04, E1-08 | Usuário criado pela CLI consegue o primeiro acesso |
+| E3-02 | Tabelas `users` e `sessions` + CLI: criar usuário com senha temporária | api | E1-04, E1-08 | Usuário criado pela CLI consegue o primeiro acesso |
 | E3-03 | Login com senha (argon2), limite de tentativas e bloqueio persistido, limite por IP | api | E3-02 | Bloqueio sobrevive a um reinício da API |
 | E3-04 | TOTP: verificar código, recusar código reutilizado, segredo cifrado no banco | api | E3-02 | Teste com relógio falso cobre reuso e janela de tempo |
-| E3-05 | Códigos de recuperação: dez, uso único, guardados como hash | api | E3-02 | Código usado não funciona de novo |
-| E3-06 | Primeiro acesso: senha temporária → nova senha → QR/chave → confirmar código → códigos de recuperação | api | E3-03, E3-04, E3-05 | Fluxo completo testado |
+| E3-05 | CLI: redefinir senha e 2FA de um administrador (nova senha temporária, apaga o segredo TOTP, encerra as sessões dele). Substitui os códigos de recuperação (PRD AUT-04 e AUT-05) | api | E3-02, E3-04 | Depois do comando, o login seguinte refaz o primeiro acesso; fica registrado na Atividade |
+| E3-06 | Primeiro acesso: senha temporária → nova senha → QR/chave → confirmar código | api | E3-03, E3-04 | Fluxo completo testado |
 | E3-07 | Sessões: cookie `Secure; HttpOnly; SameSite=Strict`, expira após 7 dias sem uso, checagem de `Origin`, sair | api | E3-03 | Testes de expiração e de CSRF |
 | E3-08 | Reconfirmação de senha para ações sensíveis (função reutilizável) | api | E3-03 | Usada pelos módulos de mods e pendências |
 | E3-09 | Conta: trocar senha, reconfigurar 2FA, listar sessões, encerrar as outras | api | E3-07, E3-08 | Eventos de segurança na Atividade |
-| E3-10 | Telas: login, código do autenticador, código de recuperação, bloqueio, sessão expirada | web | E2-06, E3-07 | Fluxos do design, no computador e no celular |
-| E3-11 | Tela de primeiro acesso (QR code, código de 6 dígitos, códigos de recuperação com copiar e confirmação) | web | E3-06, E3-10 | Códigos aparecem uma vez só |
+| E3-10 | Telas: login, código do autenticador, bloqueio, sessão expirada | web | E2-06, E3-07 | Fluxos do design, no computador e no celular |
+| E3-11 | Tela de primeiro acesso (QR code, chave manual com copiar, código de 6 dígitos) | web | E3-06, E3-10 | A chave só aparece durante o primeiro acesso |
 | E3-12 | Tela Conta | web | E3-09 | Trocar senha e 2FA pedem a senha de novo |
-| E3-13 | E2E: primeiro acesso, login, código de recuperação, bloqueio | e2e | E3-11, E3-12 | Passa no CI |
+| E3-13 | E2E: primeiro acesso, login, bloqueio, primeiro acesso de novo depois da redefinição pela CLI | e2e | E3-11, E3-12 | Passa no CI |
 
 ### E4 · Controller
 

@@ -14,10 +14,13 @@ especificação de design.
 
 ## Decisão
 - **SPA, sem SSR.**
-- **Pastas por funcionalidade** (`features/<nome>/{api/, hooks/, components/, utils/, index.ts}`):
-  `api/` com as funções que chamam a API, `hooks/` com os hooks do TanStack Query que as usam;
-  `routes/` finas, com caminhos sempre em inglês; e `shared/{api,hooks,ui,utils}`. Uma funcionalidade não importa o interior de outra; `shared` não importa
-  nenhuma funcionalidade (garantido pelo ESLint).
+- **Pastas por funcionalidade** (`features/<nome>/{api.ts, keys.ts, hooks/, components/, utils/, index.ts}`):
+  `api.ts` com as funções que chamam a API, `keys.ts` com as chaves do cache, `hooks/` com os hooks
+  do TanStack Query que as usam; `routes/` finas, com caminhos sempre em inglês; e
+  `shared/{api,hooks,ui,utils}`. Uma funcionalidade não importa o interior de outra; `shared` não
+  importa nenhuma funcionalidade (garantido pelo ESLint).
+- **Nomes de arquivo sem repetir a pasta**: `features/mods/api.ts`, não `mods.api.ts`; o mesmo vale
+  para os módulos da API (`modules/auth/service.ts`, não `auth.service.ts`).
 - **TanStack Query** para todo o estado do servidor. **Um único `EventSource`** na estrutura da
   aplicação encaminha os eventos para o cache (`setQueryData` para estado, métricas e jogadores;
   `invalidateQueries` para as listas). Sem Redux ou Zustand; o pouco estado só do cliente (janelas,

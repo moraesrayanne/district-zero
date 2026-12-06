@@ -24,7 +24,8 @@ define tokens, componentes, máquina de estados e rotas.
 - Próximo passo: revisar o backlog → criar labels, milestones, Project e issues → começar a F0.
 
 ## Idiomas
-- Interface e documentação (PRD, arquitetura, ADRs, backlog, issues) em **português**.
+- Interface e documentação (README, CONTRIBUTING, PRD, arquitetura, ADRs, backlog, issues) em
+  **português**.
 - Código, comentários no código, nomes de branch e mensagens de commit em **inglês**.
 - Commits em **Conventional Commits**: `tipo: descrição curta` (feat, fix, docs, chore, refactor,
   test, ci, build, style, perf).

@@ -106,11 +106,11 @@ apps/api/src/
 │
 ├── modules/                        🧩 uma pasta por funcionalidade
 │   ├── auth/
-│   │   ├── auth.routes.ts          rotas HTTP (camada de entrada)
-│   │   ├── auth.service.ts         casos de uso: login, TOTP, primeiro acesso, sessões
-│   │   ├── auth.repository.ts      acesso ao banco
-│   │   ├── auth.ports.ts           interfaces que o módulo precisa (relógio, hash…)
-│   │   └── auth.service.test.ts    testes ao lado do código
+│   │   ├── routes.ts               rotas HTTP (camada de entrada)
+│   │   ├── service.ts              casos de uso: login, TOTP, primeiro acesso, sessões
+│   │   ├── repository.ts           acesso ao banco
+│   │   ├── ports.ts                interfaces que o módulo precisa (relógio, hash…)
+│   │   └── service.test.ts         testes ao lado do código
 │   ├── server/                     supervisor, energia, jogadores
 │   ├── mods/                       instalados, Workshop, instalar e remover
 │   ├── changes/                    pendências, aplicar, descartar, desfazer
@@ -179,7 +179,7 @@ apps/web/src/
 │   └── guards/                     exige login; DesktopOnlyNotice no celular
 │
 ├── routes/                         rotas finas: só montam a tela com as features
-│   ├── login.tsx · login.2fa.tsx · login.recovery.tsx
+│   ├── login.tsx · login.2fa.tsx
 │   ├── first-access.$step.tsx
 │   ├── index.tsx                   Painel (/)
 │   ├── mods.tsx · activity.tsx · account.tsx
@@ -187,18 +187,17 @@ apps/web/src/
 │
 ├── features/                       🧩 uma pasta por funcionalidade (espelha os módulos da API)
 │   ├── mods/                       (exemplo completo de uma feature)
-│   │   ├── api/
-│   │   │   ├── mods.api.ts         funções que chamam a API: getInstalledMods(), installMod()…
-│   │   │   └── mods.keys.ts        chaves do cache do TanStack Query
+│   │   ├── api.ts                  funções que chamam a API: getInstalledMods(), installMod()…
+│   │   ├── keys.ts                 chaves do cache do TanStack Query
 │   │   ├── hooks/
-│   │   │   ├── useInstalledMods.ts     consulta (useQuery sobre mods.api.ts)
+│   │   │   ├── useInstalledMods.ts     consulta (useQuery sobre o api.ts)
 │   │   │   ├── useInstallMod.ts        mutação (useMutation + invalidar o cache)
 │   │   │   └── useWorkshopSearchParams.ts   busca, ordenação e página na URL
 │   │   ├── components/             ModCard, ModStatus, InstallModDialog, RemoveModDialog…
 │   │   ├── utils/                  funções puras (ordenar, formatar, montar textos)
 │   │   └── index.ts                o que a feature expõe para as rotas
 │   │
-│   ├── auth/                       mesma estrutura: api/ hooks/ components/ utils/
+│   ├── auth/                       mesma estrutura: api.ts keys.ts hooks/ components/ utils/
 │   ├── panel/                      MetricCard, HistoryChart, lista de jogadores
 │   ├── power/                      PowerControls, ServerStepper, falha ao ligar
 │   ├── changes/                    PendingChanges
@@ -224,10 +223,16 @@ apps/web/src/
 └── test/msw/                       handlers da /api e do SSE para os testes de componentes
 ```
 
-**Por que separar `api/` e `hooks/`:**
-- `api/` tem só funções que fazem a requisição. Não usam React, então são testadas sozinhas.
-- `hooks/` tem o que usa React: as consultas e mutações do TanStack Query (que chamam as funções de
-  `api/`) e hooks de interface da feature.
+**Nomes de arquivo sem repetição:** a pasta já diz de qual funcionalidade é o arquivo, então o nome
+não repete isso. É `features/mods/api.ts`, não `features/mods/api/mods.api.ts`; é
+`modules/auth/service.ts`, não `modules/auth/auth.service.ts`. Componentes e hooks continuam com o
+nome do que fazem (`InstallModDialog.tsx`, `useInstallMod.ts`).
+
+**Por que separar `api.ts` e `hooks/`:**
+- `api.ts` tem só funções que fazem a requisição. Não usam React, então são testadas sozinhas.
+- `keys.ts` tem as chaves do cache, usadas pelos hooks e pelo SSE para atualizar a tela.
+- `hooks/` tem o que usa React: as consultas e mutações do TanStack Query (que chamam as funções do
+  `api.ts`) e hooks de interface da feature.
 - Um hook usado por uma feature só fica na pasta dela; um hook genérico, usado por várias, vai para
   `shared/hooks/`.
 - As rotas importam só pelo `index.ts` da feature, nunca de dentro das pastas dela.
@@ -243,12 +248,12 @@ flowchart LR
   subgraph web["apps/web"]
     dialog["features/mods/components/<br/>InstallModDialog.tsx"]
     hook["features/mods/hooks/<br/>useInstallMod.ts"]
-    fn["features/mods/api/<br/>mods.api.ts · installMod()"]
+    fn["features/mods/<br/>api.ts · installMod()"]
   end
   contract["packages/shared/src/api/mods.ts<br/>InstallModRequest / Response"]
   subgraph api["apps/api"]
-    route["modules/mods/mods.routes.ts"]
-    svc["modules/mods/mods.service.ts<br/>installMod()"]
+    route["modules/mods/routes.ts"]
+    svc["modules/mods/service.ts<br/>installMod()"]
     changes["modules/changes<br/>grava agora ou vira pendência"]
     ini["core/ini + core/mod-order"]
     files["platform/files<br/>cópia + gravação atômica"]
@@ -263,7 +268,7 @@ flowchart LR
 | 2 | `apps/api/src/core/ini`, `core/mod-order` | Regras puras: como as linhas `Mods=`, `WorkshopItems=` e `Map=` mudam |
 | 3 | `apps/api/src/modules/mods` + `modules/changes` | Caso de uso: valida, decide entre gravar agora e virar pendência |
 | 4 | `apps/api/src/platform/files` | Copia o arquivo e grava de forma atômica |
-| 5 | `apps/web/src/features/mods/api/mods.api.ts` | Função que chama a API com o mesmo contrato (sem React, fácil de testar) |
+| 5 | `apps/web/src/features/mods/api.ts` | Função que chama a API com o mesmo contrato (sem React, fácil de testar) |
 | 5b | `apps/web/src/features/mods/hooks/useInstallMod.ts` | Hook do TanStack Query: chama a função, mostra carregando e erro, atualiza o cache |
 | 6 | `apps/web/src/features/mods/components` | A tela, montada com os componentes de `shared/ui` |
 | 7 | `e2e/mods.spec.ts` | O fluxo inteiro, com o simulador |

@@ -46,7 +46,7 @@ O painel anterior serve de referência para as funcionalidades, não para o visu
 - **Custo:** nenhum custo de infraestrutura além do plano de VPS já contratado.
 - **Independência do jogo:** o dashboard roda em contêineres separados do servidor de jogo e continua disponível com o jogo desligado ou em falha.
 - **VPS compartilhada:** a VPS também hospeda outros serviços. O consumo de recursos do dashboard deve ser baixo e limitado por contêiner.
-- **Idiomas:** interface e documentação do projeto (PRD, arquitetura e ADRs) em português (pt-BR); código, comentários no código e mensagens de commit em inglês.
+- **Idiomas:** interface e documentação do projeto (README, PRD, arquitetura e ADRs) em português (pt-BR); código, comentários no código e mensagens de commit em inglês.
 - **Fuso horário:** todos os horários são exibidos no horário de Brasília (`America/Sao_Paulo`).
 - **Repositório público:** o código ficará em um repositório público. Nenhum segredo, IP, hostname ou arquivo real de configuração do servidor entra no Git. Os testes usam arquivos reduzidos, escritos para esse fim.
 
@@ -58,9 +58,9 @@ Cada requisito indica a fase de entrega: **F1** (MVP), **F2** ou **F3**. O plano
 |---|---|---|
 | AUT-01 | Login com usuário e senha, seguido de 2FA obrigatório. | F1 |
 | AUT-02 | 2FA por aplicativo autenticador (TOTP), compatível com qualquer aplicativo padrão (Google Authenticator, Microsoft Authenticator, Aegis e similares). Não haverá 2FA por e-mail: ele exigiria um serviço de envio, é menos seguro e acrescenta um ponto de falha. Passkey fica como evolução futura. | F1 |
-| AUT-03 | Primeiro acesso: login com senha temporária → troca obrigatória da senha → leitura do QR code (ou digitação da chave manual) → confirmação de um código de 6 dígitos → exibição dos códigos de recuperação. | F1 |
-| AUT-04 | Dez códigos de recuperação de uso único, exibidos uma única vez, com botão de copiar e confirmação explícita de que foram guardados. | F1 |
-| AUT-05 | Quem perder o celular e os códigos de recuperação tem a senha e o 2FA redefinidos por comando administrativo no servidor. Não existe "esqueci minha senha". | F1 |
+| AUT-03 | Primeiro acesso: login com senha temporária → troca obrigatória da senha → leitura do QR code (ou digitação da chave manual) → confirmação de um código de 6 dígitos. | F1 |
+| AUT-04 | Não há códigos de recuperação. Com poucos administradores e acesso SSH ao servidor, a redefinição por comando (AUT-05) cobre a perda do celular com menos telas, menos dados guardados e menos pontos de ataque. | F1 |
+| AUT-05 | Quem perder o celular (ou a senha) tem a senha e o 2FA redefinidos por comando administrativo no servidor; no próximo login, refaz o primeiro acesso. Não existe "esqueci minha senha". | F1 |
 | AUT-06 | A sessão expira após 7 dias de inatividade. | F1 |
 | AUT-07 | Ações sensíveis pedem a senha de novo: remover mod, "Desfazer as últimas mudanças", trocar a senha e reconfigurar o 2FA. | F1 |
 | AUT-08 | Botão "Sair" em todas as telas. | F1 |
@@ -254,8 +254,8 @@ No celular, as áreas exclusivas do computador não aparecem no menu. Quem abrir
 ## 10. Segurança
 - HTTPS obrigatório; cookies `Secure` e `HttpOnly`; proteção contra CSRF.
 - Senhas com hash argon2; 2FA obrigatório.
-- Limite de tentativas e bloqueio temporário no login, no código de 2FA e nos códigos de recuperação.
-- Um código TOTP já usado não é aceito de novo; os códigos de recuperação são de uso único.
+- Limite de tentativas e bloqueio temporário no login e no código de 2FA.
+- Um código TOTP já usado não é aceito de novo.
 - Cabeçalhos de segurança no proxy: HSTS, CSP, `X-Content-Type-Options`, `Referrer-Policy` e `frame-ancestors 'none'`.
 - Nenhuma senha do servidor de jogo é exibida, armazenada ou registrada (seção 7.3).
 - Nenhum segredo, IP ou hostname no repositório. Os segredos ficam em variáveis de ambiente no servidor.
@@ -387,8 +387,8 @@ Mudanças no servidor que a implementação exige. Cada uma é feita na hora da 
 
 ## 15. Critérios de aceite do MVP
 1. Os dois administradores entram com senha e 2FA; tentativas repetidas com erro causam bloqueio temporário.
-2. O primeiro acesso funciona de ponta a ponta: senha temporária, troca de senha, QR code e códigos de recuperação.
-3. Um código de recuperação permite entrar e não pode ser usado de novo.
+2. O primeiro acesso funciona de ponta a ponta: senha temporária, troca de senha, QR code e confirmação do código.
+3. O comando administrativo redefine a senha e o 2FA de um administrador, que refaz o primeiro acesso no login seguinte.
 4. Ligar e desligar funcionam e mostram o estado correto, incluindo "Atualizando" e "Falhou ao ligar".
 5. Desligar com jogadores online mostra a confirmação com a lista de jogadores.
 6. Instalar um mod com o servidor desligado grava na hora e vale na próxima inicialização. Com o servidor ligado, a mudança fica pendente e é aplicada depois que o jogo encerra.
