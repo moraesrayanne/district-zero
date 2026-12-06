@@ -1,6 +1,6 @@
 # ADR-0006: Controller mínimo sobre a API do Docker, sem SDK
 
-**Status:** Proposto
+**Status:** Aceito
 **Data:** 2026-12-06
 **Decisores:** Mantenedores do projeto
 

@@ -1,6 +1,6 @@
 # ADR-0002: API como monólito modular de instância única, com Clean Architecture enxuta
 
-**Status:** Proposto
+**Status:** Aceito
 **Data:** 2026-12-06
 **Decisores:** Mantenedores do projeto
 

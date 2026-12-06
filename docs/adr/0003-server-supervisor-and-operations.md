@@ -1,6 +1,6 @@
 # ADR-0003: Supervisor dentro da API e operações em fila, persistidas
 
-**Status:** Proposto
+**Status:** Aceito
 **Data:** 2026-12-06
 **Decisores:** Mantenedores do projeto
 

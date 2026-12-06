@@ -1,6 +1,6 @@
 # Dashboard do District Zero · Arquitetura
 
-**Status:** Proposto
+**Status:** Aceito
 **Data:** 2026-12-06
 **Origem:** [`docs/prd-dashboard.md`](prd-dashboard.md) (os números de seção abaixo se referem a ele)
 
@@ -24,7 +24,7 @@ O PRD define a forma geral (§11). Estas são as forças que guiam as decisões 
 | Administradores sem SSH precisam conseguir se recuperar (§4, §6.2.3) | Operações e grupos de mudanças persistidos, para que "Desfazer as últimas mudanças" seja um fluxo de primeira classe. |
 | O jogo pode ser ligado fora do dashboard (`unless-stopped`, §7.7) | O estado é **reconciliado** a partir da observação (contêiner + log), nunca só deduzido dos comandos do próprio dashboard. |
 | O backup das 03:00 usa os mesmos arquivos (§7.5) | Um protocolo de trava compartilhado com um script bash, conferido antes de toda alteração. |
-| Nenhum espaço extra na VPS (decisão dos mantenedores) | Sem homologação na VPS. Validação com o jogo real na máquina local e autoverificação das pastas montadas em produção ([ADR-0010](adr/0010-environments-and-simulation.md)). |
+| Nenhum espaço extra na VPS (decisão dos mantenedores) | Sem homologação na VPS. Validação em produção numa janela combinada, com backup feito na hora, e autoverificação das pastas montadas ([ADR-0010](adr/0010-environments-and-simulation.md)). |
 | Repositório público (§5, §10) | Nenhum segredo, IP ou arquivo real de configuração; arquivos de teste sintéticos; o jogo é simulado no desenvolvimento e no CI. |
 | Painel em até 2 s no 4G (§9) | SPA com divisão de código por rota e orçamento de tamanho do bundle; sem servidor de SSR. |
 
@@ -41,7 +41,7 @@ O PRD define a forma geral (§11). Estas são as forças que guiam as decisões 
 ┌──────────────────┴───────────────────┐  redes: edge, control
 │ api          Fastify, SQLite, regras  │  volumes: dados do dashboard (rw),
 │              de negócio, supervisor,  │  zomboid/Server (rw), zomboid/Logs (ro),
-│              SSE                      │  conteúdo da Workshop (ro), appmanifest (ro),
+│              SSE                      │  conteúdo da Workshop (ro), game/steamapps (ro),
 └──────────────────┬───────────────────┘  run/ (trava + resultado do backup)
                    │ operações fixas,
                    │ segredo compartilhado
@@ -271,9 +271,9 @@ apps/web/src/
 | Ambiente | Onde roda | Jogo |
 |---|---|---|
 | Local | máquina de quem desenvolve | simulador dentro da API |
-| Local com jogo real | máquina de quem desenvolve, sob demanda | a mesma imagem do jogo de produção, com arquivos de exemplo |
+| Local com jogo real (opcional) | máquina de quem desenvolve, sob demanda | a mesma imagem do jogo de produção, com arquivos de exemplo |
 | CI | GitHub, a cada PR | simulador; contêiner descartável para o controller |
-| Produção | VPS | servidor real |
+| Produção | VPS | servidor real; também é onde acontece a **janela de validação** |
 
 Não existe ambiente na VPS além da produção.
 
@@ -286,7 +286,8 @@ Não existe ambiente na VPS além da produção.
 | Arquivos | gravação atômica, cópias e releitura em pastas temporárias reais | Vitest |
 | Controller | Docker real do CI com um contêiner descartável; confere a lista de operações | Vitest + Testcontainers |
 | Front | componentes, com `/api` e SSE simulados | Vitest + Testing Library + MSW |
-| Ponta a ponta | web + API com o simulador (CI); com o jogo real (local, antes de liberar gravações) | Playwright |
+| Ponta a ponta | web + API com o simulador (CI) | Playwright |
+| Validação final | funcionalidades que gravam arquivos ou mexem na energia, no servidor real, numa janela sem jogadores e com backup feito na hora (checklist no ADR-0010) | manual |
 | Acessibilidade | verificações do axe durante o E2E | Playwright + axe |
 
 `yarn dev` roda o Vite e a API em modo watch com o simulador (`CONTROLLER_MODE=simulated`) e uma
@@ -311,16 +312,23 @@ recusa gravações e o Painel mostra o motivo.
 
 Podem mudar o desenho e devem ser conferidos antes ou durante as primeiras tarefas:
 
-1. **Desligamento controlado.** O `docker stop` envia SIGTERM. Precisamos confirmar que a imagem do
-   jogo transforma isso em salvar e encerrar dentro de 120 s. Se não transformar, o controller
-   precisa de uma operação a mais (enviar `quit` para a entrada do servidor), o que muda o ADR-0006.
-2. **Dono dos arquivos.** A API grava arquivos que o jogo também grava. Ela precisa rodar com o
-   mesmo UID/GID do contêiner do jogo, senão a gravação falha ou muda o dono do arquivo. A
-   autoverificação na inicialização detecta isso em produção sem tocar nos arquivos reais.
-3. **Rename atômico em bind mounts.** Só funciona se a **pasta** for montada (como diz a §11.5),
-   nunca um arquivo isolado. Também conferido pela autoverificação.
-4. **O que são as "métricas" (PAI-02).** Do contêiner do jogo (`docker stats`) ou da VPS inteira?
-   Esta proposta assume o contêiner do jogo para CPU, memória e rede, e o volume do jogo para disco.
+1. **Desligamento controlado.** *Praticamente confirmado.* O `entrypoint.sh` do servidor inicia o
+   jogo com `exec`, então ele recebe o SIGTERM direto; o compose dá 120 s
+   (`stop_grace_period`); e uma edição do `.ini` feita com o jogo parado já se manteve depois de
+   religar. Falta só ver as linhas de salvamento no log numa próxima parada. Se não salvar, o
+   controller precisa de uma operação a mais (enviar `quit`), o que muda o ADR-0006.
+2. **Dono dos arquivos.** *Respondido.* O jogo roda como o usuário `pz`, **UID 1000**
+   (`Dockerfile` do servidor). A API roda com o mesmo UID/GID. A autoverificação na inicialização
+   confere isso em produção sem tocar nos arquivos reais.
+3. **Rename atômico em bind mounts.** *Respondido.* O servidor monta `./game` e `./zomboid` como
+   pastas. A API monta subpastas, nunca arquivos isolados. Por isso a versão do jogo é lida
+   montando `game/steamapps` inteira (só leitura), e não o `appmanifest_380870.acf` sozinho: o
+   SteamCMD substitui esse arquivo ao atualizar, e uma montagem de arquivo isolado continuaria
+   mostrando a versão antiga.
+4. **O que são as "métricas" (PAI-02).** *Respondido.* Do contêiner do jogo, como o `medir.sh`
+   já faz hoje (CPU e RAM via `docker stats`), mais rede pelo mesmo `docker stats` e disco pelo
+   volume do jogo. Quando o dashboard passar a coletar, o cron do `medir.sh` pode ser desligado
+   (§13, item 8).
 5. **Detecção de "Com problema".** Depende de o `StartedAt`/`RestartCount` do contêiner mudar sem
    uma operação nossa. Confirmar no ambiente local com o jogo real.
 6. **Formato do log e particularidades da B42.** As marcas de inicialização e o formato do `Mods=`
@@ -334,16 +342,16 @@ Podem mudar o desenho e devem ser conferidos antes ou durante as primeiras taref
 
 | ADR | Decisão | Status |
 |---|---|---|
-| [0001](adr/0001-monorepo-yarn-workspaces.md) | Monorepo com workspaces do Yarn 4, sem Turbo/Nx, pacotes internos usados direto do código-fonte | Proposto |
-| [0002](adr/0002-api-modular-monolith.md) | API como monólito modular de instância única, com Clean Architecture enxuta | Proposto |
-| [0003](adr/0003-server-supervisor-and-operations.md) | Supervisor dentro da API + operações em fila e persistidas | Proposto |
-| [0004](adr/0004-pending-changes-as-intents.md) | Pendências salvas como intenções em grupos de mudanças | Proposto |
-| [0005](adr/0005-rest-zod-contracts-and-sse.md) | REST + contratos Zod compartilhados, SSE para tempo real | Proposto |
-| [0006](adr/0006-minimal-docker-controller.md) | Controller mínimo sobre a API do Docker, sem SDK | Proposto |
-| [0007](adr/0007-frontend-spa-architecture.md) | SPA organizada por funcionalidade, TanStack Query + SSE, sem store global | Proposto |
-| [0008](adr/0008-sqlite-access-library.md) | Drizzle ORM sobre SQLite (a confirmar num teste rápido) | Proposto |
+| [0001](adr/0001-monorepo-yarn-workspaces.md) | Monorepo com workspaces do Yarn 4, sem Turbo/Nx, pacotes internos usados direto do código-fonte | Aceito |
+| [0002](adr/0002-api-modular-monolith.md) | API como monólito modular de instância única, com Clean Architecture enxuta | Aceito |
+| [0003](adr/0003-server-supervisor-and-operations.md) | Supervisor dentro da API + operações em fila e persistidas | Aceito |
+| [0004](adr/0004-pending-changes-as-intents.md) | Pendências salvas como intenções em grupos de mudanças | Aceito |
+| [0005](adr/0005-rest-zod-contracts-and-sse.md) | REST + contratos Zod compartilhados, SSE para tempo real | Aceito |
+| [0006](adr/0006-minimal-docker-controller.md) | Controller mínimo sobre a API do Docker, sem SDK | Aceito |
+| [0007](adr/0007-frontend-spa-architecture.md) | SPA organizada por funcionalidade, TanStack Query + SSE, sem store global | Aceito |
+| [0008](adr/0008-sqlite-access-library.md) | Drizzle ORM sobre SQLite | Aceito (a confirmar num teste rápido) |
 | [0009](adr/0009-fake-game-container.md) | Contêiner de jogo falso para desenvolvimento e E2E | Substituído pelo 0010 |
-| [0010](adr/0010-environments-and-simulation.md) | Ambientes (sem homologação na VPS) e simulação por fronteira | Proposto |
+| [0010](adr/0010-environments-and-simulation.md) | Ambientes (sem homologação na VPS), simulação por fronteira e janela de validação em produção | Aceito |
 
 Continuam em aberto no PRD (§16) e não são decididos aqui: biblioteca de componentes (#7, junto com
 o design), proxy reverso compartilhado com outros serviços da VPS (#1), tempos limite (#3),

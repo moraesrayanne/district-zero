@@ -339,7 +339,7 @@ Pastas do servidor de jogo que a API enxerga:
 | `zomboid/Server` | Leitura e escrita | `district.ini` e `SandboxVars.lua` |
 | `zomboid/Logs` | Leitura | Entrada e saída de jogadores |
 | `game/steamapps/workshop/content/108600` | Leitura | `mod.info` e mapas dos mods |
-| `game/steamapps/appmanifest_380870.acf` | Leitura | Versão instalada do jogo |
+| `game/steamapps` | Leitura | Versão instalada do jogo (`appmanifest_380870.acf`). A pasta inteira é montada porque o SteamCMD substitui o arquivo ao atualizar. |
 
 A pasta `zomboid/` inteira, que inclui os saves e o banco de contas do jogo, **nunca** é montada.
 

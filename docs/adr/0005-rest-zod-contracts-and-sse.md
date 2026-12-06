@@ -1,6 +1,6 @@
 # ADR-0005: REST com contratos Zod compartilhados, SSE para tempo real
 
-**Status:** Proposto
+**Status:** Aceito
 **Data:** 2026-12-06
 **Decisores:** Mantenedores do projeto
 

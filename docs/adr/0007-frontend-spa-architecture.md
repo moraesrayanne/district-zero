@@ -1,6 +1,6 @@
 # ADR-0007: SPA organizada por funcionalidade, com TanStack Query e SSE, sem store global
 
-**Status:** Proposto
+**Status:** Aceito
 **Data:** 2026-12-06
 **Decisores:** Mantenedores do projeto
 

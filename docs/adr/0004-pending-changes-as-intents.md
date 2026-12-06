@@ -1,6 +1,6 @@
 # ADR-0004: Pendências salvas como intenções, em grupos de mudanças
 
-**Status:** Proposto
+**Status:** Aceito
 **Data:** 2026-12-06
 **Decisores:** Mantenedores do projeto
 

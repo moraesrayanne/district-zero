@@ -1,6 +1,6 @@
 # ADR-0008: Acesso ao SQLite com Drizzle ORM
 
-**Status:** Proposto (a confirmar num teste rápido)
+**Status:** Aceito (a confirmar num teste rápido)
 **Data:** 2026-12-06
 **Decisores:** Mantenedores do projeto
 
