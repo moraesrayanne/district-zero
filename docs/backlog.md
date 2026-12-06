@@ -72,7 +72,7 @@ já passa por lint, typecheck, testes, build, E2E e gitleaks, e nada entra na `m
 | F0-08 | Playwright + E2E de fumaça (a página abre, `/api/health` responde) no CI | e2e | F0-07 | E2E roda e passa no CI |
 | F0-09 | Rulesets da `main` e da `develop` (ADR-0012): PR obrigatório, check obrigatório, sem force push, métodos de merge, **sem exceções** | infra | F0-07 | Push direto é recusado; PR sem CI verde não pode ser mergeado |
 | F0-10 | Dependabot (npm, GitHub Actions, Docker), apontando para a `develop`, com atualizações agrupadas | infra | F0-07 | O primeiro PR do Dependabot aponta para a `develop` |
-| F0-11 | Organização: template de PR, modelos de issue (tarefa, bug), labels, milestones e o Project | infra | F0-01 | Issue nova usa o modelo; o Project existe com as colunas |
+| F0-11 | Organização: modelos de issue (tarefa, épico, spike, bug, seguindo o guia das issues), labels, milestones e o Project. Os modelos de PR já existem em `.github/` | infra | F0-01 | Issue nova usa o modelo; o Project existe com as colunas |
 | F0-12 | Completar o `README` (português: como rodar, scripts), `CONTRIBUTING` (português, fluxo do ADR-0012), `LICENSE` (MIT), `SECURITY.md` | docs | F0-01 | Arquivos na `develop` |
 | F0-13 | Docker: Dockerfiles em estágios (`web` → imagem do Caddy, `api`, `controller`), base `node:<lts>-slim`, usuário sem privilégio (UID 1000 na `api`); `deploy/compose.yaml` com as redes `edge` e `control` e limites; Caddyfile provisório; `.env.example`; build das imagens no CI | infra | F0-03 | `docker compose build` funciona local e no CI |
 | F0-14 | **Spike** Drizzle + better-sqlite3 (ADR-0008): tabela, migração na inicialização, build na imagem slim | api | F0-13 | Funciona dentro da imagem; resultado registrado no ADR-0008 |

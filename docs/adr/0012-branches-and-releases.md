@@ -40,7 +40,9 @@ feat/…  fix/…  docs/…  chore/…  test/…  refactor/…  ci/…
 - **Conventional Commits em inglês** (`feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, `test:`,
   `ci:`, `build:`, `style:`, `perf:`), conferidos pelo commitlint no hook local e no CI (título do
   PR, porque é ele que vira o commit no squash).
-- Todo PR usa o template do repositório: o que muda, por quê, como testar, issue relacionada.
+- Todo PR usa o modelo do repositório (`.github/pull_request_template.md`): resumo, contexto,
+  o que mudou, decisões, telas, como testar, riscos e checklist. O PR de release usa
+  `.github/PULL_REQUEST_TEMPLATE/release.md`, com validação, plano de volta e passos depois do merge.
 - Revisão no GitHub antes de todo merge.
 
 ### Proteções (rulesets do GitHub), iguais na `main` e na `develop`
@@ -105,5 +107,6 @@ testar várias mudanças antes de publicar.
 ## Itens de ação
 1. [ ] Criar a `develop` e torná-la a branch padrão.
 2. [ ] Configurar os rulesets da `main` e da `develop`, sem exceções.
-3. [ ] Template de PR, commitlint e o job de resumo do CI.
-4. [ ] Documentar o fluxo no `CONTRIBUTING.md`.
+3. [x] Modelos de PR (normal e de release).
+4. [ ] Commitlint e o job de resumo do CI.
+5. [ ] Documentar o fluxo no `CONTRIBUTING.md`.
