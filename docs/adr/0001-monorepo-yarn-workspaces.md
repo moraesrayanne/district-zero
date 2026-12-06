@@ -1,73 +1,76 @@
-# ADR-0001: Monorepo with Yarn 4 workspaces
+# ADR-0001: Monorepo com workspaces do Yarn 4
 
-**Status:** Proposed
-**Date:** 2026-12-06
-**Deciders:** Project maintainers
+**Status:** Proposto
+**Data:** 2026-12-06
+**Decisores:** Mantenedores do projeto
 
-## Context
-The product has three deployable apps (web, API, controller) that share contracts: the same Zod
-schemas validate requests in the browser and in the API, and the API and the controller share a
-private contract. Everything ships together with one `docker compose up`, is reviewed by the same
-two or three people, and runs through one CI pipeline (PRD §12). The PRD already chooses a monorepo
-with Yarn 4 workspaces (§11.7, §12). What is left to decide is how much tooling sits on top of it and
-how internal packages are consumed.
+## Contexto
+O produto tem três aplicações publicadas (web, API e controller) que compartilham contratos: os
+mesmos esquemas Zod validam as requisições no navegador e na API, e a API e o controller têm um
+contrato privado entre si. Tudo é publicado junto, com um único `docker compose up`, revisado pelas
+mesmas pessoas e verificado por um único CI (PRD §12). O PRD já escolhe um monorepo com workspaces
+do Yarn 4 (§11.7, §12). Falta decidir quanta ferramenta vai por cima disso e como os pacotes
+internos são consumidos.
 
-## Decision
-- One repository, Yarn 4 workspaces, `nodeLinker: node-modules`, Yarn binary committed in
-  `.yarn/releases` (no Corepack).
-- **No Turborepo or Nx.** Root scripts use `yarn workspaces foreach --all --topological --parallel`.
-- **Internal packages are consumed from TypeScript source** (`exports` pointing at `src/*.ts`).
-  `@dz/shared` has no build step: Vite compiles it into the web bundle and tsup/esbuild bundles it
-  into the API and controller.
-- A root `tsconfig.base.json` with strict settings; each workspace runs `tsc --noEmit`.
-- One ESLint flat config and one Prettier config at the root.
+## Decisão
+- Um repositório, workspaces do Yarn 4, `nodeLinker: node-modules`, binário do Yarn versionado em
+  `.yarn/releases` (sem Corepack).
+- **Sem Turborepo ou Nx.** Os scripts da raiz usam
+  `yarn workspaces foreach --all --topological --parallel`.
+- **Pacotes internos consumidos direto do código-fonte TypeScript** (`exports` apontando para
+  `src/*.ts`). O `@dz/shared` não tem etapa de build: o Vite o compila no bundle do web e o
+  tsup/esbuild o empacota na API e no controller.
+- Um `tsconfig.base.json` na raiz, em modo estrito; cada workspace roda `tsc --noEmit`.
+- Uma configuração do ESLint (flat config) e uma do Prettier na raiz.
 
-## Options Considered
+## Opções consideradas
 
-### Option A: Yarn workspaces only (chosen)
-| Dimension | Assessment |
+### Opção A: só workspaces do Yarn (escolhida)
+| Dimensão | Avaliação |
 |-----------|------------|
-| Complexity | Low |
-| Cost | None |
-| Scalability | Fine for 4–6 workspaces |
-| Team familiarity | High (plain Yarn) |
+| Complexidade | Baixa |
+| Custo | Nenhum |
+| Escalabilidade | Suficiente para 4 a 6 workspaces |
+| Familiaridade | Alta (Yarn puro) |
 
-**Pros:** nothing extra to learn or configure; CI is a handful of commands; matches the PRD.
-**Cons:** no task caching, so CI reruns everything on every PR.
+**Prós:** nada a mais para aprender ou configurar; o CI é um punhado de comandos; segue o PRD.
+**Contras:** sem cache de tarefas, então o CI roda tudo em todo PR.
 
-### Option B: Yarn workspaces + Turborepo
-| Dimension | Assessment |
+### Opção B: workspaces do Yarn + Turborepo
+| Dimensão | Avaliação |
 |-----------|------------|
-| Complexity | Low–Medium |
-| Cost | None (local cache) |
-| Scalability | Good |
-| Team familiarity | Medium |
+| Complexidade | Baixa a média |
+| Custo | Nenhum (cache local) |
+| Escalabilidade | Boa |
+| Familiaridade | Média |
 
-**Pros:** cached lint/test/build, affected-only runs.
-**Cons:** one more config and tool for a repo whose full CI should take a few minutes.
+**Prós:** cache de lint, testes e build; roda só o que foi afetado.
+**Contras:** mais uma ferramenta e configuração para um repositório cujo CI completo deve levar
+poucos minutos.
 
-### Option C: Nx
-**Pros:** powerful graph, generators, boundary rules.
-**Cons:** heavy for four packages; opinionated structure; more to maintain than it saves.
+### Opção C: Nx
+**Prós:** grafo de dependências poderoso, geradores, regras de fronteira.
+**Contras:** pesado para quatro pacotes; estrutura opinativa; dá mais manutenção do que economiza.
 
-### Option D: Separate repositories
-**Pros:** independent versioning.
-**Cons:** shared contracts would need publishing and version bumps; changes that span web and API
-become multiple PRs; nothing here is released independently.
+### Opção D: repositórios separados
+**Prós:** versões independentes.
+**Contras:** os contratos compartilhados precisariam ser publicados e versionados; uma mudança que
+envolve web e API vira vários PRs; nada aqui é lançado de forma independente.
 
-## Trade-off Analysis
-Caching only pays off when CI is slow. With four small workspaces, the time Turbo would save is
-smaller than the cost of configuring it. Consuming `shared` from source avoids the most common
-monorepo friction (forgetting to rebuild a package, stale `dist/` in watch mode). The price is
-that each consumer needs a bundler or a TS-aware runner: Vite for web, tsup for builds and `tsx`
-for dev in the API and controller, which we would use anyway.
+## Análise dos trade-offs
+Cache só compensa quando o CI é lento. Com quatro workspaces pequenos, o tempo que o Turbo
+economizaria é menor que o custo de configurá-lo. Consumir o `shared` direto do código-fonte evita
+o atrito mais comum em monorepos (esquecer de recompilar um pacote, `dist/` desatualizado no modo
+watch). O preço é que cada consumidor precisa de um bundler ou de um executor que entenda
+TypeScript: o Vite no web, o tsup no build e o `tsx` no desenvolvimento da API e do controller,
+que usaríamos de qualquer forma.
 
-## Consequences
-- Easier: atomic PRs across front and back; one lockfile; one CI.
-- Harder: nothing enforces package boundaries except lint rules and code review.
-- Revisit: add Turborepo if CI goes past ~5 minutes or if more packages appear.
+## Consequências
+- Fica mais fácil: PRs que mexem em front e back de uma vez; um único lockfile; um único CI.
+- Fica mais difícil: nada garante as fronteiras entre pacotes além das regras de lint e da revisão.
+- Rever: adicionar o Turborepo se o CI passar de ~5 minutos ou se surgirem mais pacotes.
 
-## Action Items
-1. [ ] Scaffold root (`package.json`, `.yarnrc.yml`, `.nvmrc`, `tsconfig.base.json`, ESLint, Prettier).
-2. [ ] Create the four workspaces with `@dz/*` names and `src/`-based `exports` in `@dz/shared`.
-3. [ ] Root scripts: `lint`, `typecheck`, `test`, `build`, `dev`.
+## Itens de ação
+1. [ ] Montar a raiz (`package.json`, `.yarnrc.yml`, `.nvmrc`, `tsconfig.base.json`, ESLint, Prettier).
+2. [ ] Criar os quatro workspaces com nomes `@dz/*` e `exports` apontando para `src/` no `@dz/shared`.
+3. [ ] Scripts da raiz: `lint`, `typecheck`, `test`, `build`, `dev`.

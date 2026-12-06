@@ -1,62 +1,64 @@
-# ADR-0005: REST with shared Zod contracts, SSE for real time
+# ADR-0005: REST com contratos Zod compartilhados, SSE para tempo real
 
-**Status:** Proposed
-**Date:** 2026-12-06
-**Deciders:** Project maintainers
+**Status:** Proposto
+**Data:** 2026-12-06
+**Decisores:** Mantenedores do projeto
 
-## Context
-The PRD already picks HTTP + SSE and Zod shared between front and back (§11.2, §11.3). What
-remains is how the contract is expressed and enforced: how the web client gets types, how the API
-validates and serializes, and how SSE events are typed.
+## Contexto
+O PRD já escolhe HTTP + SSE e Zod compartilhado entre front e back (§11.2, §11.3). Falta definir
+como o contrato é expresso e garantido: como o cliente web obtém os tipos, como a API valida e
+serializa, e como os eventos SSE são tipados.
 
-## Decision
-- **REST + JSON**, resource-oriented paths under `/api` (`/api/server`, `/api/server/start`,
+## Decisão
+- **REST + JSON**, caminhos orientados a recurso em `/api` (`/api/server`, `/api/server/start`,
   `/api/mods`, `/api/changes`, `/api/activity`…).
-- Each endpoint's request and response schemas live in `@dz/shared/api`. The API uses
-  `fastify-type-provider-zod` to validate input and serialize output. The web uses a thin typed
-  `fetch` wrapper that parses responses with the same schemas in development.
-- **One SSE stream** (`GET /api/events`) carrying a discriminated union of events defined in
-  `@dz/shared/events` (`server.state`, `server.progress`, `metrics.sample`, `players`,
-  `alerts`, `changes`, `activity`, `mods.status`). Heartbeat every ~15 s. On reconnect the client
-  refetches its queries; events carry no replay guarantee.
-- Errors follow one shape (`{ code, message, details? }`) with stable codes the UI maps to
-  pt-BR messages.
+- Os esquemas de requisição e resposta de cada endpoint ficam em `@dz/shared/api`. A API usa o
+  `fastify-type-provider-zod` para validar a entrada e serializar a saída. O web usa um wrapper fino
+  e tipado sobre o `fetch`, que em desenvolvimento valida as respostas com os mesmos esquemas.
+- **Um único fluxo SSE** (`GET /api/events`) com uma união de eventos definida em
+  `@dz/shared/events` (`server.state`, `server.progress`, `metrics.sample`, `players`, `alerts`,
+  `changes`, `activity`, `mods.status`). Sinal de vida a cada ~15 s. Ao reconectar, o cliente
+  refaz as consultas; os eventos não têm garantia de reenvio.
+- Os erros seguem um formato único (`{ code, message, details? }`), com códigos estáveis que a
+  interface traduz em mensagens em pt-BR.
 
-## Options Considered
+## Opções consideradas
 
-### Option A: REST + shared Zod (chosen)
-| Dimension | Assessment |
+### Opção A: REST + Zod compartilhado (escolhida)
+| Dimensão | Avaliação |
 |-----------|------------|
-| Complexity | Low |
-| Type safety | End-to-end, via shared schemas |
-| Debuggability | High (curl, browser devtools) |
+| Complexidade | Baixa |
+| Segurança de tipos | De ponta a ponta, pelos esquemas compartilhados |
+| Facilidade de depurar | Alta (curl, ferramentas do navegador) |
 
-### Option B: tRPC
-**Pros:** end-to-end types with no schema duplication.
-**Cons:** couples the client to the server's procedure layout; adds a framework layer over
-Fastify; subscriptions would need its own SSE/WebSocket adapter; less obvious for CSRF and
-caching rules.
+### Opção B: tRPC
+**Prós:** tipos de ponta a ponta sem duplicar esquemas.
+**Contras:** acopla o cliente ao formato dos procedimentos do servidor; acrescenta uma camada de
+framework sobre o Fastify; as assinaturas em tempo real precisariam do adaptador próprio dele; as
+regras de CSRF e cache ficam menos óbvias.
 
-### Option C: OpenAPI-first with code generation
-**Pros:** a formal spec, generated clients.
-**Cons:** a codegen step for a single consumer we control; Zod already is the source of truth.
+### Opção C: OpenAPI primeiro, com geração de código
+**Prós:** especificação formal, clientes gerados.
+**Contras:** uma etapa de geração para um único consumidor que controlamos; o Zod já é a fonte da
+verdade.
 
-### Option D: WebSocket instead of SSE
-**Pros:** bidirectional.
-**Cons:** nothing needs client → server messages over the stream; SSE reconnects automatically,
-works with cookies and plain HTTP proxying.
+### Opção D: WebSocket em vez de SSE
+**Prós:** bidirecional.
+**Contras:** nada precisa de mensagens do cliente para o servidor nesse canal; o SSE reconecta
+sozinho, funciona com cookies e passa por proxy HTTP comum.
 
-## Trade-off Analysis
-With one client that lives in the same repo, shared schemas give the main benefit of tRPC or
-OpenAPI (types on both sides) with the least machinery. REST keeps the HTTP layer plain, which
-matters for auth, CSRF and Caddy.
+## Análise dos trade-offs
+Com um único cliente, que mora no mesmo repositório, esquemas compartilhados dão o principal
+benefício do tRPC ou do OpenAPI (tipos dos dois lados) com o mínimo de maquinário. O REST mantém a
+camada HTTP simples, o que importa para autenticação, CSRF e o Caddy.
 
-## Consequences
-- Easier: adding endpoints; testing with `fastify.inject`; reading traffic in devtools.
-- Harder: no generated API docs (can be added later from the Zod schemas if needed).
-- Revisit: if a second client (e.g., a bot) appears, generate OpenAPI from the schemas.
+## Consequências
+- Fica mais fácil: adicionar endpoints; testar com `fastify.inject`; ler o tráfego no navegador.
+- Fica mais difícil: não há documentação gerada da API (pode ser gerada depois a partir dos
+  esquemas Zod, se necessário).
+- Rever: se surgir um segundo cliente (por exemplo, um bot), gerar OpenAPI a partir dos esquemas.
 
-## Action Items
-1. [ ] Define the error shape and codes in `@dz/shared`.
-2. [ ] Define the SSE event union and a typed client helper.
-3. [ ] Configure Caddy so `/api/events` is not buffered; verify with an E2E test.
+## Itens de ação
+1. [ ] Definir o formato e os códigos de erro em `@dz/shared`.
+2. [ ] Definir a união de eventos SSE e um cliente tipado.
+3. [ ] Configurar o Caddy para não reter `/api/events` em buffer; verificar com um teste E2E.

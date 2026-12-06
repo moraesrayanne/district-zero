@@ -1,64 +1,73 @@
-# ADR-0004: Pending changes stored as intents grouped in change sets
+# ADR-0004: Pendências salvas como intenções, em grupos de mudanças
 
-**Status:** Proposed
-**Date:** 2026-12-06
-**Deciders:** Project maintainers
+**Status:** Proposto
+**Data:** 2026-12-06
+**Decisores:** Mantenedores do projeto
 
-## Context
-With the server on, changes wait until the game stops (PRD §7.1). The game rewrites `district.ini`
-when it stops, and admins may edit it on the VPS, so whatever we stored earlier may be stale when we
-apply (§7.3: re-read, replace only three lines, never write an old copy back). Pending changes have
-authors, can be discarded one by one (§7.2), and "Desfazer as últimas mudanças" must revert the keys
-changed in the last cycle in both files (§6.2.3).
+## Contexto
+Com o servidor ligado, as mudanças esperam o jogo desligar (PRD §7.1). O jogo reescreve o
+`district.ini` ao encerrar, e os administradores podem editá-lo na VPS, então o que foi guardado
+antes pode estar desatualizado na hora de aplicar (§7.3: reler, trocar só três linhas, nunca
+regravar uma cópia antiga). As pendências têm autor, podem ser descartadas uma a uma (§7.2), e
+"Desfazer as últimas mudanças" precisa devolver as chaves alteradas no último ciclo, nos dois
+arquivos (§6.2.3).
 
-## Decision
-- A pending change is an **intent**, not file content: `mod.install {workshopId, modIds, map?}`,
-  `mod.remove {workshopId}`, `sandbox.set {key, value, expectedPrevious}`.
-- Changes belong to a **change set**: the open set collects pending changes; applying it closes it
-  and records, for each touched key, the value that was in the file right before writing
-  (`previous`).
-- **Apply** = re-read the current file → compute the new `Mods=`, `WorkshopItems=`, `Map=` (or
-  sandbox keys) from the file's current values plus the intents, with dependency ordering and the
-  map-before-`Muldraugh, KY` rule → validate → snapshot → atomic write. Only those lines change.
-- **Rollback** = a new change set made of the inverse of the last applied one (restore `previous`
-  values for the same keys), applied through the same path. Older history stays an SSH task.
-- **Two users**: creating a change while the other user has pending changes shows a warning.
-  A change to a key that already has a pending change from someone else is rejected with a
-  conflict that names the author, unless the user explicitly replaces it (which is logged).
-- If a `sandbox.set` finds a file value different from `expectedPrevious`, the change is still
-  applied, but the activity entry records that the file had been changed outside the dashboard.
+## Decisão
+- Uma pendência é uma **intenção**, não conteúdo de arquivo: `mod.install {workshopId, modIds,
+  map?}`, `mod.remove {workshopId}`, `sandbox.set {key, value, expectedPrevious}`.
+- As mudanças pertencem a um **grupo de mudanças** (change set): o grupo aberto reúne as
+  pendências; aplicar fecha o grupo e registra, para cada chave tocada, o valor que estava no
+  arquivo logo antes da gravação (`previous`).
+- **Aplicar** = reler o arquivo atual → calcular os novos `Mods=`, `WorkshopItems=` e `Map=` (ou
+  as chaves do sandbox) a partir dos valores atuais do arquivo mais as intenções, com a ordem de
+  dependências e a regra do mapa antes de `Muldraugh, KY` → validar → copiar → gravar de forma
+  atômica. Só essas linhas mudam.
+- **Desfazer** = um novo grupo de mudanças com o inverso do último aplicado (devolver os valores
+  `previous` das mesmas chaves), aplicado pelo mesmo caminho. Histórico mais antigo continua sendo
+  tarefa de SSH.
+- **Dois usuários**: criar uma mudança quando o outro usuário tem pendências mostra um aviso. Uma
+  mudança numa chave que já tem pendência de outra pessoa é recusada com um conflito que diz quem é
+  o autor, a menos que o usuário escolha explicitamente substituí-la (o que fica registrado).
+- Se um `sandbox.set` encontrar no arquivo um valor diferente de `expectedPrevious`, a mudança é
+  aplicada mesmo assim, mas a Atividade registra que o arquivo tinha sido alterado fora do
+  dashboard.
 
-## Options Considered
+## Opções consideradas
 
-### Option A: Intents in change sets (chosen)
-| Dimension | Assessment |
+### Opção A: intenções em grupos de mudanças (escolhida)
+| Dimensão | Avaliação |
 |-----------|------------|
-| Complexity | Medium |
-| Safety | High: always computed against the file as it is now |
-| Rollback | Natural (inverse intents) |
+| Complexidade | Média |
+| Segurança | Alta: sempre calculado sobre o arquivo como ele está agora |
+| Desfazer | Natural (intenções inversas) |
 
-### Option B: Store the full desired file
-**Pros:** trivial to apply.
-**Cons:** writes an old copy over a file the game or an admin changed: exactly what §7.3 forbids.
+### Opção B: guardar o arquivo inteiro desejado
+**Prós:** aplicar é trivial.
+**Contras:** grava uma cópia antiga por cima de um arquivo que o jogo ou um administrador
+alterou, exatamente o que a §7.3 proíbe.
 
-### Option C: Store a text diff/patch
-**Pros:** generic.
-**Cons:** patches fail or misapply when the file moved underneath; harder to show "who changed
-what" and to discard one change.
+### Opção C: guardar um diff/patch de texto
+**Prós:** genérico.
+**Contras:** o patch falha ou se aplica errado quando o arquivo mudou por baixo; mais difícil
+mostrar "quem mudou o quê" e descartar uma mudança só.
 
-## Trade-off Analysis
-Intents carry meaning ("install X"), which is what the UI lists, what the activity log records and
-what can be discarded or inverted. They are recomputed against the live file, so they can't
-clobber external edits. The cost is that each intent kind needs its own apply logic, but there
-are only three, and their logic lives in the pure `core/` where it's easy to test.
+## Análise dos trade-offs
+Intenções carregam significado ("instalar X"): é o que a interface lista, o que a Atividade
+registra e o que pode ser descartado ou invertido. Elas são recalculadas sobre o arquivo atual,
+então não atropelam edições externas. O custo é que cada tipo de intenção precisa da sua própria
+lógica de aplicação, mas são só três, e essa lógica fica no `core/`, puro e fácil de testar.
 
-## Consequences
-- Easier: the "Alterações pendentes" alert, per-author discard, rollback, conflict detection.
-- Harder: the dependency order must be recomputed from the current file on each apply.
-- Revisit: when F2 adds the World screen, check whether `sandbox.set` needs batching for large edits.
+## Consequências
+- Fica mais fácil: o alerta "Alterações pendentes", o descarte por autor, o desfazer, a detecção
+  de conflitos.
+- Fica mais difícil: a ordem de dependências precisa ser recalculada a partir do arquivo atual a
+  cada aplicação.
+- Rever: quando a F2 trouxer a tela Mundo, avaliar se o `sandbox.set` precisa de agrupamento para
+  edições grandes.
 
-## Action Items
-1. [ ] Model `change_sets` and `changes` tables.
-2. [ ] Implement apply/inverse for `mod.install` and `mod.remove` in `core/` (F1); `sandbox.set` in F2.
-3. [ ] Tests: apply after an external edit of an unrelated line; after the game rewrote the file;
-       discard one of two; rollback.
+## Itens de ação
+1. [ ] Modelar as tabelas `change_sets` e `changes`.
+2. [ ] Implementar aplicar e inverter para `mod.install` e `mod.remove` no `core/` (F1);
+       `sandbox.set` na F2.
+3. [ ] Testes: aplicar depois de uma edição externa numa linha não relacionada; depois de o jogo
+       reescrever o arquivo; descartar uma de duas pendências; desfazer.

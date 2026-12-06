@@ -1,65 +1,67 @@
-# ADR-0006: Minimal controller over the raw Docker Engine API
+# ADR-0006: Controller mínimo sobre a API do Docker, sem SDK
 
-**Status:** Proposed
-**Date:** 2026-12-06
-**Deciders:** Project maintainers
+**Status:** Proposto
+**Data:** 2026-12-06
+**Decisores:** Mantenedores do projeto
 
-## Context
-Access to the Docker socket is root on the host. Common socket proxies filter by kind of
-operation, not by container (PRD §11.4), so a compromised API could act on every container on a
-shared VPS. The PRD isolates Docker access in a separate service, the controller, written in
-Node + TypeScript, with a fixed list of operations on the `district-zero` container. This ADR
-decides how to build it.
+## Contexto
+Acesso ao socket do Docker equivale a root na máquina. Os proxies comuns do socket filtram por
+tipo de operação, não por contêiner (PRD §11.4), então uma API comprometida poderia agir sobre
+todos os contêineres de uma VPS compartilhada. O PRD isola o acesso ao Docker num serviço próprio,
+o controller, escrito em Node + TypeScript, com uma lista fixa de operações no contêiner
+`district-zero`. Este ADR decide como construí-lo.
 
-## Decision
-- `node:http` server, Zod for the few inputs, **no Docker SDK**: a hand-written client sends exactly
-  these requests to the Engine API over the Unix socket:
+## Decisão
+- Servidor `node:http`, Zod para as poucas entradas, **sem SDK do Docker**: um cliente escrito à
+  mão envia exatamente estas requisições para a API do Docker, pelo socket Unix:
   `GET /containers/{name}/json`, `GET /containers/{name}/stats?stream=false`,
   `POST /containers/{name}/start`, `POST /containers/{name}/stop?t=120`,
-  `POST /containers/{name}/restart?t=120`, `GET /containers/{name}/logs` (with `follow`, `since`,
+  `POST /containers/{name}/restart?t=120`, `GET /containers/{name}/logs` (com `follow`, `since`,
   `tail`).
-- `{name}` comes from the environment at boot and is validated against a strict pattern. No
-  request field can reach a Docker URL.
-- Its HTTP surface mirrors those operations; everything else is 404.
-- Bearer secret, constant-time comparison; only reachable on the `control` network.
-- Container hardening: read-only root filesystem, `cap_drop: [ALL]`, `no-new-privileges`,
-  non-root user with the socket's GID, small memory limit.
-- A test asserts the complete set of Docker requests the code can issue.
+- `{name}` vem do ambiente na inicialização e é validado contra um padrão estrito. Nenhum campo de
+  requisição chega a uma URL do Docker.
+- A interface HTTP do controller espelha essas operações; qualquer outra coisa responde 404.
+- Segredo Bearer, comparado em tempo constante; alcançável só pela rede `control`.
+- Endurecimento do contêiner: sistema de arquivos raiz somente leitura, `cap_drop: [ALL]`,
+  `no-new-privileges`, usuário sem privilégios com o grupo dono do socket, limite de memória baixo.
+- Um teste confere o conjunto completo de requisições ao Docker que o código consegue fazer.
 
-## Options Considered
+## Opções consideradas
 
-### Option A: Hand-written client on `node:http` (chosen)
-| Dimension | Assessment |
+### Opção A: cliente escrito à mão sobre `node:http` (escolhida)
+| Dimensão | Avaliação |
 |-----------|------------|
-| Complexity | Low (a few hundred lines) |
-| Attack surface | Minimal: no dependencies with Docker access |
-| Team familiarity | High (same stack as the API) |
+| Complexidade | Baixa (algumas centenas de linhas) |
+| Superfície de ataque | Mínima: nenhuma dependência com acesso ao Docker |
+| Familiaridade | Alta (mesma stack da API) |
 
-### Option B: `dockerode`
-**Pros:** convenient, handles log demultiplexing.
-**Cons:** a large dependency tree on the most privileged component; exposes the whole API surface
-in-process, so the allowlist is only as good as our wrapper.
+### Opção B: `dockerode`
+**Prós:** prático, já separa os fluxos do log.
+**Contras:** uma árvore grande de dependências no componente mais privilegiado; expõe toda a API
+do Docker dentro do processo, então a lista de operações só é tão boa quanto o nosso wrapper.
 
-### Option C: Off-the-shelf socket proxy (e.g., docker-socket-proxy)
-**Pros:** no code.
-**Cons:** filters by endpoint type, not by container; the reason the PRD rejected it.
+### Opção C: proxy de socket pronto (por exemplo, docker-socket-proxy)
+**Prós:** nenhum código.
+**Contras:** filtra por tipo de endpoint, não por contêiner; é o motivo pelo qual o PRD o recusou.
 
-### Option D: Controller in Go
-**Pros:** a tiny static binary, small image.
-**Cons:** a second language in the repo and in CI; the PRD fixes Node + TypeScript.
+### Opção D: controller em Go
+**Prós:** binário estático pequeno, imagem pequena.
+**Contras:** uma segunda linguagem no repositório e no CI; o PRD fixa Node + TypeScript.
 
-## Trade-off Analysis
-Every line and dependency in this service runs with root-equivalent power. Writing the six
-requests by hand (plus log-stream demultiplexing, a few dozen lines) is cheaper than auditing
-a library, and makes the allowlist visible in one file.
+## Análise dos trade-offs
+Cada linha e cada dependência deste serviço roda com poder equivalente a root. Escrever as seis
+requisições à mão (mais a separação dos fluxos do log, algumas dezenas de linhas) sai mais barato
+que auditar uma biblioteca, e deixa a lista de operações visível num único arquivo.
 
-## Consequences
-- Easier: auditing; reasoning about what a compromised API can do (start/stop/read one container).
-- Harder: we own the log demultiplexing and the Engine API version pinning.
-- Revisit: if graceful shutdown requires sending `quit` to the game's stdin (risk #1 in the
-  architecture doc), add exactly that operation, with an ADR update.
+## Consequências
+- Fica mais fácil: auditar; saber o que uma API comprometida consegue fazer (ligar, desligar e ler
+  o log de um único contêiner).
+- Fica mais difícil: a separação dos fluxos do log e a fixação da versão da API do Docker ficam
+  por nossa conta.
+- Rever: se o desligamento controlado exigir enviar `quit` para a entrada do jogo (risco 1 do
+  documento de arquitetura), acrescentar exatamente essa operação, atualizando este ADR.
 
-## Action Items
-1. [ ] Confirm how the game image handles SIGTERM (save within 120 s?).
-2. [ ] Implement the client, the server and the allowlist test.
-3. [ ] Pin the Docker Engine API version in the request path.
+## Itens de ação
+1. [ ] Confirmar como a imagem do jogo trata o SIGTERM (salva dentro de 120 s?).
+2. [ ] Implementar o cliente, o servidor e o teste da lista de operações.
+3. [ ] Fixar a versão da API do Docker no caminho das requisições.

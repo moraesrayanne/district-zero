@@ -1,69 +1,73 @@
-# ADR-0007: Feature-based SPA with TanStack Query and SSE, no global store
+# ADR-0007: SPA organizada por funcionalidade, com TanStack Query e SSE, sem store global
 
-**Status:** Proposed
-**Date:** 2026-12-06
-**Deciders:** Project maintainers
+**Status:** Proposto
+**Data:** 2026-12-06
+**Decisores:** Mantenedores do projeto
 
-## Context
-The PRD fixes Vite + React + TypeScript, static hosting on Caddy, Zod shared with the API and SSE
-(§11.2). Almost all UI state is server state: server status, metrics, players, mods, pending
-changes, activity. It changes on its own (other user, game, backup) and must show up within 5 s
-(§9). The Panel must load in 2 s on 4G. The World screen (F2) has 330 fields in 15 categories.
-The component library is still open (§16 #7) and depends on the design spec.
+## Contexto
+O PRD fixa Vite + React + TypeScript, hospedagem estática no Caddy, Zod compartilhado com a API e
+SSE (§11.2). Quase todo o estado da interface é estado do servidor: situação do servidor, métricas,
+jogadores, mods, pendências, atividade. Ele muda sozinho (outro usuário, o jogo, o backup) e precisa
+aparecer em até 5 s (§9). O Painel precisa carregar em 2 s no 4G. A tela Mundo (F2) tem 330 campos
+em 15 categorias. A biblioteca de componentes ainda está em aberto (§16 #7) e depende da
+especificação de design.
 
-## Decision
-- **SPA, no SSR.**
-- **Feature-based folders** (`features/<name>/{api.ts, components/, model/}`), thin `routes/`,
-  and `shared/{api,ui,lib}`. Features don't import each other's internals; `shared` imports no
-  feature (ESLint-enforced).
-- **TanStack Query** for all server state. **One `EventSource`** in the app shell routes events
-  into the query cache (`setQueryData` for state/metrics/players, `invalidateQueries` for
-  lists). No Redux/Zustand; the little client-only state (dialogs, filters) stays local or in the
-  URL.
-- **Router**: TanStack Router (typed routes and search params: Workshop search, sort and page live
-  in the URL). React Router is an acceptable alternative.
-- **Forms**: React Hook Form + `zodResolver` with schemas from `@dz/shared`.
-- **Performance**: route-level code splitting (World, Mods, Activity and the charts are lazy);
-  a bundle budget checked in CI for the Panel route; a light time-series chart library
-  (e.g., uPlot) rather than a heavy general-purpose one.
-- **Components**: a headless, accessible library (e.g., React Aria Components or Radix) wrapped
-  in `shared/ui`; the final choice goes with the design spec.
+## Decisão
+- **SPA, sem SSR.**
+- **Pastas por funcionalidade** (`features/<nome>/{api.ts, components/, model/}`), `routes/` finas
+  e `shared/{api,ui,lib}`. Uma funcionalidade não importa o interior de outra; `shared` não importa
+  nenhuma funcionalidade (garantido pelo ESLint).
+- **TanStack Query** para todo o estado do servidor. **Um único `EventSource`** na estrutura da
+  aplicação encaminha os eventos para o cache (`setQueryData` para estado, métricas e jogadores;
+  `invalidateQueries` para as listas). Sem Redux ou Zustand; o pouco estado só do cliente (janelas,
+  filtros) fica local ou na URL.
+- **Roteador**: TanStack Router (rotas e parâmetros de busca tipados: busca, ordenação e página da
+  Workshop ficam na URL). O React Router é uma alternativa aceitável.
+- **Formulários**: React Hook Form + `zodResolver` com os esquemas de `@dz/shared`.
+- **Desempenho**: divisão de código por rota (Mundo, Mods, Atividade e os gráficos carregam sob
+  demanda); orçamento de tamanho do bundle da rota do Painel verificado no CI; uma biblioteca leve
+  de séries temporais (por exemplo, uPlot) em vez de uma biblioteca de gráficos genérica e pesada.
+- **Componentes**: uma biblioteca sem estilo próprio e acessível (por exemplo, React Aria
+  Components ou Radix), encapsulada em `shared/ui`; a escolha final sai junto com o design.
 
-## Options Considered
+## Opções consideradas
 
-### Option A: Feature-based SPA + TanStack Query (chosen)
-| Dimension | Assessment |
+### Opção A: SPA por funcionalidade + TanStack Query (escolhida)
+| Dimensão | Avaliação |
 |-----------|------------|
-| Complexity | Low–Medium |
-| Fit for server-driven, live data | High |
-| Bundle size | Small |
+| Complexidade | Baixa a média |
+| Adequação a dados do servidor em tempo real | Alta |
+| Tamanho do bundle | Pequeno |
 
-### Option B: Global store (Redux Toolkit / Zustand) holding server data
-**Pros:** one place for all state.
-**Cons:** reimplements caching, refetching and invalidation that TanStack Query already does.
+### Opção B: store global (Redux Toolkit / Zustand) guardando os dados do servidor
+**Prós:** um único lugar para todo o estado.
+**Contras:** reimplementa cache, nova consulta e invalidação, que o TanStack Query já faz.
 
-### Option C: SSR framework (Next.js, React Router framework mode)
-**Pros:** faster first paint in theory.
-**Cons:** needs a Node server at the edge; no SEO need; contradicts static hosting; more moving
-parts on the shared VPS.
+### Opção C: framework com SSR (Next.js, React Router em modo framework)
+**Prós:** primeira renderização mais rápida, em teoria.
+**Contras:** exige um servidor Node na borda; não há necessidade de SEO; contraria a hospedagem
+estática; mais peças na VPS compartilhada.
 
-### Option D: Folders by technical type (`components/`, `hooks/`, `pages/`)
-**Pros:** familiar.
-**Cons:** a feature is scattered across the tree; boundaries erode as the app grows.
+### Opção D: pastas por tipo técnico (`components/`, `hooks/`, `pages/`)
+**Prós:** familiar.
+**Contras:** cada funcionalidade fica espalhada pela árvore; as fronteiras se perdem conforme a
+aplicação cresce.
 
-## Trade-off Analysis
-The app is a thin, live view over server state. Putting that state in a query cache fed by SSE gives
-consistent screens across tabs and users with very little code. Feature folders keep F2/F3
-additions (World, Backups, Log) as new folders rather than edits everywhere.
+## Análise dos trade-offs
+A aplicação é uma visão fina e ao vivo sobre o estado do servidor. Colocar esse estado num cache de
+consultas alimentado por SSE dá telas consistentes entre abas e usuários com muito pouco código.
+As pastas por funcionalidade fazem com que as telas da F2 e da F3 (Mundo, Backups, Log) sejam
+pastas novas, e não edições espalhadas.
 
-## Consequences
-- Easier: adding screens; keeping data fresh; testing features in isolation.
-- Harder: the SSE → cache mapping must be kept in sync with the event union (typed, so the
-  compiler helps).
-- Revisit: component library once the design spec exists.
+## Consequências
+- Fica mais fácil: adicionar telas; manter os dados atualizados; testar funcionalidades
+  isoladamente.
+- Fica mais difícil: o mapeamento SSE → cache precisa acompanhar a união de eventos (é tipado,
+  então o compilador ajuda).
+- Rever: a biblioteca de componentes, quando a especificação de design existir.
 
-## Action Items
-1. [ ] Scaffold `app/`, `routes/`, `features/`, `shared/` with lint boundaries.
-2. [ ] Implement the API client, error mapping and the SSE dispatcher.
-3. [ ] Add the bundle budget and axe checks to CI.
-4. [ ] Pick the component library together with the design spec.
+## Itens de ação
+1. [ ] Criar `app/`, `routes/`, `features/` e `shared/`, com as regras de fronteira no lint.
+2. [ ] Implementar o cliente da API, o mapeamento de erros e o distribuidor de eventos SSE.
+3. [ ] Adicionar o orçamento de bundle e as verificações do axe ao CI.
+4. [ ] Escolher a biblioteca de componentes junto com a especificação de design.

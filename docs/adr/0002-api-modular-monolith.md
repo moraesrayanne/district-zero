@@ -1,72 +1,103 @@
-# ADR-0002: API as a single-instance modular monolith with ports and adapters
+# ADR-0002: API como monólito modular de instância única, com Clean Architecture enxuta
 
-**Status:** Proposed
-**Date:** 2026-12-06
-**Deciders:** Project maintainers
+**Status:** Proposto
+**Data:** 2026-12-06
+**Decisores:** Mantenedores do projeto
 
-## Context
-The API holds almost all product logic (PRD §11.3): auth, the server lifecycle, mods, world
-settings, pending changes, activity, metrics and alerts. The riskiest parts are not HTTP handlers
-but pure logic: patching three lines of `district.ini` without touching anything else, parsing
-`SandboxVars.lua` comments, ordering mods by dependency, and deriving the server state from a log.
-These must be tested exhaustively with fixtures, without Docker or a real game.
+## Contexto
+A API concentra quase toda a lógica do produto (PRD §11.3): autenticação, ciclo de vida do
+servidor, mods, configurações do mundo, pendências, atividade, métricas e alertas. As partes mais
+arriscadas não são os handlers HTTP, e sim lógica pura: trocar três linhas do `district.ini` sem
+mexer em mais nada, ler os comentários do `SandboxVars.lua`, ordenar mods por dependência e deduzir
+o estado do servidor a partir de um log. Essas partes precisam ser testadas exaustivamente com
+arquivos de exemplo, sem Docker e sem o jogo.
 
-There are two users and one VPS, and the database is SQLite. The process will run as a single
-instance.
+São dois usuários e uma VPS, e o banco é SQLite. O processo vai rodar como uma única instância.
 
-## Decision
-- **Modular monolith**: one deployable, code organized by feature (`modules/auth`, `server`,
-  `mods`, `world`, `changes`, `activity`, `metrics`, `alerts`, `backup`).
-- **Functional core**: risky logic lives in `src/core/` as pure functions over strings and data,
-  with no I/O imports.
-- **Ports and adapters**: modules depend on small interfaces (controller client, Steam client,
-  file store, clock, repositories); `src/platform/` implements them; tests use fakes.
-- **Manual composition root**: one function wires everything. No DI container, no decorators.
-- **Single instance by design**: in-process mutex, event bus and timers assume exactly one API
-  process. The compose file sets one replica and this is documented as a hard constraint.
-- The admin CLI (`cli.ts`) is a second entry point over the same modules and database.
+## Decisão
+Adotar a **regra de dependência da Clean Architecture**, sem a cerimônia completa:
 
-## Options Considered
+```
+routes (Fastify) ──► serviços dos módulos ──► core (regras puras)
+                          │
+                          ▼
+                       portas (interfaces)
+                          ▲
+platform (SQLite, controller, Steam, disco) ─┘ implementa
+```
 
-### Option A: Modular monolith + functional core (chosen)
-| Dimension | Assessment |
+| Camada da Clean Architecture | Onde fica aqui |
+|---|---|
+| Entidades / regras de domínio | `src/core/`: funções puras (ini, lua, ordem dos mods, máquina de estados, leitores de log) |
+| Casos de uso | os serviços de cada módulo (`modules/mods/mods.service.ts`: `installMod`, `removeMod`…) |
+| Portas | interfaces pequenas declaradas pelo módulo que as usa (`ControllerPort`, `SteamPort`, `ConfigFilesPort`, repositórios) |
+| Adaptadores de interface | as rotas Fastify de cada módulo (`mods.routes.ts`) |
+| Frameworks e drivers | `src/platform/` (SQLite, cliente do controller, cliente da Steam, disco, relógio) |
+
+Na prática:
+- **Monólito modular**: um único deployável, código organizado por funcionalidade (`modules/auth`,
+  `server`, `mods`, `world`, `changes`, `activity`, `metrics`, `alerts`, `backup`).
+- **Núcleo funcional**: a lógica arriscada fica em `src/core/` como funções puras sobre texto e
+  dados, sem nenhum import de I/O.
+- **Portas e adaptadores**: os módulos dependem de interfaces; `src/platform/` as implementa; os
+  testes usam versões falsas.
+- **Raiz de composição manual**: uma função liga tudo. Sem contêiner de DI e sem decorators.
+- **Sem cerimônia desnecessária**: nada de uma classe por caso de uso, DTOs e mappers entre cada
+  camada, ou interface para o que tem uma única implementação e não precisa ser trocado em teste.
+  Os tipos que atravessam as camadas são os inferidos dos esquemas Zod do `@dz/shared`.
+- **Instância única por decisão**: a trava interna, o barramento de eventos e os temporizadores
+  supõem exatamente um processo da API. O compose define uma réplica, e isso fica documentado como
+  restrição.
+- A CLI administrativa (`cli.ts`) é um segundo ponto de entrada sobre os mesmos módulos e o mesmo
+  banco.
+
+## Opções consideradas
+
+### Opção A: monólito modular + Clean Architecture enxuta (escolhida)
+| Dimensão | Avaliação |
 |-----------|------------|
-| Complexity | Medium |
-| Cost | None |
-| Scalability | One instance, far above what two users need |
-| Team familiarity | High |
+| Complexidade | Média |
+| Custo | Nenhum |
+| Escalabilidade | Uma instância, muito acima do que dois usuários precisam |
+| Familiaridade | Alta |
 
-**Pros:** the risky logic is testable in isolation; features are easy to find; one process to run.
-**Cons:** requires discipline on module boundaries (lint rules help).
+**Prós:** a lógica arriscada é testável isoladamente; cada funcionalidade é fácil de encontrar; um
+único processo para rodar.
+**Contras:** exige disciplina nas fronteiras dos módulos (as regras de lint ajudam).
 
-### Option B: Classic layering by technical type (`routes/`, `services/`, `repositories/`)
-**Pros:** familiar, simple at the start.
-**Cons:** a feature is spread across folders; services grow into a shared tangle; nothing keeps the
-pure logic apart from I/O.
+### Opção B: camadas por tipo técnico (`routes/`, `services/`, `repositories/` globais)
+**Prós:** familiar e simples no começo.
+**Contras:** cada funcionalidade fica espalhada por várias pastas; os serviços viram um emaranhado
+compartilhado; nada separa a lógica pura do I/O.
 
-### Option C: Full Clean Architecture / DDD (entities, use-case classes, mappers per layer)
-**Pros:** very explicit boundaries.
-**Cons:** much ceremony for a two-user tool; most "entities" here are files on disk, not rich
-aggregates.
+### Opção C: Clean Architecture completa / DDD (entidades, uma classe por caso de uso, mappers em cada camada)
+**Prós:** fronteiras bem explícitas.
+**Contras:** muita cerimônia para uma ferramenta de dois usuários. A maior parte das "entidades"
+aqui são arquivos em disco, não agregados ricos, e cada funcionalidade nova exigiria mexer em
+quatro ou cinco arquivos de boilerplate.
 
-### Option D: Several services (auth, server, mods…)
-**Pros:** independent deploys.
-**Cons:** network calls and distributed state for a product with no scaling need; more RAM on a
-shared VPS; contradicts the cost constraint.
+### Opção D: vários serviços (auth, servidor, mods…)
+**Prós:** publicação independente.
+**Contras:** chamadas de rede e estado distribuído num produto sem necessidade de escala; mais RAM
+numa VPS compartilhada; contraria a restrição de custo.
 
-## Trade-off Analysis
-Option A keeps the benefit that matters (testing core logic with fixtures, swapping infrastructure
-in tests) without the class-heavy ceremony of C. Accepting a single instance removes a whole class
-of problems (distributed locks, a pub/sub broker) at no cost, since high availability is not a
-requirement beyond "independent from the game" (§9).
+## Análise dos trade-offs
+O que a Clean Architecture traz de mais valioso aqui é a regra de dependência: o domínio não sabe
+que existem Fastify, SQLite ou Docker. É isso que permite testar o patch do `.ini` e a máquina de
+estados só com arquivos de exemplo, e trocar a infraestrutura nos testes. A opção A fica com esse
+benefício e deixa de fora o que, num projeto deste tamanho, só aumenta o número de arquivos sem
+reduzir risco. Aceitar uma única instância elimina toda uma classe de problemas (travas
+distribuídas, broker de mensagens) sem custo, já que alta disponibilidade não é requisito além de
+"ser independente do jogo" (§9).
 
-## Consequences
-- Easier: unit testing parsers and the state machine; replacing an adapter (e.g., the SQLite
-  library); reasoning about concurrency.
-- Harder: horizontal scaling (not needed; would require an external lock and bus).
-- Revisit: if the dashboard ever manages more than one game server.
+## Consequências
+- Fica mais fácil: testar os leitores e a máquina de estados; trocar um adaptador (por exemplo, a
+  biblioteca do SQLite); raciocinar sobre concorrência.
+- Fica mais difícil: escalar horizontalmente (não é necessário; exigiria trava e barramento
+  externos).
+- Rever: se o dashboard um dia gerenciar mais de um servidor de jogo.
 
-## Action Items
-1. [ ] Create the folder skeleton (`app/`, `modules/`, `core/`, `platform/`).
-2. [ ] Add an ESLint boundary rule: `core/` cannot import `node:*`, `platform/` or Fastify.
-3. [ ] Write the composition root and a typed config loader (Zod over `process.env`).
+## Itens de ação
+1. [ ] Criar o esqueleto de pastas (`app/`, `modules/`, `core/`, `platform/`).
+2. [ ] Regra de ESLint de fronteira: `core/` não pode importar `node:*`, `platform/` nem Fastify.
+3. [ ] Escrever a raiz de composição e o carregador de configuração tipado (Zod sobre `process.env`).

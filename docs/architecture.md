@@ -1,197 +1,202 @@
-# District Zero Dashboard · Architecture
+# Dashboard do District Zero · Arquitetura
 
-**Status:** Proposed
-**Date:** 2026-12-06
-**Source:** [`docs/prd-dashboard.md`](prd-dashboard.md) (section numbers below refer to it)
+**Status:** Proposto
+**Data:** 2026-12-06
+**Origem:** [`docs/prd-dashboard.md`](prd-dashboard.md) (os números de seção abaixo se referem a ele)
 
-This document turns the PRD into a concrete architecture: how the repository is organized, how each
-application is structured internally, how the parts talk to each other, and which decisions are
-still open. Individual decisions with trade-offs live in [`docs/adr/`](adr/).
+Este documento transforma o PRD em uma arquitetura concreta: como o repositório se organiza, como
+cada aplicação é estruturada por dentro, como as partes conversam e quais decisões ainda estão em
+aberto. Cada decisão, com as alternativas e os trade-offs, fica em um ADR em [`docs/adr/`](adr/).
 
 ---
 
-## 1. Architectural drivers
+## 1. O que direciona a arquitetura
 
-The PRD sets the overall shape (§11). These are the forces that drive the finer decisions:
+O PRD define a forma geral (§11). Estas são as forças que guiam as decisões mais finas:
 
-| Driver (PRD) | Consequence for the architecture |
+| Direcionador (PRD) | Consequência na arquitetura |
 |---|---|
-| Two users, one VPS, no extra infra cost (§4, §5) | One API instance, SQLite, no Redis/queue/broker, no orchestrator. Concurrency is handled in-process. |
-| Shared VPS, low footprint (§5) | Small images, per-container CPU/memory limits, no always-on heavy processes. |
-| Game files are fragile and also edited by hand on the VPS (§7.3, §7.6) | One writer, read again right before patching, atomic writes, a copy before every write. |
-| Docker socket = root on the host (§10, §11.4) | An isolated, minimal controller with a fixed list of operations on one container. |
-| Server off most of the time; startup can take minutes (§1.1, §6.2.3) | Long-running operations with state visible in real time: an in-process **supervisor** + SSE. |
-| Admins without SSH must be able to recover (§4, §6.2.3) | Persisted operations and change sets, so "undo the last changes" is a first-class flow. |
-| Game can be started outside the dashboard (`unless-stopped`, §7.7) | The state is **reconciled** from observation (container + log), never just assumed from our own commands. |
-| Daily backup at 03:00 shares the files (§7.5) | A lock protocol shared with a bash script, checked before every mutation. |
-| Public repo (§5, §10) | No secrets, IPs or real config files; synthetic fixtures; a fake game container for tests. |
-| Panel in ≤ 2 s on 4G (§9) | SPA with route-level code splitting and a small bundle budget; no SSR server. |
+| Dois usuários, uma VPS, nenhum custo extra (§4, §5) | Uma única instância da API, SQLite, sem Redis, fila ou orquestrador. A concorrência é resolvida dentro do processo. |
+| VPS compartilhada, consumo baixo (§5) | Imagens pequenas, limites de CPU e memória por contêiner, nenhum processo pesado sempre ligado. |
+| Os arquivos do jogo são frágeis e também editados à mão na VPS (§7.3, §7.6) | Um único escritor, releitura logo antes de alterar, gravação atômica e cópia antes de cada gravação. |
+| Socket do Docker = root na máquina (§10, §11.4) | Um controller isolado e mínimo, com lista fixa de operações em um único contêiner. |
+| Servidor desligado na maior parte do tempo; a inicialização pode levar minutos (§1.1, §6.2.3) | Operações longas com estado visível em tempo real: um **supervisor** dentro da API + SSE. |
+| Administradores sem SSH precisam conseguir se recuperar (§4, §6.2.3) | Operações e grupos de mudanças persistidos, para que "Desfazer as últimas mudanças" seja um fluxo de primeira classe. |
+| O jogo pode ser ligado fora do dashboard (`unless-stopped`, §7.7) | O estado é **reconciliado** a partir da observação (contêiner + log), nunca só deduzido dos comandos do próprio dashboard. |
+| O backup das 03:00 usa os mesmos arquivos (§7.5) | Um protocolo de trava compartilhado com um script bash, conferido antes de toda alteração. |
+| Repositório público (§5, §10) | Nenhum segredo, IP ou arquivo real de configuração; arquivos de teste sintéticos; um contêiner de jogo falso para testes. |
+| Painel em até 2 s no 4G (§9) | SPA com divisão de código por rota e orçamento de tamanho do bundle; sem servidor de SSR. |
 
-## 2. Containers and networks
+## 2. Contêineres e redes
 
 ```
                 Internet
                    │ 80/443
 ┌──────────────────┴───────────────────┐
-│ caddy        TLS, security headers,   │  network: edge
-│              serves apps/web (static) │
+│ caddy        TLS, cabeçalhos de       │  rede: edge
+│              segurança, serve o web   │
 └──────────────────┬───────────────────┘
                    │ /api/* (HTTP + SSE)
-┌──────────────────┴───────────────────┐  networks: edge, control
-│ api          Fastify, SQLite, domain  │  volumes: dashboard data (rw),
-│              logic, supervisor, SSE   │  zomboid/Server (rw), zomboid/Logs (ro),
-└──────────────────┬───────────────────┘  workshop content (ro), appmanifest (ro),
-                   │ fixed operations,    │  run/ (lock + backup result)
-                   │ shared secret        │
-┌──────────────────┴───────────────────┐  network: control (internal: true)
-│ controller   allowlist over the       │  volume: /var/run/docker.sock
-│              Docker Engine API        │
+┌──────────────────┴───────────────────┐  redes: edge, control
+│ api          Fastify, SQLite, regras  │  volumes: dados do dashboard (rw),
+│              de negócio, supervisor,  │  zomboid/Server (rw), zomboid/Logs (ro),
+│              SSE                      │  conteúdo da Workshop (ro), appmanifest (ro),
+└──────────────────┬───────────────────┘  run/ (trava + resultado do backup)
+                   │ operações fixas,
+                   │ segredo compartilhado
+┌──────────────────┴───────────────────┐  rede: control (internal: true)
+│ controller   lista fixa de operações  │  volume: /var/run/docker.sock
+│              sobre a API do Docker    │
 └──────────────────┬───────────────────┘
-                   │ Docker API (one container only)
+                   │ API do Docker (um único contêiner)
             ┌──────┴───────┐
-            │ district-zero │  game container, managed outside this repo
+            │ district-zero │  contêiner do jogo, gerido fora deste repositório
             └──────────────┘
 ```
 
-- `edge` connects Caddy and the API. `control` is an `internal: true` network shared only by the
-  API and the controller. Caddy can't reach the controller, and the controller has no route out.
-- Only Caddy publishes ports (§11.6). The API and the controller publish nothing.
-- Every container has `mem_limit`/`cpus`, `read_only: true` where possible, `cap_drop: [ALL]`,
-  `no-new-privileges`, and runs as a non-root user (the controller runs with the GID of the Docker
-  socket).
+- A rede `edge` liga o Caddy à API. A rede `control` é `internal: true` e só a API e o controller
+  participam dela. O Caddy não alcança o controller, e o controller não tem saída para a internet.
+- Só o Caddy publica portas (§11.6). A API e o controller não publicam nenhuma.
+- Todo contêiner tem `mem_limit` e `cpus`, `read_only: true` sempre que possível,
+  `cap_drop: [ALL]`, `no-new-privileges` e roda com usuário sem privilégios (o controller usa o
+  grupo dono do socket do Docker).
 
-## 3. Repository layout
+## 3. Estrutura do repositório
 
-Monorepo with Yarn 4 workspaces, no extra build orchestrator ([ADR-0001](adr/0001-monorepo-yarn-workspaces.md)).
+Monorepo com workspaces do Yarn 4, sem ferramenta extra de orquestração de build
+([ADR-0001](adr/0001-monorepo-yarn-workspaces.md)).
 
 ```
 apps/
-  web/            React SPA (Vite)
-  api/            Fastify API + admin CLI (same codebase, two entry points)
-  controller/     Minimal Docker allowlist service
+  web/              SPA React (Vite)
+  api/              API Fastify + CLI administrativa (mesmo código, dois pontos de entrada)
+  controller/       Serviço mínimo com acesso ao Docker
 packages/
-  shared/         Zod schemas, API/SSE contracts, controller contract, domain constants
+  shared/           Esquemas Zod, contratos da API e do SSE, contrato do controller, constantes
 dev/
-  fake-game/      Container that emulates the game server for dev and E2E (ADR-0009)
+  fake-game/        Contêiner que imita o servidor do jogo, para desenvolvimento e E2E (ADR-0009)
 deploy/
-  compose.yaml    Production compose (caddy, api, controller)
-  compose.dev.yaml  Adds fake-game and dev overrides
+  compose.yaml      Compose de produção (caddy, api, controller)
+  compose.dev.yaml  Acrescenta o fake-game e ajustes de desenvolvimento
   Caddyfile
-  .env.example    Every variable, with placeholder values only
+  .env.example      Todas as variáveis, só com valores de exemplo
 docs/
   prd-dashboard.md, architecture.md, adr/
-e2e/              Playwright tests against the dev compose
+e2e/                Testes Playwright contra o compose de desenvolvimento
 ```
 
-Package names use the `@dz/*` scope (`@dz/web`, `@dz/api`, `@dz/controller`, `@dz/shared`).
+Os pacotes usam o escopo `@dz/*` (`@dz/web`, `@dz/api`, `@dz/controller`, `@dz/shared`).
 
 ## 4. Backend: API
 
-### 4.1 Style
+### 4.1 Estilo
 
-A **modular monolith** organized by feature, with ports and adapters at the edges and a pure
-"functional core" for the risky logic ([ADR-0002](adr/0002-api-modular-monolith.md)).
+**Monólito modular** organizado por funcionalidade, seguindo a regra de dependência da Clean
+Architecture de forma enxuta: o domínio no centro, sem depender de framework, banco ou disco
+([ADR-0002](adr/0002-api-modular-monolith.md)).
 
 ```
 apps/api/src/
-  main.ts                 HTTP server entry point
-  cli.ts                  Admin CLI entry point (create user, reset password/2FA)
+  main.ts                 Ponto de entrada do servidor HTTP
+  cli.ts                  Ponto de entrada da CLI administrativa (criar usuário, redefinir senha e 2FA)
   app/
-    composition-root.ts   Wires adapters into modules (manual DI, no container)
-    http.ts               Fastify instance, plugins, error handler, auth hooks
+    composition-root.ts   Liga os adaptadores aos módulos (injeção manual, sem contêiner de DI)
+    http.ts               Instância do Fastify, plugins, tratamento de erros, hooks de autenticação
   modules/
-    auth/                 login, TOTP, recovery codes, sessions, lockout, step-up
-    server/               supervisor, state machine, power commands, players
-    mods/                 installed list, workshop search, install/remove, guards
-    world/                SandboxVars schema + form values (F2)
-    changes/              pending changes, change sets, apply, rollback
-    activity/             activity log, IP retention
-    metrics/              sampling, rollups, history queries
-    alerts/               alert derivation and acknowledgements
-    backup/               backup lock, backup result reader
-  core/                   Pure, dependency-free, heavily tested
-    ini/                  district.ini reader + line patcher (Mods=, WorkshopItems=, Map=)
-    lua/                  SandboxVars.lua parser, comment metadata extractor, writer
-    mod-order/            dependency ordering for Mods=, Map= insertion rule
-    server-state/         state machine reducer (events → state)
-    log-markers/          parsers for SteamCMD, startup stages, SERVER STARTED, mod loading
-  platform/               Adapters (implement the ports the modules declare)
-    db/                   SQLite connection, schema, migrations
-    controller-client/    HTTP client for the controller
-    steam/                Steam Web API client
-    files/                atomic write, snapshots, path sandbox
+    auth/                 login, TOTP, códigos de recuperação, sessões, bloqueio, nova senha em ações sensíveis
+    server/               supervisor, máquina de estados, energia, jogadores
+    mods/                 instalados, busca na Workshop, instalar e remover, proteções
+    world/                esquema e valores do SandboxVars (F2)
+    changes/              pendências, grupos de mudanças, aplicar, desfazer
+    activity/             registro de atividade, retenção do IP
+    metrics/              coleta, agregação, consultas de histórico
+    alerts/               cálculo dos alertas e "marcar como visto"
+    backup/               trava do backup, leitura do resultado do backup
+  core/                   Puro, sem dependências, muito testado
+    ini/                  leitor do district.ini e troca das linhas Mods=, WorkshopItems=, Map=
+    lua/                  leitor do SandboxVars.lua, extração dos comentários, gravador
+    mod-order/            ordem de dependências em Mods=, regra de inserção em Map=
+    server-state/         máquina de estados (eventos → estado)
+    log-markers/          leitores de SteamCMD, etapas de inicialização, SERVER STARTED, mods carregados
+  platform/               Adaptadores (implementam as portas que os módulos declaram)
+    db/                   conexão SQLite, esquema, migrações
+    controller-client/    cliente HTTP do controller
+    steam/                cliente da Steam Web API
+    files/                gravação atômica, cópias, restrição de caminhos
     clock/, events/, logger/, config/
 ```
 
-Rules:
-- `core/` imports nothing from Node I/O, Fastify or the DB. It is pure functions over strings and
-  data, so it runs in tests with fixtures alone.
-- A module talks to another module only through its exported service, never its repository.
-- Modules depend on **ports** (small interfaces); `platform/` implements them; tests swap them for
-  fakes.
+Regras:
+- `core/` não importa nada de I/O do Node, do Fastify ou do banco. São funções puras sobre texto e
+  dados, testadas só com arquivos de exemplo.
+- Um módulo conversa com outro só pelo serviço exportado, nunca pelo repositório dele.
+- Os módulos dependem de **portas** (interfaces pequenas); `platform/` as implementa; os testes
+  as trocam por versões falsas.
 
-### 4.2 Runtime inside the API process
+### 4.2 O que roda dentro do processo da API
 
-One Node process, one instance (SQLite and the in-process mutex both rely on this; see ADR-0002).
-Besides the HTTP server, it runs:
+Um processo Node, uma instância (o SQLite e a fila interna dependem disso; ver ADR-0002). Além do
+servidor HTTP, ele roda:
 
-| Component | Responsibility |
+| Componente | Responsabilidade |
 |---|---|
-| **Supervisor** | Keeps the server state up to date: polls the controller (~2 s), follows the container log during startup, reduces observations into the state machine (§6.2.3), detects "Com problema" and "started outside the dashboard". |
-| **Operation runner** | Runs every mutation (power, file write, apply pending, rollback) one at a time behind a single mutex, after checking the backup lock. Each operation is persisted with its current step ([ADR-0003](adr/0003-server-supervisor-and-operations.md)). |
-| **Event bus** | Typed in-process emitter. Modules publish domain events; the SSE endpoint and the activity log subscribe. |
-| **Collectors** | Metrics sampling, `*_user.txt` polling for players, backup-result polling. |
-| **Scheduler** | Plain timers: retention cleanup (IP 90 d, metrics 30 d, snapshots 20), auto-shutdown (F2). |
+| **Supervisor** | Mantém o estado do servidor atualizado: consulta o controller (~2 s), acompanha o log do contêiner durante a inicialização, transforma as observações em estado (§6.2.3), detecta "Com problema" e "ligado fora do dashboard". |
+| **Executor de operações** | Roda toda alteração (energia, gravação, aplicar pendências, desfazer) uma de cada vez, atrás de uma única trava interna, depois de conferir a trava do backup. Cada operação é salva com a etapa atual ([ADR-0003](adr/0003-server-supervisor-and-operations.md)). |
+| **Barramento de eventos** | Emissor tipado dentro do processo. Os módulos publicam eventos; o endpoint SSE e o registro de atividade os recebem. |
+| **Coletores** | Amostras de métricas, leitura periódica do `*_user.txt` para os jogadores, leitura do resultado do backup. |
+| **Agendador** | Temporizadores simples: limpeza por retenção (IP 90 d, métricas 30 d, 20 cópias), desligamento automático (F2). |
 
-### 4.3 Data model (first cut)
+### 4.3 Modelo de dados (primeira versão)
 
-All timestamps are stored in UTC and shown in `America/Sao_Paulo`.
+Todos os horários são gravados em UTC e exibidos em `America/Sao_Paulo`.
 
-| Table | Purpose |
+| Tabela | Uso |
 |---|---|
-| `users` | username, argon2 hash, encrypted TOTP secret, last accepted TOTP step, `must_change_password`, lockout counters |
-| `recovery_codes` | hashed single-use codes, `used_at` |
-| `sessions` | hashed token, user, created/last-seen, IP, user agent, revoked |
-| `activity` | time, actor (`NULL` = Sistema), action, details (JSON), IP (cleared after 90 d) |
-| `change_sets` | a group of changes applied in one server cycle: `pending`, `applied`, `discarded`, `rolled_back` |
-| `changes` | intent (`mod.install`, `mod.remove`, `sandbox.set`), payload, previous value, author, status |
-| `operations` | `start`, `stop`, `restart`, `recover`, `write`: requester, status, current step, error |
-| `server_observations` | last container `StartedAt`/`RestartCount`, desired state, last known game version |
-| `metric_samples`, `metric_rollups` | raw samples (short retention) and 1-min aggregates (30 d) |
-| `alert_acks` | which alert occurrence was marked as seen, by whom |
+| `users` | usuário, hash argon2, segredo TOTP cifrado, último passo TOTP aceito, `must_change_password`, contadores de bloqueio |
+| `recovery_codes` | códigos de uso único (hash), `used_at` |
+| `sessions` | hash do token, usuário, criação e último uso, IP, navegador, encerrada |
+| `activity` | data, autor (`NULL` = Sistema), ação, detalhes (JSON), IP (apagado após 90 d) |
+| `change_sets` | grupo de mudanças aplicado em um ciclo do servidor: `pending`, `applied`, `discarded`, `rolled_back` |
+| `changes` | intenção (`mod.install`, `mod.remove`, `sandbox.set`), dados, valor anterior, autor, situação |
+| `operations` | `start`, `stop`, `restart`, `recover`, `write`: quem pediu, situação, etapa atual, erro |
+| `server_observations` | último `StartedAt`/`RestartCount` do contêiner, estado desejado, última versão do jogo conhecida |
+| `metric_samples`, `metric_rollups` | amostras brutas (retenção curta) e agregados por minuto (30 d) |
+| `alert_acks` | qual ocorrência de alerta foi marcada como vista, e por quem |
 
-File snapshots (the 20 copies, §7.6) are files on the dashboard data volume, not rows.
+As cópias de arquivo (as 20 da §7.6) são arquivos no volume de dados do dashboard, não linhas no
+banco.
 
-### 4.4 Key flows
+### 4.4 Fluxos principais
 
-**Ligar (start)**: runner acquires the mutex → checks the backup lock → applies pending change
-sets (re-read + patch + atomic write, §7.3) → controller `start` → supervisor follows the log:
-`Atualizando` → `Ligando` (stages) → `Ligado` or `Falhou ao ligar` on timeout → checks which new
-mods loaded → activity entries.
+**Ligar**: o executor pega a trava interna → confere a trava do backup → aplica os grupos de
+mudanças pendentes (relê + troca as linhas + grava de forma atômica, §7.3) → `start` no controller
+→ o supervisor acompanha o log: `Atualizando` → `Ligando` (etapas) → `Ligado`, ou `Falhou ao ligar`
+no tempo limite → confere quais mods novos carregaram → registra na Atividade.
 
-**Install a mod, server off**: validate (Steam details, Mod IDs, dependencies) → runner → snapshot
-→ re-read `district.ini` → patch the three lines → atomic write → activity. **Server on**: the same
-intent is stored as a pending change; nothing touches the disk (§7.1).
+**Instalar um mod com o servidor desligado**: valida (detalhes na Steam, Mod IDs, dependências) →
+executor → cópia → relê o `district.ini` → troca as três linhas → gravação atômica → Atividade.
+**Com o servidor ligado**: a mesma intenção é salva como pendência, e nenhum arquivo é tocado (§7.1).
 
-**Restart cycle (§7.4)**: controller `stop` (120 s grace) → wait for exit → snapshot → apply pending
-→ `start` → same tracking as Ligar. Each step is persisted, so if the API restarts halfway the
-supervisor resumes or marks the operation failed from what it observes.
+**Ciclo de reinício (§7.4)**: `stop` no controller (120 s para salvar) → espera o contêiner parar →
+cópia → aplica as pendências → `start` → o mesmo acompanhamento do Ligar. Cada etapa é salva; se a
+API reiniciar no meio, o supervisor retoma ou marca a operação como falha a partir do que observa.
 
-**Desfazer as últimas mudanças**: requires the password (AUT-07) → builds a new change set with the
-inverse of the last applied one (previous values of the same keys, both files) → applies → starts.
+**Desfazer as últimas mudanças**: pede a senha (AUT-07) → cria um novo grupo de mudanças com o
+inverso do último aplicado (valores anteriores das mesmas chaves, nos dois arquivos) → aplica →
+liga.
 
 ## 5. Backend: controller
 
 ([ADR-0006](adr/0006-minimal-docker-controller.md))
 
-- Node + TypeScript, `node:http` only, Zod for input, **no Docker SDK**: it calls the Docker Engine
-  API over the Unix socket with a hand-written list of requests.
-- The target container name is read from the environment at boot. It is never taken from a request.
-- Operations: `GET /state`, `GET /stats`, `POST /start`, `POST /stop` (fixed grace period),
-  `POST /restart`, `GET /logs` (streamed, demultiplexed). Anything else returns 404.
-- `Authorization: Bearer <secret>` compared with `timingSafeEqual`. The secret is only in `.env`.
-- Target size: a few hundred lines, with tests that assert the exact list of Docker endpoints it can
-  call.
+- Node + TypeScript, só `node:http`, Zod para as entradas, **sem SDK do Docker**: ele chama a API
+  do Docker pelo socket Unix com uma lista de requisições escritas à mão.
+- O nome do contêiner alvo vem do ambiente na inicialização. Nunca vem de uma requisição.
+- Operações: `GET /state`, `GET /stats`, `POST /start`, `POST /stop` (tempo de espera fixo),
+  `POST /restart`, `GET /logs` (em fluxo contínuo). Qualquer outra coisa responde 404.
+- `Authorization: Bearer <segredo>`, comparado em tempo constante. O segredo só existe no `.env`.
+- Tamanho esperado: algumas centenas de linhas, com testes que conferem a lista exata de chamadas
+  ao Docker que ele pode fazer.
 
 ## 6. Frontend
 
@@ -200,121 +205,126 @@ inverse of the last applied one (previous values of the same keys, both files) �
 ```
 apps/web/src/
   main.tsx
-  app/            providers, router, app shell (nav, action bar, alerts), auth + device guards
-  routes/         thin route modules: load data, compose features
+  app/            providers, roteador, estrutura da tela (menu, barra de ações, alertas),
+                  proteções de autenticação e de dispositivo
+  routes/         rotas finas: carregam dados e montam as funcionalidades
   features/
     auth/ panel/ power/ mods/ world/ activity/ account/ alerts/
-      api.ts        TanStack Query hooks (queries, mutations) for this feature
-      components/   feature UI
-      model/        pure helpers (formatting, view models)
+      api.ts        hooks do TanStack Query (consultas e mutações) da funcionalidade
+      components/   interface da funcionalidade
+      model/        funções puras (formatação, dados prontos para a tela)
   shared/
-    api/            fetch client (cookies, CSRF header, error mapping), SSE client
-    ui/             design-system components (wrapping the headless library)
-    lib/            date/time in America/Sao_Paulo, units, copy-to-clipboard, media queries
+    api/            cliente fetch (cookies, cabeçalho CSRF, mapeamento de erros), cliente SSE
+    ui/             componentes do design system (sobre a biblioteca sem estilo)
+    lib/            data e hora em America/Sao_Paulo, unidades, copiar, media queries
 ```
 
-- **SPA**, static files served by Caddy. No SSR: nothing to index, and SSR would add a Node server
-  on the edge.
-- **Server state** in TanStack Query. **Real time**: one `EventSource` opened by the app shell;
-  events either write into the query cache (state, metrics, players) or invalidate queries
-  (pending changes, activity, mods). On reconnect, every live query is refetched (snapshot +
-  events).
-- **Forms**: React Hook Form + the Zod schemas from `@dz/shared`. The World screen (F2) renders
-  generically from a schema the API derives from `SandboxVars.lua`.
-- **Mobile restrictions (§8.2)**: a route guard driven by a media query shows "Esta área só está
-  disponível no computador". This is UX, not security: the API does not distinguish devices.
-- **Boundaries**: `features/*` don't import each other's internals; `shared/` imports no feature.
-  Enforced by an ESLint rule.
-- Copy is pt-BR only, written in the components; no i18n library until a second language exists.
+- **SPA**, arquivos estáticos servidos pelo Caddy. Sem SSR: não há o que indexar, e o SSR exigiria
+  um servidor Node na borda.
+- **Dados do servidor** no TanStack Query. **Tempo real**: um único `EventSource` aberto pela
+  estrutura da aplicação; os eventos gravam direto no cache (estado, métricas, jogadores) ou
+  invalidam consultas (pendências, atividade, mods). Ao reconectar, todas as consultas ativas são
+  refeitas.
+- **Formulários**: React Hook Form + os esquemas Zod de `@dz/shared`. A tela Mundo (F2) é montada
+  de forma genérica a partir de um esquema que a API extrai do `SandboxVars.lua`.
+- **Restrições do celular (§8.2)**: uma proteção de rota baseada em media query mostra "Esta área
+  só está disponível no computador". É uma questão de experiência, não de segurança: a API não
+  diferencia dispositivos.
+- **Fronteiras**: uma `features/*` não importa o interior de outra; `shared/` não importa nenhuma
+  funcionalidade. Garantido por regra de ESLint.
+- Os textos são só em pt-BR, escritos nos componentes; sem biblioteca de i18n enquanto não houver
+  um segundo idioma.
 
-## 7. Shared package and contracts
+## 7. Pacote compartilhado e contratos
 
 ([ADR-0005](adr/0005-rest-zod-contracts-and-sse.md))
 
-`@dz/shared` exports Zod schemas and inferred types, consumed **from source** (no build step):
+`@dz/shared` exporta esquemas Zod e os tipos derivados deles, usados **direto do código-fonte**
+(sem build):
 
-- `api/*`: request/response schemas per endpoint, used by Fastify (`fastify-type-provider-zod`)
-  and by the web client;
-- `events`: a discriminated union of every SSE event;
-- `controller`: the API ↔ controller contract, on a separate subpath export (`@dz/shared/controller`)
-  so it never ends up in the browser bundle;
-- `domain`: server states, alert kinds, change kinds, limits.
+- `api/*`: esquemas de requisição e resposta de cada endpoint, usados pelo Fastify
+  (`fastify-type-provider-zod`) e pelo cliente web;
+- `events`: a união de todos os eventos SSE;
+- `controller`: o contrato entre API e controller, num subcaminho separado
+  (`@dz/shared/controller`) para nunca ir parar no bundle do navegador;
+- `domain`: estados do servidor, tipos de alerta, tipos de mudança, limites.
 
-## 8. Cross-cutting concerns
+## 8. Temas transversais
 
-| Concern | Approach |
+| Tema | Abordagem |
 |---|---|
-| Sessions | Opaque random token in a `Secure; HttpOnly; SameSite=Strict` cookie; only its hash is stored. 7-day idle expiry (AUT-06). |
-| CSRF | `SameSite=Strict` plus an `Origin`/`Sec-Fetch-Site` check on every non-GET request, JSON bodies only. |
-| Step-up (AUT-07) | Sensitive endpoints take the password in the request body. No "elevated session" state to manage. |
-| Brute force | Lockout counters persisted per user (they survive restarts), plus `@fastify/rate-limit` per IP. |
-| TOTP | Secret encrypted at rest with a key from the environment, so a leaked DB backup doesn't expose it; last accepted time step stored to reject reuse. |
-| File safety | Path sandbox (only the mounted dirs), atomic write (temp file + fsync + rename in the same directory), snapshot before writing, validation before writing. |
-| Backup lock | Atomic `mkdir` lock directory in `run/` with owner and timestamp, the same protocol in bash and Node; stale after a TTL. |
-| Time | UTC in storage, `America/Sao_Paulo` in the UI and when computing the 03:00 window. |
-| Logs | Structured JSON (pino, which Fastify already uses), with redaction of cookies, passwords and `.ini` content. |
-| Config | One Zod-validated config object read from the environment at boot; the process fails fast if anything is missing. |
+| Sessões | Token aleatório opaco em cookie `Secure; HttpOnly; SameSite=Strict`; só o hash é guardado. Expira após 7 dias sem uso (AUT-06). |
+| CSRF | `SameSite=Strict` mais conferência dos cabeçalhos `Origin`/`Sec-Fetch-Site` em toda requisição que não seja GET, só com corpo JSON. |
+| Senha em ações sensíveis (AUT-07) | Os endpoints sensíveis recebem a senha no corpo da requisição. Não há estado de "sessão elevada" para gerenciar. |
+| Força bruta | Contadores de bloqueio salvos por usuário (sobrevivem a reinícios), mais `@fastify/rate-limit` por IP. |
+| TOTP | Segredo cifrado no banco com uma chave do ambiente, para que um vazamento do backup do banco não o exponha; o último passo de tempo aceito é guardado para recusar reuso. |
+| Segurança dos arquivos | Acesso restrito às pastas montadas, gravação atômica (arquivo temporário + fsync + rename na mesma pasta), cópia antes de gravar, validação antes de gravar. |
+| Trava do backup | Diretório de trava criado com `mkdir` (operação atômica) em `run/`, com dono e horário, usado do mesmo jeito pelo bash e pelo Node; considerado abandonado após um tempo limite. |
+| Horário | UTC no banco; `America/Sao_Paulo` na interface e no cálculo da janela das 03:00. |
+| Logs da aplicação | JSON estruturado (pino, que o Fastify já usa), ocultando cookies, senhas e o conteúdo do `.ini`. |
+| Configuração | Um único objeto de configuração validado com Zod a partir das variáveis de ambiente; o processo não sobe se faltar alguma. |
 
-## 9. Testing and local development
+## 9. Testes e desenvolvimento local
 
 ([ADR-0009](adr/0009-fake-game-container.md))
 
-| Level | What | Tooling |
+| Nível | O quê | Ferramenta |
 |---|---|---|
-| Unit | `core/` (ini, lua, mod order, state machine, log markers) with synthetic fixtures | Vitest |
-| Module | services with fake ports (fake controller, in-memory SQLite, temp dirs) | Vitest |
-| HTTP | routes via `fastify.inject`, auth and CSRF included | Vitest |
-| Controller | against a fake Docker socket server; asserts the allowlist | Vitest |
-| E2E | full compose with the **fake game** container | Playwright |
-| Accessibility | axe checks in the E2E run | Playwright + axe |
+| Unidade | `core/` (ini, lua, ordem dos mods, máquina de estados, leitores de log) com arquivos sintéticos | Vitest |
+| Módulo | serviços com portas falsas (controller falso, SQLite em memória, pastas temporárias) | Vitest |
+| HTTP | rotas via `fastify.inject`, incluindo autenticação e CSRF | Vitest |
+| Controller | contra um socket do Docker falso; confere a lista de operações | Vitest |
+| Ponta a ponta | compose completo com o contêiner de **jogo falso** | Playwright |
+| Acessibilidade | verificações do axe durante o E2E | Playwright + axe |
 
-`yarn dev` runs Vite and the API in watch mode against `compose.dev.yaml` (controller +
-fake-game). Nobody needs a real Project Zomboid server to work on the dashboard.
+`yarn dev` roda o Vite e a API em modo watch contra o `compose.dev.yaml` (controller + fake-game).
+Ninguém precisa de um servidor real de Project Zomboid para trabalhar no dashboard.
 
-## 10. Build and deployment
+## 10. Build e publicação
 
-- `web`: Vite build copied into a Caddy image (multi-stage).
-- `api` and `controller`: bundled with tsup/esbuild into one file each; native modules (SQLite,
-  argon2) stay external and are installed with `yarn workspaces focus --production`.
-  Base image `node:<lts>-slim` (glibc, to avoid native-module surprises on musl).
-- Manual deploy from `main` (§12): `git pull && docker compose -f deploy/compose.yaml up -d --build`.
+- `web`: build do Vite copiado para uma imagem do Caddy (build em estágios).
+- `api` e `controller`: empacotados com tsup/esbuild em um arquivo cada; os módulos nativos
+  (SQLite, argon2) ficam de fora e são instalados com `yarn workspaces focus --production`.
+  Imagem base `node:<lts>-slim` (glibc, para evitar surpresas com módulos nativos no musl).
+- Publicação manual a partir da `main` (§12):
+  `git pull && docker compose -f deploy/compose.yaml up -d --build`.
 
-## 11. Risks and things to validate early
+## 11. Riscos e pontos a validar cedo
 
-These can change the design and should be checked before or during the first tasks:
+Podem mudar o desenho e devem ser conferidos antes ou durante as primeiras tarefas:
 
-1. **Graceful stop.** `docker stop` sends SIGTERM. We need to confirm the game image turns that into
-   a proper save-and-quit within 120 s. If it doesn't, the controller needs one more operation
-   (send `quit` to the server's stdin), which changes ADR-0006.
-2. **File ownership.** The API writes files the game also writes. The API must run with the same
-   UID/GID as the game container, or writes will fail or change ownership.
-3. **Atomic rename on bind mounts.** It works only if the **directory** is mounted (as §11.5 says),
-   never a single file.
-4. **What "metrics" means (PAI-02).** Game container (`docker stats`) or the whole VPS? This
-   proposal assumes the game container for CPU/memory/network and the game volume for disk.
-5. **Detecting "Com problema".** It relies on the container's `StartedAt`/`RestartCount` changing
-   without an operation of ours. To be confirmed with the fake game and the real container.
-6. **Log format and B42 specifics.** The startup markers and the `Mods=` format must come from
-   real (sanitized) logs and files before the parsers are written.
-7. **SSE through Caddy.** Confirm that streaming isn't buffered and that idle timeouts don't cut the
-   stream (send a heartbeat every ~15 s).
-8. **Steam data.** Mod IDs come from the item description text and dependencies from the item's
-   children; both need validation against real Workshop items (KI5 + `damnlib`).
+1. **Desligamento controlado.** O `docker stop` envia SIGTERM. Precisamos confirmar que a imagem do
+   jogo transforma isso em salvar e encerrar dentro de 120 s. Se não transformar, o controller
+   precisa de uma operação a mais (enviar `quit` para a entrada do servidor), o que muda o ADR-0006.
+2. **Dono dos arquivos.** A API grava arquivos que o jogo também grava. Ela precisa rodar com o
+   mesmo UID/GID do contêiner do jogo, senão a gravação falha ou muda o dono do arquivo.
+3. **Rename atômico em bind mounts.** Só funciona se a **pasta** for montada (como diz a §11.5),
+   nunca um arquivo isolado.
+4. **O que são as "métricas" (PAI-02).** Do contêiner do jogo (`docker stats`) ou da VPS inteira?
+   Esta proposta assume o contêiner do jogo para CPU, memória e rede, e o volume do jogo para disco.
+5. **Detecção de "Com problema".** Depende de o `StartedAt`/`RestartCount` do contêiner mudar sem
+   uma operação nossa. Confirmar com o jogo falso e com o contêiner real.
+6. **Formato do log e particularidades da B42.** As marcas de inicialização e o formato do `Mods=`
+   precisam vir de logs e arquivos reais (sem dados sensíveis) antes de escrever os leitores.
+7. **SSE pelo Caddy.** Confirmar que o fluxo não fica retido em buffer e que tempos de inatividade
+   não derrubam a conexão (enviar um sinal de vida a cada ~15 s).
+8. **Dados da Steam.** Os Mod IDs vêm do texto da descrição do item, e as dependências, dos itens
+   filhos; os dois precisam ser validados com itens reais da Workshop (KI5 + `damnlib`).
 
-## 12. Decision index
+## 12. Índice de decisões
 
-| ADR | Decision | Status |
+| ADR | Decisão | Status |
 |---|---|---|
-| [0001](adr/0001-monorepo-yarn-workspaces.md) | Monorepo with Yarn 4 workspaces, no Turbo/Nx, internal packages consumed from source | Proposed |
-| [0002](adr/0002-api-modular-monolith.md) | API as a single-instance modular monolith with ports and adapters | Proposed |
-| [0003](adr/0003-server-supervisor-and-operations.md) | In-process supervisor + serialized, persisted operations | Proposed |
-| [0004](adr/0004-pending-changes-as-intents.md) | Pending changes stored as intents grouped in change sets | Proposed |
-| [0005](adr/0005-rest-zod-contracts-and-sse.md) | REST + shared Zod contracts, SSE for real time | Proposed |
-| [0006](adr/0006-minimal-docker-controller.md) | Minimal controller over the raw Docker Engine API | Proposed |
-| [0007](adr/0007-frontend-spa-architecture.md) | Feature-based SPA, TanStack Query + SSE, no global store | Proposed |
-| [0008](adr/0008-sqlite-access-library.md) | Drizzle ORM over SQLite (to confirm in a spike) | Proposed |
-| [0009](adr/0009-fake-game-container.md) | Fake game container for development and E2E | Proposed |
+| [0001](adr/0001-monorepo-yarn-workspaces.md) | Monorepo com workspaces do Yarn 4, sem Turbo/Nx, pacotes internos usados direto do código-fonte | Proposto |
+| [0002](adr/0002-api-modular-monolith.md) | API como monólito modular de instância única, com Clean Architecture enxuta | Proposto |
+| [0003](adr/0003-server-supervisor-and-operations.md) | Supervisor dentro da API + operações em fila e persistidas | Proposto |
+| [0004](adr/0004-pending-changes-as-intents.md) | Pendências salvas como intenções em grupos de mudanças | Proposto |
+| [0005](adr/0005-rest-zod-contracts-and-sse.md) | REST + contratos Zod compartilhados, SSE para tempo real | Proposto |
+| [0006](adr/0006-minimal-docker-controller.md) | Controller mínimo sobre a API do Docker, sem SDK | Proposto |
+| [0007](adr/0007-frontend-spa-architecture.md) | SPA organizada por funcionalidade, TanStack Query + SSE, sem store global | Proposto |
+| [0008](adr/0008-sqlite-access-library.md) | Drizzle ORM sobre SQLite (a confirmar num teste rápido) | Proposto |
+| [0009](adr/0009-fake-game-container.md) | Contêiner de jogo falso para desenvolvimento e E2E | Proposto |
 
-Still open from the PRD (§16) and not decided here: component library (#7, with the design spec),
-reverse proxy shared with other VPS services (#1), timeouts (#3), new version detection (#4),
-"Criar backup agora" (#5), domain (#11).
+Continuam em aberto no PRD (§16) e não são decididos aqui: biblioteca de componentes (#7, junto com
+o design), proxy reverso compartilhado com outros serviços da VPS (#1), tempos limite (#3),
+detecção de nova versão (#4), "Criar backup agora" (#5) e domínio (#11).

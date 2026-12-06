@@ -1,60 +1,65 @@
-# ADR-0009: Fake game container for development and E2E
+# ADR-0009: Contêiner de jogo falso para desenvolvimento e E2E
 
-**Status:** Proposed
-**Date:** 2026-12-06
-**Deciders:** Project maintainers
+**Status:** Proposto
+**Data:** 2026-12-06
+**Decisores:** Mantenedores do projeto
 
-## Context
-Most of the dashboard's behavior depends on the game container: its states, its log lines
-(SteamCMD, loading stages, `SERVER STARTED`, mods loaded), the files it reads at startup and
-rewrites on shutdown, and its reaction to SIGTERM. A real Project Zomboid server needs gigabytes
-of RAM and a Steam download, takes minutes to start, and can't run in CI. The PRD asks for an E2E
-flow with Playwright against a test container and for every file-writing feature to be validated
-on a test container before production (§12).
+## Contexto
+Boa parte do comportamento do dashboard depende do contêiner do jogo: seus estados, suas linhas de
+log (SteamCMD, etapas de carregamento, `SERVER STARTED`, mods carregados), os arquivos que ele lê
+ao iniciar e reescreve ao encerrar, e a reação ao SIGTERM. Um servidor real de Project Zomboid
+precisa de gigabytes de RAM e de um download da Steam, leva minutos para ligar e não roda no CI. O
+PRD pede um fluxo E2E com Playwright contra um contêiner de teste, e que toda funcionalidade que
+grava arquivos seja validada num contêiner de teste antes da produção (§12).
 
-## Decision
-Build a small **fake game** image in `dev/fake-game/`:
-- prints log lines shaped like the real ones (taken from sanitized real logs), with configurable
-  delays;
-- simulates "update" (SteamCMD-like lines), "loading" stages and `SERVER STARTED`;
-- reads `district.ini` at start and reports "loaded/failed" mods according to it;
-- on SIGTERM, waits N seconds, **rewrites `district.ini`** like the real game, then exits;
-- writes `*_user.txt` connection lines to simulate players joining and leaving;
-- scenario switches via environment variables: `FAIL_START`, `SLOW_UPDATE`, `CRASH_AFTER`,
+## Decisão
+Criar uma imagem pequena de **jogo falso** em `dev/fake-game/`, que:
+- imprime linhas de log no formato das reais (tiradas de logs reais sem dados sensíveis), com
+  atrasos configuráveis;
+- simula "atualização" (linhas no estilo do SteamCMD), etapas de "carregamento" e `SERVER STARTED`;
+- lê o `district.ini` ao iniciar e informa mods "carregados" ou "com falha" de acordo com ele;
+- ao receber SIGTERM, espera N segundos, **reescreve o `district.ini`** como o jogo real e encerra;
+- grava linhas de conexão no `*_user.txt` para simular jogadores entrando e saindo;
+- tem cenários ligados por variáveis de ambiente: `FAIL_START`, `SLOW_UPDATE`, `CRASH_AFTER`,
   `IGNORE_SIGTERM`, `FAIL_MOD=<id>`.
 
-It is used by `compose.dev.yaml` for local development and by the E2E suite in CI.
-A final manual validation on a real test container still happens before using a write feature in
-production (§12).
+Ela é usada pelo `compose.dev.yaml` no desenvolvimento local e pela suíte E2E no CI. Uma validação
+manual final num contêiner real de teste continua acontecendo antes de usar uma funcionalidade de
+gravação em produção (§12).
 
-## Options Considered
+## Opções consideradas
 
-### Option A: Fake game image (chosen)
-| Dimension | Assessment |
+### Opção A: imagem de jogo falso (escolhida)
+| Dimensão | Avaliação |
 |-----------|------------|
-| Complexity | Low–Medium (a shell or Node script + Dockerfile) |
-| Speed | Seconds per scenario |
-| Fidelity | As good as the log fixtures it replays |
+| Complexidade | Baixa a média (um script shell ou Node + Dockerfile) |
+| Velocidade | Segundos por cenário |
+| Fidelidade | Tão boa quanto os exemplos de log que ela reproduz |
 
-### Option B: Real game server in CI
-**Pros:** full fidelity.
-**Cons:** heavy, slow, needs Steam downloads; flaky in CI; impossible for failure scenarios on demand.
+### Opção B: servidor real do jogo no CI
+**Prós:** fidelidade total.
+**Contras:** pesado, lento, depende de downloads da Steam; instável no CI; impossível provocar
+falhas sob demanda.
 
-### Option C: Mocks only (fake controller in unit tests)
-**Pros:** fastest.
-**Cons:** never exercises the real controller, Docker, the mounts, atomic writes or SSE through Caddy.
+### Opção C: só mocks (controller falso nos testes de unidade)
+**Prós:** o mais rápido.
+**Contras:** nunca exercita o controller real, o Docker, as montagens, a gravação atômica nem o SSE
+passando pelo Caddy.
 
-## Trade-off Analysis
-The fake container exercises everything we own (controller, Docker API, mounts, file writes,
-supervisor, SSE, UI) and can produce every failure on demand. Its fidelity depends on real log
-samples, which we need anyway for the parsers (ADR-0003).
+## Análise dos trade-offs
+O contêiner falso exercita tudo o que é nosso (controller, API do Docker, montagens, gravação de
+arquivos, supervisor, SSE, interface) e consegue produzir qualquer falha sob demanda. A fidelidade
+depende de amostras de logs reais, que precisamos de qualquer forma para os leitores (ADR-0003).
 
-## Consequences
-- Easier: local development without the game; deterministic E2E for every server state.
-- Harder: the fake must be updated when the real log format changes (B42 updates).
-- Revisit: if the fake diverges from reality, add a periodic manual check against a real server.
+## Consequências
+- Fica mais fácil: desenvolver sem o jogo; E2E determinístico para todos os estados do servidor.
+- Fica mais difícil: o jogo falso precisa ser atualizado quando o formato real do log mudar
+  (atualizações da B42).
+- Rever: se o jogo falso se afastar da realidade, acrescentar uma conferência manual periódica
+  contra um servidor real.
 
-## Action Items
-1. [ ] Gather sanitized real logs and a reduced `district.ini` (no secrets) as fixtures.
-2. [ ] Implement the fake image with the scenario switches.
-3. [ ] Wire it into `compose.dev.yaml` and the E2E job.
+## Itens de ação
+1. [ ] Reunir logs reais sem dados sensíveis e um `district.ini` reduzido (sem segredos) como
+       exemplos.
+2. [ ] Implementar a imagem falsa com os cenários.
+3. [ ] Ligá-la ao `compose.dev.yaml` e ao job de E2E.

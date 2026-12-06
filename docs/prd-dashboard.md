@@ -46,7 +46,7 @@ O painel anterior serve de referência para as funcionalidades, não para o visu
 - **Custo:** nenhum custo de infraestrutura além do plano de VPS já contratado.
 - **Independência do jogo:** o dashboard roda em contêineres separados do servidor de jogo e continua disponível com o jogo desligado ou em falha.
 - **VPS compartilhada:** a VPS também hospeda outros serviços. O consumo de recursos do dashboard deve ser baixo e limitado por contêiner.
-- **Idiomas:** interface em português (pt-BR); código, repositório e documentação técnica em inglês.
+- **Idiomas:** interface e documentação do projeto (PRD, arquitetura e ADRs) em português (pt-BR); código, comentários no código e mensagens de commit em inglês.
 - **Fuso horário:** todos os horários são exibidos no horário de Brasília (`America/Sao_Paulo`).
 - **Repositório público:** o código ficará em um repositório público. Nenhum segredo, IP, hostname ou arquivo real de configuração do servidor entra no Git. Os testes usam arquivos reduzidos, escritos para esse fim.
 
