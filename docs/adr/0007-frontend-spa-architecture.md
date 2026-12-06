@@ -14,8 +14,9 @@ especificação de design.
 
 ## Decisão
 - **SPA, sem SSR.**
-- **Pastas por funcionalidade** (`features/<nome>/{api.ts, components/, model/}`), `routes/` finas
-  e `shared/{api,ui,lib}`. Uma funcionalidade não importa o interior de outra; `shared` não importa
+- **Pastas por funcionalidade** (`features/<nome>/{api/, hooks/, components/, utils/, index.ts}`):
+  `api/` com as funções que chamam a API, `hooks/` com os hooks do TanStack Query que as usam;
+  `routes/` finas, com caminhos sempre em inglês; e `shared/{api,hooks,ui,utils}`. Uma funcionalidade não importa o interior de outra; `shared` não importa
   nenhuma funcionalidade (garantido pelo ESLint).
 - **TanStack Query** para todo o estado do servidor. **Um único `EventSource`** na estrutura da
   aplicação encaminha os eventos para o cache (`setQueryData` para estado, métricas e jogadores;

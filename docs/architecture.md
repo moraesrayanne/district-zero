@@ -95,6 +95,11 @@ Os pacotes usam o escopo `@dz/*` (`@dz/web`, `@dz/api`, `@dz/controller`, `@dz/s
 Architecture de forma enxuta: o domínio no centro, sem depender de framework, banco ou disco
 ([ADR-0002](adr/0002-api-modular-monolith.md)).
 
+**Stack:** tudo no backend roda em **Node.js** (versão LTS fixada no `.nvmrc`) com **TypeScript**.
+O Node é o ambiente que executa o código; o **Fastify** é a biblioteca que cuida das rotas HTTP
+da API, rodando dentro do Node; o **SQLite** é o banco, acessado pelo Drizzle. O controller usa o
+módulo `node:http` do próprio Node, sem framework.
+
 ```
 apps/api/src/
   main.ts                 Ponto de entrada do servidor HTTP
@@ -211,16 +216,19 @@ apps/web/src/
   main.tsx
   app/            providers, roteador, estrutura da tela (menu, barra de ações, alertas),
                   proteções de autenticação e de dispositivo
-  routes/         rotas finas: carregam dados e montam as funcionalidades
+  routes/         rotas finas (caminhos em inglês): carregam dados e montam as funcionalidades
   features/
     auth/ panel/ power/ mods/ world/ activity/ account/ alerts/
-      api.ts        hooks do TanStack Query (consultas e mutações) da funcionalidade
+      api/          funções que chamam a API (sem React) e as chaves do cache
+      hooks/        hooks do TanStack Query e hooks de interface da funcionalidade
       components/   interface da funcionalidade
-      model/        funções puras (formatação, dados prontos para a tela)
+      utils/        funções puras (formatação, dados prontos para a tela)
+      index.ts      o que a funcionalidade expõe
   shared/
     api/            cliente fetch (cookies, cabeçalho CSRF, mapeamento de erros), cliente SSE
-    ui/             componentes do design system (sobre a biblioteca sem estilo)
-    lib/            data e hora em America/Sao_Paulo, unidades, copiar, media queries
+    hooks/          hooks genéricos (useIsMobile, useCopyToClipboard…)
+    ui/             componentes do design system (shadcn + componentes compartilhados)
+    utils/          data e hora em America/Sao_Paulo, números pt-BR
 ```
 
 - **SPA**, arquivos estáticos servidos pelo Caddy. Sem SSR: não há o que indexar, e o SSR exigiria
