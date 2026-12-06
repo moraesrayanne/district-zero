@@ -12,7 +12,8 @@
 - **Fase** → **Épico** → **Tarefa**. Cada tarefa vira uma issue no GitHub, em português.
 - Cada épico de funcionalidade segue a mesma ordem, para front e back se encaixarem:
   **contrato (`shared`) → back (`api`/`controller`) → front (`web`) → teste de ponta a ponta**.
-- **Camada**: `shared`, `api`, `controller`, `web`, `e2e`, `infra`, `docs`, `ops`.
+- **Camada**: `shared`, `api`, `controller`, `web`, `e2e`, `infra`, `docs`, `ops` (no GitHub, a label
+  `layer:<camada>`).
 - **`[VPS]`** e camada **`ops`** = ação na VPS. Só acontece com o "sim" explícito, na hora da implantação (PRD §13).
 - **Depende de**: o que precisa estar pronto antes. "—" = pode começar a qualquer momento.
 
@@ -21,7 +22,7 @@
 |---|---|
 | Marcos (milestones) | `F0 · Fundação`, `F1 · MVP`, `F2 · Mundo`, `F3 · Extras` |
 | Épicos | Uma issue por épico, com as tarefas como sub-issues |
-| Labels | `camada:*`, `tipo:tarefa` / `tipo:bug` / `tipo:spike`, `ops` |
+| Labels (em inglês) | `layer:*` (a camada da tarefa: `layer:api`, `layer:web`, `layer:ops`…), `type:task` / `type:epic` / `type:bug` / `type:spike`, `accessibility` |
 | Project | Colunas: Backlog → Pronto para começar → Em andamento → Em revisão (PR) → Na develop → Lançado |
 | Branch e PR | Uma branch por tarefa, PR para a `develop` (ADR-0012) |
 
