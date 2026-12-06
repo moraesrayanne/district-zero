@@ -122,7 +122,7 @@ PRD: AUT-01 a AUT-09, ATV-02. Critérios de aceite 1, 2 e 3.
 | E3-04 | TOTP: verificar código, recusar código reutilizado, segredo cifrado no banco | api | E3-02 | Teste com relógio falso cobre reuso e janela de tempo |
 | E3-05 | CLI: redefinir senha e 2FA de um administrador (nova senha temporária, apaga o segredo TOTP, encerra as sessões dele). Substitui os códigos de recuperação (PRD AUT-04 e AUT-05) | api | E3-02, E3-04 | Depois do comando, o login seguinte refaz o primeiro acesso; fica registrado na Atividade |
 | E3-06 | Primeiro acesso: senha temporária → nova senha → QR/chave → confirmar código | api | E3-03, E3-04 | Fluxo completo testado |
-| E3-07 | Sessões: cookie `Secure; HttpOnly; SameSite=Strict`, expira após 7 dias sem uso, checagem de `Origin`, sair | api | E3-03 | Testes de expiração e de CSRF |
+| E3-07 | Sessões: cookie `Secure; HttpOnly; SameSite=Strict`, expira após 30 dias sem uso, checagem de `Origin`, sair | api | E3-03 | Testes de expiração e de CSRF |
 | E3-08 | Reconfirmação de senha para ações sensíveis (função reutilizável) | api | E3-03 | Usada pelos módulos de mods e pendências |
 | E3-09 | Conta: trocar senha, reconfigurar 2FA, listar sessões, encerrar as outras | api | E3-07, E3-08 | Eventos de segurança na Atividade |
 | E3-10 | Telas: login, código do autenticador, bloqueio, sessão expirada | web | E2-06, E3-07 | Fluxos do design, no computador e no celular |

@@ -265,7 +265,7 @@ apps/web/src/
 
 | Tema | Abordagem |
 |---|---|
-| Sessões | Token aleatório opaco em cookie `Secure; HttpOnly; SameSite=Strict`; só o hash é guardado. Expira após 7 dias sem uso (AUT-06). |
+| Sessões | Token aleatório opaco em cookie `Secure; HttpOnly; SameSite=Strict`; só o hash é guardado. Expira após 30 dias sem uso (AUT-06). |
 | CSRF | `SameSite=Strict` mais conferência dos cabeçalhos `Origin`/`Sec-Fetch-Site` em toda requisição que não seja GET, só com corpo JSON. |
 | Senha em ações sensíveis (AUT-07) | Os endpoints sensíveis recebem a senha no corpo da requisição. Não há estado de "sessão elevada" para gerenciar. |
 | Força bruta | Contadores de bloqueio salvos por usuário (sobrevivem a reinícios), mais `@fastify/rate-limit` por IP. |

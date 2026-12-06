@@ -61,7 +61,7 @@ Cada requisito indica a fase de entrega: **F1** (MVP), **F2** ou **F3**. O plano
 | AUT-03 | Primeiro acesso: login com senha temporária → troca obrigatória da senha → leitura do QR code (ou digitação da chave manual) → confirmação de um código de 6 dígitos. | F1 |
 | AUT-04 | Não há códigos de recuperação. Com poucos administradores e acesso SSH ao servidor, a redefinição por comando (AUT-05) cobre a perda do celular com menos telas, menos dados guardados e menos pontos de ataque. | F1 |
 | AUT-05 | Quem perder o celular (ou a senha) tem a senha e o 2FA redefinidos por comando administrativo no servidor; no próximo login, refaz o primeiro acesso. Não existe "esqueci minha senha". | F1 |
-| AUT-06 | A sessão expira após 7 dias de inatividade. | F1 |
+| AUT-06 | A sessão expira após 30 dias sem uso. Um prazo menor obrigaria a digitar senha e código com frequência, e o 2FA, o bloqueio por tentativas e a opção de encerrar sessões em Conta já protegem o acesso. | F1 |
 | AUT-07 | Ações sensíveis pedem a senha de novo: remover mod, "Desfazer as últimas mudanças", trocar a senha e reconfigurar o 2FA. | F1 |
 | AUT-08 | Botão "Sair" em todas as telas. | F1 |
 | AUT-09 | Tela **Conta**: trocar a senha, reconfigurar o 2FA, ver as sessões ativas e encerrar as outras sessões. | F1 |
