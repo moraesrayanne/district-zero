@@ -29,6 +29,8 @@ define tokens, componentes, máquina de estados e rotas.
 - Interface e documentação (README, CONTRIBUTING, PRD, arquitetura, ADRs, backlog, issues) em
   **português**.
 - Código, comentários no código, nomes de branch e mensagens de commit em **inglês**.
+- **Sem emojis** em documentação, issues, PRs, commits e interface. Para destacar, use o que o
+  GitHub oferece: títulos, listas, checklists, tabelas, links e caixas `> [!NOTE]`.
 - Commits em **Conventional Commits**: `tipo: descrição curta` (feat, fix, docs, chore, refactor,
   test, ci, build, style, perf).
 
@@ -43,5 +45,5 @@ define tokens, componentes, máquina de estados e rotas.
 - Nunca colocar no Git: segredos, senhas, tokens, chaves, IP ou hostname da VPS, arquivos reais de
   configuração do servidor, nomes reais de jogadores ou dados pessoais.
 - Arquivos de teste são sintéticos ou reduzidos e revisados.
-- Nada que mude a VPS acontece sem um "sim" explícito (tarefas marcadas com 🔧 no backlog).
+- Nada que mude a VPS acontece sem um "sim" explícito (tarefas marcadas com **[VPS]** no backlog).
 - Uma sessão na nuvem não tem acesso SSH à VPS: tarefas na VPS são feitas numa sessão local.

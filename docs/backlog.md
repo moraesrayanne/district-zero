@@ -13,7 +13,7 @@
 - Cada épico de funcionalidade segue a mesma ordem, para front e back se encaixarem:
   **contrato (`shared`) → back (`api`/`controller`) → front (`web`) → teste de ponta a ponta**.
 - **Camada**: `shared`, `api`, `controller`, `web`, `e2e`, `infra`, `docs`, `ops`.
-- 🔧 **`ops`** = ação na VPS. Só acontece com o "sim" explícito, na hora da implantação (PRD §13).
+- **`[VPS]`** e camada **`ops`** = ação na VPS. Só acontece com o "sim" explícito, na hora da implantação (PRD §13).
 - **Depende de**: o que precisa estar pronto antes. "—" = pode começar a qualquer momento.
 
 ### Como fica no GitHub
@@ -77,8 +77,8 @@ já passa por lint, typecheck, testes, build, E2E e gitleaks, e nada entra na `m
 | F0-13 | Docker: Dockerfiles em estágios (`web` → imagem do Caddy, `api`, `controller`), base `node:<lts>-slim`, usuário sem privilégio (UID 1000 na `api`); `deploy/compose.yaml` com as redes `edge` e `control` e limites; Caddyfile provisório; `.env.example`; build das imagens no CI | infra | F0-03 | `docker compose build` funciona local e no CI |
 | F0-14 | **Spike** Drizzle + better-sqlite3 (ADR-0008): tabela, migração na inicialização, build na imagem slim | api | F0-13 | Funciona dentro da imagem; resultado registrado no ADR-0008 |
 | F0-15 | Base visual: Tailwind v4 + shadcn + `theme.css` com os tokens `--dz-*` do Specs + Geist servida pelo build | web | F0-03 | Página provisória usa os tokens; axe sem erros |
-| F0-16 | 🔧 Coletar amostras reais, sem dados sensíveis: logs de inicialização normal, com atualização, com download de mod, com falha e de desligamento; trecho do `*_user.txt`; `district.ini` reduzido | ops | — (sessão local com SSH) | Arquivos de exemplo no repositório, revisados sem IP, nomes de jogadores ou senhas |
-| F0-17 | 🔧 Testar a restauração completa do backup numa pasta temporária | ops | — | Mundo, `Server` e `db` restaurados e conferidos; registrado no runbook |
+| F0-16 | **[VPS]** Coletar amostras reais, sem dados sensíveis: logs de inicialização normal, com atualização, com download de mod, com falha e de desligamento; trecho do `*_user.txt`; `district.ini` reduzido | ops | — (sessão local com SSH) | Arquivos de exemplo no repositório, revisados sem IP, nomes de jogadores ou senhas |
+| F0-17 | **[VPS]** Testar a restauração completa do backup numa pasta temporária | ops | — | Mundo, `Server` e `db` restaurados e conferidos; registrado no runbook |
 
 ---
 
@@ -206,7 +206,7 @@ PRD: §6.2.4, §7.5. Critério de aceite 12.
 
 | ID | Tarefa | Camada | Depende de | Pronto quando |
 |---|---|---|---|---|
-| E9-01 | 🔧 Mudança no `backup.sh`: gravar o resultado num arquivo, usar a trava, cópia consistente do banco do dashboard | ops | E5-05 | Combinado e aplicado com o "sim" |
+| E9-01 | **[VPS]** Mudança no `backup.sh`: gravar o resultado num arquivo, usar a trava, cópia consistente do banco do dashboard | ops | E5-05 | Combinado e aplicado com o "sim" |
 | E9-02 | Leitura do resultado do backup e do "backup recente" | api | E9-01 | Testes com arquivos de exemplo |
 | E9-03 | Cálculo dos alertas (falha do backup, pendências, pendências não aplicadas, backup em andamento) + "Marcar como visto" para os dois usuários | api, shared | E9-02, E7-05 | Regras de aparecer e sumir da §6.2.4 testadas |
 | E9-04 | **Spike**: detectar nova versão do jogo (PRD §16 #4); se inviável, o alerta sai do MVP | api | E5-09 | Decisão registrada |
@@ -229,9 +229,9 @@ Critérios de aceite 14, 15 e 16.
 | E11-01 | Caddyfile final: HTTPS, HSTS, CSP, cabeçalhos, SSE sem buffer, `/api` → API | infra | F0-13 | Teste E2E de SSE pelo Caddy |
 | E11-02 | `compose.yaml` final: volumes da §11.5 (com `game/steamapps`), redes, limites, UID 1000 | infra | E4-05, E11-01 | Sobe localmente com o simulador |
 | E11-03 | Runbook: publicação, volta atrás e checklist da janela de validação | docs | E11-02 | Revisado |
-| E11-04 | 🔧 VPS: portas 80 e 443 no firewall da Hostinger, pasta `run/`, `.env` com os segredos e a chave da Steam, domínio (PRD §16 #11) | ops | E11-03 | Combinado e aplicado com o "sim" |
-| E11-05 | 🔧 Primeira publicação de um candidato (`v1.0.0-rc.1`), contas criadas pela CLI, autoverificação OK | ops | E11-04 | Os dois conseguem o primeiro acesso |
-| E11-06 | 🔧 Janela de validação: ligar e desligar, instalar mod com o servidor desligado, pendência com ele ligado, falha e desfazer | ops | E11-05 | Checklist do ADR-0010 cumprido |
+| E11-04 | **[VPS]** Portas 80 e 443 no firewall da Hostinger, pasta `run/`, `.env` com os segredos e a chave da Steam, domínio (PRD §16 #11) | ops | E11-03 | Combinado e aplicado com o "sim" |
+| E11-05 | **[VPS]** Primeira publicação de um candidato (`v1.0.0-rc.1`), contas criadas pela CLI, autoverificação OK | ops | E11-04 | Os dois conseguem o primeiro acesso |
+| E11-06 | **[VPS]** Janela de validação: ligar e desligar, instalar mod com o servidor desligado, pendência com ele ligado, falha e desfazer | ops | E11-05 | Checklist do ADR-0010 cumprido |
 | E11-07 | Metas da §9: Painel em até 2 s no 4G, acessibilidade no CI, navegadores | web | E5-12 | Medido e registrado |
 | E11-08 | Release `v1.0.0`: PR `develop` → `main`, tag e notas | infra | E11-06, E11-07 | VPS rodando a tag `v1.0.0` |
 

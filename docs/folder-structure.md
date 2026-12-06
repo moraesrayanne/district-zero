@@ -13,24 +13,24 @@ Os nomes de pastas e arquivos ficam em inglês (código), os comentários aqui e
 
 ```
 district-zero/
-├── 📁 apps/                         aplicações publicadas (cada uma vira um contêiner)
-│   ├── 🖥️  web/                      frontend: SPA React (Vite) → servida pelo Caddy
-│   ├── ⚙️  api/                      backend principal: Fastify + SQLite + regras de negócio
-│   └── 🔒 controller/               backend auxiliar: único com acesso ao Docker
+├── apps/                            aplicações publicadas (cada uma vira um contêiner)
+│   ├── web/                         frontend: SPA React (Vite) → servida pelo Caddy
+│   ├── api/                         backend principal: Fastify + SQLite + regras de negócio
+│   └── controller/                  backend auxiliar: único com acesso ao Docker
 │
-├── 📦 packages/
-│   └── 🔗 shared/                   contratos Zod e tipos usados pelo front E pelo back
+├── packages/
+│   └── shared/                      contratos Zod e tipos usados pelo front E pelo back
 │
-├── 🚀 deploy/                       como rodar na VPS
+├── deploy/                          como rodar na VPS
 │   ├── compose.yaml                 caddy + api + controller (produção)
 │   ├── compose.local-game.yaml      opcional: jogo real na máquina local (ADR-0010)
 │   ├── Caddyfile                    HTTPS, cabeçalhos de segurança, proxy da /api
 │   └── .env.example                 todas as variáveis, só com valores de exemplo
 │
-├── 🧪 e2e/                          testes Playwright (fluxos de ponta a ponta)
-├── 📚 docs/                         PRD, arquitetura, ADRs, backlog (em pt-BR)
+├── e2e/                             testes Playwright (fluxos de ponta a ponta)
+├── docs/                            PRD, arquitetura, ADRs, backlog (em pt-BR)
 │
-├── ⚙️  .github/
+├── .github/
 │   ├── workflows/ci.yml             lint, typecheck, testes, build, E2E, gitleaks
 │   ├── dependabot.yml               atualizações automáticas (apontando para a develop)
 │   ├── pull_request_template.md
@@ -99,12 +99,12 @@ apps/api/src/
 ├── main.ts                         sobe o servidor HTTP
 ├── cli.ts                          comandos administrativos (criar usuário, redefinir senha e 2FA)
 │
-├── app/                            🔌 liga tudo
+├── app/                            liga tudo
 │   ├── composition-root.ts         cria os adaptadores e entrega aos módulos (injeção manual)
 │   ├── http.ts                     Fastify: plugins, erros, cookies, CSRF, rate limit
 │   └── self-check.ts               autoverificação das pastas montadas (ADR-0010)
 │
-├── modules/                        🧩 uma pasta por funcionalidade
+├── modules/                        uma pasta por funcionalidade
 │   ├── auth/
 │   │   ├── routes.ts               rotas HTTP (camada de entrada)
 │   │   ├── service.ts              casos de uso: login, TOTP, primeiro acesso, sessões
@@ -120,14 +120,14 @@ apps/api/src/
 │   ├── backup/                     trava e resultado do backup
 │   └── world/                      (F2) SandboxVars
 │
-├── core/                           🧠 regras puras: sem disco, sem rede, sem banco
+├── core/                           regras puras: sem disco, sem rede, sem banco
 │   ├── ini/                        lê o district.ini e troca só Mods=, WorkshopItems=, Map=
 │   ├── lua/                        (F2) lê e grava o SandboxVars.lua
 │   ├── mod-order/                  ordem por dependência, mapa antes de "Muldraugh, KY"
 │   ├── server-state/               máquina de estados (evento → estado)
 │   └── log-markers/                reconhece SteamCMD, etapas, SERVER STARTED, mods
 │
-├── platform/                       🔧 adaptadores para o mundo de fora
+├── platform/                       adaptadores para o mundo de fora
 │   ├── db/                         SQLite + Drizzle: schema.ts, migrations/
 │   ├── controller-client/          cliente HTTP do controller + simulador (só fora de produção)
 │   ├── steam/                      cliente da Steam Web API
@@ -172,7 +172,7 @@ apps/controller/src/
 apps/web/src/
 ├── main.tsx
 │
-├── app/                            🏠 a "casca" da aplicação
+├── app/                            a "casca" da aplicação
 │   ├── providers.tsx               TanStack Query, roteador, toasts
 │   ├── router.tsx                  rotas do Specs, sempre em inglês (/login, /, /mods, /world…)
 │   ├── layout/                     SideNav, barra de ações, área dos alertas
@@ -185,7 +185,7 @@ apps/web/src/
 │   ├── mods.tsx · activity.tsx · account.tsx
 │   └── world.tsx (F2) · backups.tsx · log.tsx (F3)
 │
-├── features/                       🧩 uma pasta por funcionalidade (espelha os módulos da API)
+├── features/                       uma pasta por funcionalidade (espelha os módulos da API)
 │   ├── mods/                       (exemplo completo de uma feature)
 │   │   ├── api.ts                  funções que chamam a API: getInstalledMods(), installMod()…
 │   │   ├── keys.ts                 chaves do cache do TanStack Query
