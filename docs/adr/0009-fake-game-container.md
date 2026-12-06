@@ -1,6 +1,6 @@
 # ADR-0009: Contêiner de jogo falso para desenvolvimento e E2E
 
-**Status:** Proposto
+**Status:** Substituído pelo [ADR-0010](0010-environments-and-simulation.md)
 **Data:** 2026-12-06
 **Decisores:** Mantenedores do projeto
 

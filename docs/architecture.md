@@ -24,7 +24,8 @@ O PRD define a forma geral (§11). Estas são as forças que guiam as decisões 
 | Administradores sem SSH precisam conseguir se recuperar (§4, §6.2.3) | Operações e grupos de mudanças persistidos, para que "Desfazer as últimas mudanças" seja um fluxo de primeira classe. |
 | O jogo pode ser ligado fora do dashboard (`unless-stopped`, §7.7) | O estado é **reconciliado** a partir da observação (contêiner + log), nunca só deduzido dos comandos do próprio dashboard. |
 | O backup das 03:00 usa os mesmos arquivos (§7.5) | Um protocolo de trava compartilhado com um script bash, conferido antes de toda alteração. |
-| Repositório público (§5, §10) | Nenhum segredo, IP ou arquivo real de configuração; arquivos de teste sintéticos; um contêiner de jogo falso para testes. |
+| Nenhum espaço extra na VPS (decisão dos mantenedores) | Sem homologação na VPS. Validação com o jogo real na máquina local e autoverificação das pastas montadas em produção ([ADR-0010](adr/0010-environments-and-simulation.md)). |
+| Repositório público (§5, §10) | Nenhum segredo, IP ou arquivo real de configuração; arquivos de teste sintéticos; o jogo é simulado no desenvolvimento e no CI. |
 | Painel em até 2 s no 4G (§9) | SPA com divisão de código por rota e orçamento de tamanho do bundle; sem servidor de SSR. |
 
 ## 2. Contêineres e redes
@@ -73,16 +74,15 @@ apps/
   controller/       Serviço mínimo com acesso ao Docker
 packages/
   shared/           Esquemas Zod, contratos da API e do SSE, contrato do controller, constantes
-dev/
-  fake-game/        Contêiner que imita o servidor do jogo, para desenvolvimento e E2E (ADR-0009)
 deploy/
-  compose.yaml      Compose de produção (caddy, api, controller)
-  compose.dev.yaml  Acrescenta o fake-game e ajustes de desenvolvimento
+  compose.yaml             Compose de produção (caddy, api, controller)
+  compose.local-game.yaml  Ambiente local com o jogo real, sob demanda (ADR-0010)
+  local-game/              Arquivos de exemplo do jogo para esse ambiente (sem segredos)
   Caddyfile
-  .env.example      Todas as variáveis, só com valores de exemplo
+  .env.example             Todas as variáveis, só com valores de exemplo
 docs/
   prd-dashboard.md, architecture.md, adr/
-e2e/                Testes Playwright contra o compose de desenvolvimento
+e2e/                Testes Playwright (CI com o simulador; local com o jogo real)
 ```
 
 Os pacotes usam o escopo `@dz/*` (`@dz/web`, `@dz/api`, `@dz/controller`, `@dz/shared`).
@@ -120,7 +120,7 @@ apps/api/src/
     log-markers/          leitores de SteamCMD, etapas de inicialização, SERVER STARTED, mods carregados
   platform/               Adaptadores (implementam as portas que os módulos declaram)
     db/                   conexão SQLite, esquema, migrações
-    controller-client/    cliente HTTP do controller
+    controller-client/    cliente HTTP do controller e o simulador (só fora de produção)
     steam/                cliente da Steam Web API
     files/                gravação atômica, cópias, restrição de caminhos
     clock/, events/, logger/, config/
@@ -264,21 +264,39 @@ apps/web/src/
 | Logs da aplicação | JSON estruturado (pino, que o Fastify já usa), ocultando cookies, senhas e o conteúdo do `.ini`. |
 | Configuração | Um único objeto de configuração validado com Zod a partir das variáveis de ambiente; o processo não sobe se faltar alguma. |
 
-## 9. Testes e desenvolvimento local
+## 9. Ambientes, testes e desenvolvimento local
 
-([ADR-0009](adr/0009-fake-game-container.md))
+([ADR-0010](adr/0010-environments-and-simulation.md))
+
+| Ambiente | Onde roda | Jogo |
+|---|---|---|
+| Local | máquina de quem desenvolve | simulador dentro da API |
+| Local com jogo real | máquina de quem desenvolve, sob demanda | a mesma imagem do jogo de produção, com arquivos de exemplo |
+| CI | GitHub, a cada PR | simulador; contêiner descartável para o controller |
+| Produção | VPS | servidor real |
+
+Não existe ambiente na VPS além da produção.
 
 | Nível | O quê | Ferramenta |
 |---|---|---|
 | Unidade | `core/` (ini, lua, ordem dos mods, máquina de estados, leitores de log) com arquivos sintéticos | Vitest |
-| Módulo | serviços com portas falsas (controller falso, SQLite em memória, pastas temporárias) | Vitest |
+| Módulo | serviços com portas falsas e o simulador do controller com relógio falso | Vitest |
 | HTTP | rotas via `fastify.inject`, incluindo autenticação e CSRF | Vitest |
-| Controller | contra um socket do Docker falso; confere a lista de operações | Vitest |
-| Ponta a ponta | compose completo com o contêiner de **jogo falso** | Playwright |
+| Steam | cliente da Steam contra respostas reais gravadas | Vitest + MSW |
+| Arquivos | gravação atômica, cópias e releitura em pastas temporárias reais | Vitest |
+| Controller | Docker real do CI com um contêiner descartável; confere a lista de operações | Vitest + Testcontainers |
+| Front | componentes, com `/api` e SSE simulados | Vitest + Testing Library + MSW |
+| Ponta a ponta | web + API com o simulador (CI); com o jogo real (local, antes de liberar gravações) | Playwright |
 | Acessibilidade | verificações do axe durante o E2E | Playwright + axe |
 
-`yarn dev` roda o Vite e a API em modo watch contra o `compose.dev.yaml` (controller + fake-game).
-Ninguém precisa de um servidor real de Project Zomboid para trabalhar no dashboard.
+`yarn dev` roda o Vite e a API em modo watch com o simulador (`CONTROLLER_MODE=simulated`) e uma
+pasta local com arquivos de exemplo. Ninguém precisa do jogo para trabalhar no dia a dia. O
+simulador é recusado pela configuração em produção, e o Painel mostra uma faixa "Simulação"
+sempre que ele está ativo.
+
+Em produção, a API faz uma **autoverificação** ao iniciar: cria, renomeia e apaga um arquivo
+temporário em `zomboid/Server`, confere o dono e o acesso às outras pastas. Se algo falhar, ela
+recusa gravações e o Painel mostra o motivo.
 
 ## 10. Build e publicação
 
@@ -297,13 +315,14 @@ Podem mudar o desenho e devem ser conferidos antes ou durante as primeiras taref
    jogo transforma isso em salvar e encerrar dentro de 120 s. Se não transformar, o controller
    precisa de uma operação a mais (enviar `quit` para a entrada do servidor), o que muda o ADR-0006.
 2. **Dono dos arquivos.** A API grava arquivos que o jogo também grava. Ela precisa rodar com o
-   mesmo UID/GID do contêiner do jogo, senão a gravação falha ou muda o dono do arquivo.
+   mesmo UID/GID do contêiner do jogo, senão a gravação falha ou muda o dono do arquivo. A
+   autoverificação na inicialização detecta isso em produção sem tocar nos arquivos reais.
 3. **Rename atômico em bind mounts.** Só funciona se a **pasta** for montada (como diz a §11.5),
-   nunca um arquivo isolado.
+   nunca um arquivo isolado. Também conferido pela autoverificação.
 4. **O que são as "métricas" (PAI-02).** Do contêiner do jogo (`docker stats`) ou da VPS inteira?
    Esta proposta assume o contêiner do jogo para CPU, memória e rede, e o volume do jogo para disco.
 5. **Detecção de "Com problema".** Depende de o `StartedAt`/`RestartCount` do contêiner mudar sem
-   uma operação nossa. Confirmar com o jogo falso e com o contêiner real.
+   uma operação nossa. Confirmar no ambiente local com o jogo real.
 6. **Formato do log e particularidades da B42.** As marcas de inicialização e o formato do `Mods=`
    precisam vir de logs e arquivos reais (sem dados sensíveis) antes de escrever os leitores.
 7. **SSE pelo Caddy.** Confirmar que o fluxo não fica retido em buffer e que tempos de inatividade
@@ -323,7 +342,8 @@ Podem mudar o desenho e devem ser conferidos antes ou durante as primeiras taref
 | [0006](adr/0006-minimal-docker-controller.md) | Controller mínimo sobre a API do Docker, sem SDK | Proposto |
 | [0007](adr/0007-frontend-spa-architecture.md) | SPA organizada por funcionalidade, TanStack Query + SSE, sem store global | Proposto |
 | [0008](adr/0008-sqlite-access-library.md) | Drizzle ORM sobre SQLite (a confirmar num teste rápido) | Proposto |
-| [0009](adr/0009-fake-game-container.md) | Contêiner de jogo falso para desenvolvimento e E2E | Proposto |
+| [0009](adr/0009-fake-game-container.md) | Contêiner de jogo falso para desenvolvimento e E2E | Substituído pelo 0010 |
+| [0010](adr/0010-environments-and-simulation.md) | Ambientes (sem homologação na VPS) e simulação por fronteira | Proposto |
 
 Continuam em aberto no PRD (§16) e não são decididos aqui: biblioteca de componentes (#7, junto com
 o design), proxy reverso compartilhado com outros serviços da VPS (#1), tempos limite (#3),
