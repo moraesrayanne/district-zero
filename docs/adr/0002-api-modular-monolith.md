@@ -29,9 +29,9 @@ platform (SQLite, controller, Steam, disco) ─┘ implementa
 | Camada da Clean Architecture | Onde fica aqui |
 |---|---|
 | Entidades / regras de domínio | `src/core/`: funções puras (ini, lua, ordem dos mods, máquina de estados, leitores de log) |
-| Casos de uso | os serviços de cada módulo (`modules/mods/mods.service.ts`: `installMod`, `removeMod`…) |
+| Casos de uso | os serviços de cada módulo (`modules/mods/service.ts`: `installMod`, `removeMod`…) |
 | Portas | interfaces pequenas declaradas pelo módulo que as usa (`ControllerPort`, `SteamPort`, `ConfigFilesPort`, repositórios) |
-| Adaptadores de interface | as rotas Fastify de cada módulo (`mods.routes.ts`) |
+| Adaptadores de interface | as rotas Fastify de cada módulo (`modules/mods/routes.ts`) |
 | Frameworks e drivers | `src/platform/` (SQLite, cliente do controller, cliente da Steam, disco, relógio) |
 
 Na prática:

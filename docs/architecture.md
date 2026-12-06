@@ -95,6 +95,11 @@ Os pacotes usam o escopo `@dz/*` (`@dz/web`, `@dz/api`, `@dz/controller`, `@dz/s
 Architecture de forma enxuta: o domínio no centro, sem depender de framework, banco ou disco
 ([ADR-0002](adr/0002-api-modular-monolith.md)).
 
+**Stack:** tudo no backend roda em **Node.js** (versão LTS fixada no `.nvmrc`) com **TypeScript**.
+O Node é o ambiente que executa o código; o **Fastify** é a biblioteca que cuida das rotas HTTP
+da API, rodando dentro do Node; o **SQLite** é o banco, acessado pelo Drizzle. O controller usa o
+módulo `node:http` do próprio Node, sem framework.
+
 ```
 apps/api/src/
   main.ts                 Ponto de entrada do servidor HTTP
@@ -103,7 +108,7 @@ apps/api/src/
     composition-root.ts   Liga os adaptadores aos módulos (injeção manual, sem contêiner de DI)
     http.ts               Instância do Fastify, plugins, tratamento de erros, hooks de autenticação
   modules/
-    auth/                 login, TOTP, códigos de recuperação, sessões, bloqueio, nova senha em ações sensíveis
+    auth/                 login, TOTP, sessões, bloqueio, nova senha em ações sensíveis
     server/               supervisor, máquina de estados, energia, jogadores
     mods/                 instalados, busca na Workshop, instalar e remover, proteções
     world/                esquema e valores do SandboxVars (F2)
@@ -123,6 +128,7 @@ apps/api/src/
     controller-client/    cliente HTTP do controller e o simulador (só fora de produção)
     steam/                cliente da Steam Web API
     files/                gravação atômica, cópias, restrição de caminhos
+    crypto/               cifragem do segredo TOTP (AES-256-GCM, chave do ambiente)
     clock/, events/, logger/, config/
 ```
 
@@ -153,7 +159,6 @@ Todos os horários são gravados em UTC e exibidos em `America/Sao_Paulo`.
 | Tabela | Uso |
 |---|---|
 | `users` | usuário, hash argon2, segredo TOTP cifrado, último passo TOTP aceito, `must_change_password`, contadores de bloqueio |
-| `recovery_codes` | códigos de uso único (hash), `used_at` |
 | `sessions` | hash do token, usuário, criação e último uso, IP, navegador, encerrada |
 | `activity` | data, autor (`NULL` = Sistema), ação, detalhes (JSON), IP (apagado após 90 d) |
 | `change_sets` | grupo de mudanças aplicado em um ciclo do servidor: `pending`, `applied`, `discarded`, `rolled_back` |
@@ -200,23 +205,31 @@ liga.
 
 ## 6. Frontend
 
-([ADR-0007](adr/0007-frontend-spa-architecture.md))
+([ADR-0007](adr/0007-frontend-spa-architecture.md), [ADR-0011](adr/0011-shadcn-ui-tailwind.md);
+estrutura detalhada em [`folder-structure.md`](folder-structure.md))
+
+Componentes com **shadcn/ui** (Radix) + **Tailwind CSS v4**, usando os tokens `--dz-*` do design
+como fonte da verdade.
 
 ```
 apps/web/src/
   main.tsx
   app/            providers, roteador, estrutura da tela (menu, barra de ações, alertas),
                   proteções de autenticação e de dispositivo
-  routes/         rotas finas: carregam dados e montam as funcionalidades
+  routes/         rotas finas (caminhos em inglês): carregam dados e montam as funcionalidades
   features/
     auth/ panel/ power/ mods/ world/ activity/ account/ alerts/
-      api.ts        hooks do TanStack Query (consultas e mutações) da funcionalidade
+      api.ts        funções que chamam a API (sem React)
+      keys.ts       chaves do cache do TanStack Query
+      hooks/        hooks do TanStack Query e hooks de interface da funcionalidade
       components/   interface da funcionalidade
-      model/        funções puras (formatação, dados prontos para a tela)
+      utils/        funções puras (formatação, dados prontos para a tela)
+      index.ts      o que a funcionalidade expõe
   shared/
     api/            cliente fetch (cookies, cabeçalho CSRF, mapeamento de erros), cliente SSE
-    ui/             componentes do design system (sobre a biblioteca sem estilo)
-    lib/            data e hora em America/Sao_Paulo, unidades, copiar, media queries
+    hooks/          hooks genéricos (useIsMobile, useCopyToClipboard…)
+    ui/             componentes do design system (shadcn + componentes compartilhados)
+    utils/          data e hora em America/Sao_Paulo, números pt-BR
 ```
 
 - **SPA**, arquivos estáticos servidos pelo Caddy. Sem SSR: não há o que indexar, e o SSR exigiria
@@ -253,7 +266,7 @@ apps/web/src/
 
 | Tema | Abordagem |
 |---|---|
-| Sessões | Token aleatório opaco em cookie `Secure; HttpOnly; SameSite=Strict`; só o hash é guardado. Expira após 7 dias sem uso (AUT-06). |
+| Sessões | Token aleatório opaco em cookie `Secure; HttpOnly; SameSite=Strict`; só o hash é guardado. Expira após 30 dias sem uso (AUT-06). |
 | CSRF | `SameSite=Strict` mais conferência dos cabeçalhos `Origin`/`Sec-Fetch-Site` em toda requisição que não seja GET, só com corpo JSON. |
 | Senha em ações sensíveis (AUT-07) | Os endpoints sensíveis recebem a senha no corpo da requisição. Não há estado de "sessão elevada" para gerenciar. |
 | Força bruta | Contadores de bloqueio salvos por usuário (sobrevivem a reinícios), mais `@fastify/rate-limit` por IP. |
@@ -305,8 +318,9 @@ recusa gravações e o Painel mostra o motivo.
 - `api` e `controller`: empacotados com tsup/esbuild em um arquivo cada; os módulos nativos
   (SQLite, argon2) ficam de fora e são instalados com `yarn workspaces focus --production`.
   Imagem base `node:<lts>-slim` (glibc, para evitar surpresas com módulos nativos no musl).
-- Publicação manual a partir da `main` (§12):
-  `git pull && docker compose -f deploy/compose.yaml up -d --build`.
+- Publicação manual, sempre de uma tag da `main` (§12, [ADR-0012](adr/0012-branches-and-releases.md)):
+  `git checkout vX.Y.Z && docker compose -f deploy/compose.yaml up -d --build`.
+- Fluxo: branch de trabalho → PR para a `develop` → PR de release para a `main` → tag.
 
 ## 11. Riscos e pontos a validar cedo
 
@@ -352,7 +366,10 @@ Podem mudar o desenho e devem ser conferidos antes ou durante as primeiras taref
 | [0008](adr/0008-sqlite-access-library.md) | Drizzle ORM sobre SQLite | Aceito (a confirmar num teste rápido) |
 | [0009](adr/0009-fake-game-container.md) | Contêiner de jogo falso para desenvolvimento e E2E | Substituído pelo 0010 |
 | [0010](adr/0010-environments-and-simulation.md) | Ambientes (sem homologação na VPS), simulação por fronteira e janela de validação em produção | Aceito |
+| [0011](adr/0011-shadcn-ui-tailwind.md) | shadcn/ui + Tailwind CSS, com os tokens do design | Aceito |
+| [0012](adr/0012-branches-and-releases.md) | Fluxo de branches (`develop` → `main`), revisão por PR e releases | Aceito |
 
-Continuam em aberto no PRD (§16) e não são decididos aqui: biblioteca de componentes (#7, junto com
-o design), proxy reverso compartilhado com outros serviços da VPS (#1), tempos limite (#3),
-detecção de nova versão (#4), "Criar backup agora" (#5) e domínio (#11).
+Continuam em aberto no PRD (§16) e não são decididos aqui: proxy reverso compartilhado com outros
+serviços da VPS (#1: o dashboard sobe com o próprio Caddy; se o home lab for público, os dois passam
+a usar um único proxy), tempos limite (#3), detecção de nova versão (#4), "Criar backup agora" (#5)
+e domínio (#11). As decisões que aparecem durante as tarefas estão no [backlog](backlog.md).
