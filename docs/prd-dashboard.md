@@ -407,7 +407,7 @@ Mudanças no servidor que a implementação exige. Cada uma é feita na hora da 
 | # | Questão | Proposta |
 |---|---|---|
 | 1 | Proxy reverso exclusivo do dashboard ou compartilhado com outros serviços da VPS. | Caddy próprio no compose do dashboard; unificar depois, se fizer sentido. |
-| 2 | Licença do repositório público. | MIT. Fontes e ícones só com licença livre. |
+| 2 | Licença do repositório público. | Decidido: MIT. Fontes e ícones só com licença livre. |
 | 3 | Tempos limite do estado "Falhou ao ligar". | 10 minutos sem atualização; 30 minutos com download em andamento. |
 | 4 | Como detectar uma nova versão do jogo. | Comparar o `buildid` do `appmanifest` instalado com o mais recente informado pelo SteamCMD. Se não for viável, o alerta sai do MVP. |
 | 5 | Como acionar "Criar backup agora" com segurança (F3). | A definir. |
