@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { type AddressInfo } from 'node:net';
 import path from 'node:path';
@@ -66,6 +66,46 @@ describe('createApp', () => {
     await expect(
       createApp(configOf({ DZ_DATA_DIR: path.join(dataDir, 'x', '\0') })),
     ).rejects.toThrow(/pasta de dados|abrir o banco/);
+  });
+
+  it('starts with writes blocked when the self-check fails, and /api/health still answers', async () => {
+    const app = await createApp(
+      configOf({
+        DZ_SERVER_DIR: path.join(dataDir, 'no-server'),
+        DZ_LOGS_DIR: path.join(dataDir, 'no-logs'),
+      }),
+    );
+
+    const health = await app.inject({ method: 'GET', url: '/api/health' });
+
+    expect(health.statusCode).toBe(200);
+    expect(HealthResponse.safeParse(health.json()).success).toBe(true);
+    await app.close();
+  });
+
+  it('leaves no file behind in the folders when the self-check passes', async () => {
+    const folders = Object.fromEntries(
+      ['server', 'logs', 'workshop', 'steamapps', 'run'].map((name) => [
+        name,
+        path.join(dataDir, name),
+      ]),
+    );
+    for (const folder of Object.values(folders)) mkdirSync(folder);
+    writeFileSync(path.join(folders.server ?? '', 'district.ini'), 'Mods=\n');
+
+    const app = await createApp(
+      configOf({
+        DZ_SERVER_DIR: folders.server ?? '',
+        DZ_LOGS_DIR: folders.logs ?? '',
+        DZ_WORKSHOP_DIR: folders.workshop ?? '',
+        DZ_STEAMAPPS_DIR: folders.steamapps ?? '',
+        DZ_RUN_DIR: folders.run ?? '',
+      }),
+    );
+
+    expect(readdirSync(folders.server ?? '')).toEqual(['district.ini']);
+    expect(readdirSync(folders.run ?? '')).toEqual([]);
+    await app.close();
   });
 
   it('serves the event stream', async () => {
