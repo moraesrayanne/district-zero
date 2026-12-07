@@ -83,16 +83,21 @@ Windows 11.
 | Cópia consistente         | `VACUUM INTO` e `backup()` do `node:sqlite` geraram cópias com a conexão aberta; as duas passam em `PRAGMA integrity_check` e têm os dados.                                                      |
 | Pacote da API (esbuild)   | O `node:sqlite` fica como import externo (é do Node) e o resto, inclusive o Drizzle, entra no arquivo único: 228 kB com o protótipo. Não sobra módulo nativo para instalar.                      |
 | Zod do `@dz/shared`       | `createSelectSchema(users)` de `drizzle-orm/zod` valida com o Zod 4.                                                                                                                             |
+| Imagem `node:26-slim`     | Provada no CI: abrir banco, WAL, inserir, ler e `VACUUM INTO` num contêiner `--read-only` com `/tmp` gravável, sem aviso.                                                                        |
 | Tamanho da imagem e tempo | Sem módulo nativo, o `drizzle-orm` (8,8 MB no disco, todo JavaScript) é a única adição na etapa `prod-deps`; o `drizzle-kit` (7,6 MB) é só de desenvolvimento. Medida da imagem: no CI da E1-04. |
+
+### Imagem `node:26-slim`
+
+Provada pelo CI (job `docker`, passo "Check node:sqlite inside the api image"): um contêiner da
+imagem da API, com o usuário padrão, `--read-only` e `--tmpfs /tmp` como no compose, abriu um banco
+em arquivo com o Node v26.14.0 da imagem, ligou o WAL, criou a tabela, inseriu, leu de volta e fez
+`VACUUM INTO` para outro arquivo, sem nenhum aviso. O passo continua no CI e falha se isso quebrar.
+Isso prova o `node:sqlite` na imagem; o Drizzle e as migrações dentro da imagem ficam para a E1-04.
 
 ### O que não foi provado neste spike
 
-- **A imagem `node:26-slim`:** não há Docker na máquina do spike. O Node das imagens oficiais é o
-  mesmo binário oficial que traz o `node:sqlite`, e o Drizzle é JavaScript puro, então não há o que
-  possa falhar por glibc ou compilador, mas isso foi **inferido, não executado**. A E1-04, que traz
-  o esquema de verdade, deve abrir o banco num volume dentro da imagem e reiniciar o contêiner no
-  job `docker` do CI.
-- **Linux:** o protótipo rodou só no Windows.
+- **Protótipo completo (Drizzle, migrações) no Linux:** o protótipo rodou só no Windows; no Linux
+  só o `node:sqlite` foi provado, pelo passo do CI.
 - **`sqlite3 .backup` pela linha de comando:** não testado aqui (nada na VPS foi tocado).
 - **Opção B:** não testada.
 
@@ -134,8 +139,8 @@ pela própria API é a alternativa quando o script de backup não puder chamar o
 1. [x] Teste rápido: tabelas de usuários e sessões, uma migração, uma consulta (spike F0-14).
 2. [x] Documentar o comando de cópia consistente para o item de infraestrutura §13.3.
 3. [ ] E1-04: fixar `drizzle-orm` e `drizzle-kit` em `1.0.0-rc.6`, copiar as migrações para a
-       imagem da API e provar a abertura do banco num volume, com reinício do contêiner, no job
-       `docker` do CI.
+       imagem da API e provar, no job `docker` do CI, a migração na inicialização e a persistência
+       do banco num volume com reinício do contêiner.
 
 ## Referências
 
