@@ -81,13 +81,21 @@ services:
     image: dz-controller
     environment:
       PORT: '3001'
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       DZ_CONTROLLER_SECRET: ${DZ_CONTROLLER_SECRET:?Set DZ_CONTROLLER_SECRET in deploy/.env (see deploy/.env.example)}
-      # The only container the controller can act on. The socket mount comes with E4-05.
-      DZ_GAME_CONTAINER: district-zero
+      # The only container the controller can act on.
+      DZ_GAME_CONTAINER: ${DZ_GAME_CONTAINER:-district-zero}
+    # The only service that mounts the Docker socket (deploy/check-compose.mjs enforces it in CI).
+    # ":ro" would not restrict any Docker call, so it is left out on purpose (ADR-0006).
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    # The node user (1000) reaches the socket through the group that owns it, which differs per host.
+    group_add:
+      - ${DZ_DOCKER_GID:?Set DZ_DOCKER_GID in deploy/.env (see deploy/.env.example)}
     networks: [control]
     mem_limit: 64m
     cpus: 0.25
-    tmpfs: [/tmp]
+    pids_limit: 64
     healthcheck:
       test:
         - CMD

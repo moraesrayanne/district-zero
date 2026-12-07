@@ -18,32 +18,24 @@ RUN yarn install --immutable
 COPY packages/shared packages/shared
 COPY apps/controller apps/controller
 RUN yarn workspace @dz/controller build
-
-# Production dependencies only, so the final image never carries dev tooling.
-FROM node:26-slim AS prod-deps
-WORKDIR /app
-ENV LEFTHOOK=0
-
-COPY package.json yarn.lock .yarnrc.yml ./
-COPY .yarn/releases .yarn/releases
-# node:26-slim ships no yarn (and no corepack): run the Yarn release versioned in the repo.
-RUN chmod +x .yarn/releases/yarn-*.cjs && ln -s /app/.yarn/releases/yarn-*.cjs /usr/local/bin/yarn
-COPY apps/web/package.json apps/web/
-COPY apps/api/package.json apps/api/
-COPY apps/controller/package.json apps/controller/
-COPY packages/shared/package.json packages/shared/
-RUN yarn workspaces focus @dz/controller --production
+# Node needs "type": "module" next to the ESM bundle. The controller's own package.json would
+# bring its dependency list along, so the image gets this one-line file instead.
+RUN printf '{"type":"module"}\n' > apps/controller/dist/package.json
 
 FROM node:26-slim
 ENV NODE_ENV=production
 WORKDIR /app
 
-# package.json carries "type": "module", which Node needs to run the ESM bundle.
-COPY --chown=node:node apps/controller/package.json ./
-COPY --from=prod-deps --chown=node:node /app/node_modules node_modules
-COPY --from=build --chown=node:node /app/apps/controller/dist dist
+# esbuild bundles zod and @dz/shared, and the controller has no native modules, so the image
+# needs no node_modules. Nothing in it installs packages either: this is the one container that
+# talks to the Docker socket.
+RUN rm -rf /usr/local/lib/node_modules \
+    /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+    /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-*
 
-# The node user is UID/GID 1000, the same as the game's pz user (architecture risk 2).
+COPY --from=build /app/apps/controller/dist/main.js /app/apps/controller/dist/main.js.map /app/apps/controller/dist/package.json dist/
+
+# The node user is UID/GID 1000, the same as the game's pz user (architecture risk 2). The
+# group that owns the Docker socket comes from the compose file (group_add).
 USER node
-EXPOSE 3001
 CMD ["node", "--enable-source-maps", "dist/main.js"]

@@ -25,6 +25,7 @@ district-zero/
 │   ├── compose.yaml                 caddy + api + controller (produção)
 │   ├── compose.local-game.yaml      opcional: jogo real na máquina local (ADR-0010)
 │   ├── Caddyfile                    HTTPS, cabeçalhos de segurança, proxy da /api
+│   ├── check-compose.mjs            CI: socket do Docker só no controller, controller endurecido
 │   └── .env.example                 todas as variáveis, só com valores de exemplo
 │
 ├── docs/                            PRD, arquitetura, ADRs, backlog (em pt-BR)
