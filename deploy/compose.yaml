@@ -1,0 +1,86 @@
+# Provisional compose (F0-13). The final one, with the game volumes, is E11-02.
+name: district-zero
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  restart: unless-stopped
+  # Node as PID 1 ignores SIGTERM without a handler; init forwards it.
+  init: true
+
+services:
+  caddy:
+    <<: *hardening
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+    image: dz-web
+    # The only service that publishes a port (PRD 11.6).
+    ports:
+      - '${DZ_HTTP_PORT:-80}:80'
+    networks: [edge]
+    depends_on:
+      api:
+        condition: service_healthy
+    mem_limit: 64m
+    cpus: 0.25
+    # Caddy writes its state to /data and /config even over plain HTTP.
+    tmpfs: [/data, /config]
+    # Root loses the capability to bind port 80 once ALL is dropped.
+    cap_add: [NET_BIND_SERVICE]
+    healthcheck:
+      test: ['CMD', 'wget', '--quiet', '--spider', 'http://127.0.0.1/']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  api:
+    <<: *hardening
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    image: dz-api
+    environment:
+      PORT: '3000'
+    networks: [edge, control]
+    mem_limit: 256m
+    cpus: 0.5
+    tmpfs: [/tmp]
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0: 1), () => process.exit(1))
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  controller:
+    <<: *hardening
+    build:
+      context: ..
+      dockerfile: apps/controller/Dockerfile
+    image: dz-controller
+    environment:
+      PORT: '3001'
+    networks: [control]
+    mem_limit: 64m
+    cpus: 0.25
+    tmpfs: [/tmp]
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:3001/health').then((r) => process.exit(r.ok ? 0: 1), () => process.exit(1))
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+networks:
+  edge: {}
+  # No route to the outside: only the API and the controller are attached.
+  control:
+    internal: true

@@ -1,0 +1,19 @@
+# Provisional: plain HTTP, no domain. The final one (HTTPS, HSTS, CSP, SSE without
+# buffering) is E11-01.
+{
+	admin off
+}
+
+:80 {
+	# try_files runs before reverse_proxy in Caddy's directive order, so without
+	# separate handle blocks it would rewrite unknown /api/* paths to /index.html.
+	handle /api/* {
+		reverse_proxy api:3000
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

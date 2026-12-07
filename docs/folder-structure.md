@@ -30,7 +30,7 @@ district-zero/
 ├── docs/                            PRD, arquitetura, ADRs, backlog (em pt-BR)
 │
 ├── .github/
-│   ├── workflows/ci.yml             lint, typecheck, testes, build, gitleaks
+│   ├── workflows/ci.yml             lint, typecheck, testes, build, imagens Docker, gitleaks
 │   ├── dependabot.yml               atualizações automáticas (apontando para a develop)
 │   ├── pull_request_template.md
 │   └── ISSUE_TEMPLATE/              modelos de tarefa e de bug

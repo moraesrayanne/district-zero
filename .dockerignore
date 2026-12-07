@@ -1,0 +1,22 @@
+# Keep the build context small and keep local state and secrets out of the images.
+.git
+.github
+.claude
+.vscode
+docs
+
+**/.env
+**/.env.*
+!**/.env.example
+
+**/node_modules
+**/dist
+**/coverage
+**/*.tsbuildinfo
+**/*.log
+
+.yarn/*
+!.yarn/releases
+
+**/*.db
+**/*.sqlite*
