@@ -62,5 +62,6 @@ Título: "release: vX.Y.Z". Para usar este modelo, abra o PR com ?template=relea
 
 - [ ] Tag `vX.Y.Z` na main
 - [ ] GitHub Release com as notas
+- [ ] No Project, mover os itens desta release de "Na develop" para "Lançado"
 - [ ] Publicação na VPS a partir da tag (com o "sim" da mantenedora)
 - [ ] Conferência rápida em produção: login, Painel, ligar e desligar

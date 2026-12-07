@@ -20,6 +20,38 @@ que quem pegar a tarefa (pessoa ou Claude) não precise redescobrir o contexto.
 4. **Repositório público.** Nenhuma issue traz IP, hostname, senha, chave, token, nome real de
    jogador ou trecho real de arquivo de configuração do servidor.
 
+## Modelos no GitHub
+
+Ao clicar em "New issue", o GitHub oferece os modelos de [`.github/ISSUE_TEMPLATE/`](../.github/ISSUE_TEMPLATE/):
+Tarefa, Épico, Spike e Bug. Issue em branco fica desligada, e vulnerabilidade de segurança não
+vira issue pública: o link da política de segurança aparece na mesma tela. Os modelos seguem os
+formatos abaixo, e cada um já vem com a label de `type:*` certa. A label de camada (`layer:*`)
+é acrescentada na hora.
+
+## Labels
+
+Os nomes são em inglês. Toda issue leva uma label `type:*` (o modelo já a coloca) e, quando
+a camada é conhecida, uma `layer:*`.
+
+| Label              | Quando usar                                                                      |
+| ------------------ | -------------------------------------------------------------------------------- |
+| `type:task`        | Tarefa do backlog, um PR                                                         |
+| `type:epic`        | Épico: agrupa as tarefas como sub-issues e não recebe PR                         |
+| `type:spike`       | Investigação com tempo limitado, que termina numa decisão registrada             |
+| `type:bug`         | Algo que não funciona como esperado                                              |
+| `layer:shared`     | Contratos e tipos em `packages/shared`                                           |
+| `layer:api`        | API Fastify em `apps/api`                                                        |
+| `layer:controller` | Controlador do Docker em `apps/controller`                                       |
+| `layer:web`        | Interface React em `apps/web`                                                    |
+| `layer:e2e`        | Testes de ponta a ponta (adiados para a F3, ADR-0013)                            |
+| `layer:docs`       | Documentação                                                                     |
+| `layer:infra`      | Repositório, CI, Docker e ferramentas                                            |
+| `layer:ops`        | Ação na VPS: só acontece com o "sim" explícito da mantenedora                    |
+| `accessibility`    | Barreira para pessoas com deficiência; combina com qualquer `type:*` e `layer:*` |
+
+Uma issue que mexe em mais de uma camada leva mais de uma `layer:*`. As labels padrão do GitHub
+(`good first issue`, `help wanted`, `question` etc.) seguem o significado delas.
+
 ## Modelo: tarefa
 
 ```markdown
