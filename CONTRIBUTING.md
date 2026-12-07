@@ -201,6 +201,20 @@ acontecem com um **"sim" explícito** de quem mantém o projeto, na hora da impl
 contribui não precisa de acesso à VPS e **não deve pedir nem receber** credenciais dela: o
 desenvolvimento local usa o jogo simulado ([ADR-0010](docs/adr/0010-environments-and-simulation.md)).
 
+### Logs
+
+A API tem um único logger (`apps/api/src/platform/logger/`), que oculta cookies, cabeçalhos de
+autenticação, senhas, códigos, segredos e o conteúdo do `.ini` **pelo nome da chave**. Ele não
+enxerga texto: um segredo colado numa mensagem ou numa mensagem de erro vai para o log.
+
+- **Nunca** passe para o logger o conteúdo de um arquivo do jogo, o corpo de uma requisição ou um
+  objeto de configuração inteiro. Registre identificadores, nomes e contagens.
+- Use `logger.child({ component: "supervisor" })` para identificar de onde vem a linha.
+- O log de requisições não leva IP, cabeçalhos, corpo nem query string. As chamadas a `/api/health`
+  só aparecem no nível `debug`.
+- Nos testes, `LOG_LEVEL=silent` mantém a saída limpa; para conferir o que foi registrado, use
+  `createCapturedLogger`.
+
 ### Qualidade
 
 - **Testes:** Vitest (unidade, integração e componentes). Os testes de ponta a ponta com Playwright
