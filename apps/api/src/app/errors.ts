@@ -16,6 +16,7 @@ const STATUS_BY_CODE: Record<ErrorCode, number> = {
   WRITES_BLOCKED: 423,
   RATE_LIMITED: 429,
   INTERNAL_ERROR: 500,
+  CONTROLLER_UNAVAILABLE: 503,
 };
 
 interface HttpError {

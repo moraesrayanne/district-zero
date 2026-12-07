@@ -4,7 +4,7 @@ import { loadConfigOrExit } from './platform/config';
 
 const { config, warnings } = loadConfigOrExit();
 
-const app = createApp(config);
+const app = await createApp(config);
 
 for (const warning of warnings) app.log.warn(warning);
 

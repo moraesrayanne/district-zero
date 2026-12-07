@@ -4,6 +4,16 @@ import { z } from 'zod';
 export const NODE_ENVS = ['production', 'development', 'test'] as const;
 export const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 export const CONTROLLER_MODES = ['real', 'simulated'] as const;
+export const SIMULATOR_SCENARIOS = [
+  'normal',
+  'update',
+  'mod_download',
+  'start_fail',
+  'hang',
+  'mod_fail',
+  'crash',
+] as const;
+export type SimulatorScenario = (typeof SIMULATOR_SCENARIOS)[number];
 
 export const KNOWN_KEYS = [
   'NODE_ENV',
@@ -20,6 +30,7 @@ export const KNOWN_KEYS = [
   'DZ_CONTROLLER_MODE',
   'DZ_CONTROLLER_URL',
   'DZ_CONTROLLER_SECRET',
+  'DZ_SIMULATOR_SCENARIO',
 ] as const;
 
 export const MIN_SECRET_LENGTH = 32;
@@ -68,6 +79,8 @@ const realController = z.object({
 const simulatedController = z.object({
   ...common,
   DZ_CONTROLLER_MODE: z.literal('simulated'),
+  // Only read here: in real mode the variable is ignored, even with an invalid value.
+  DZ_SIMULATOR_SCENARIO: oneOf(SIMULATOR_SCENARIOS).default('normal'),
 });
 
 export const envSchema = z
@@ -104,7 +117,7 @@ export const envSchema = z
             url: env.DZ_CONTROLLER_URL,
             secret: env.DZ_CONTROLLER_SECRET,
           }
-        : { mode: 'simulated' as const },
+        : { mode: 'simulated' as const, scenario: env.DZ_SIMULATOR_SCENARIO },
   }));
 
 type DeepReadonly<T> = T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
