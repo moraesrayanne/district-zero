@@ -14,6 +14,7 @@
     "lint": "eslint . && prettier --check .",
     "typecheck": "yarn workspaces foreach --all --topological --parallel run typecheck",
     "test": "yarn workspaces foreach --all --topological --parallel run test",
+    "test:coverage": "yarn workspaces foreach --all --topological --parallel run test:coverage",
     "build": "yarn workspaces foreach --all --topological --parallel run build",
     "dev": "yarn workspaces foreach --all --parallel --interlaced --jobs unlimited --include @dz/api --include @dz/web run dev",
     "format": "prettier --write .",
