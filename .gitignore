@@ -12,6 +12,8 @@ coverage/
 .env.*
 !.env.example
 
+apps/api/.dev-data/
+
 *.db
 *.sqlite*
 

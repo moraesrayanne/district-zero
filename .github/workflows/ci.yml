@@ -108,6 +108,8 @@ jobs:
     timeout-minutes: 30
     env:
       DZ_HTTP_PORT: '8080'
+      # Throwaway value so the compose file resolves; it protects nothing.
+      DZ_CONTROLLER_SECRET: ci-only-ci-only-ci-only-ci-only-ci-only
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

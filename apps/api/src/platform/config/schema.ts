@@ -1,0 +1,112 @@
+import path from 'node:path';
+import { z } from 'zod';
+
+export const NODE_ENVS = ['production', 'development', 'test'] as const;
+export const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
+export const CONTROLLER_MODES = ['real', 'simulated'] as const;
+
+export const KNOWN_KEYS = [
+  'NODE_ENV',
+  'HOST',
+  'PORT',
+  'LOG_LEVEL',
+  'DZ_DATA_DIR',
+  'DZ_SERVER_DIR',
+  'DZ_LOGS_DIR',
+  'DZ_WORKSHOP_DIR',
+  'DZ_STEAMAPPS_DIR',
+  'DZ_RUN_DIR',
+  'DZ_SERVER_NAME',
+  'DZ_CONTROLLER_MODE',
+  'DZ_CONTROLLER_URL',
+  'DZ_CONTROLLER_SECRET',
+] as const;
+
+export const MIN_SECRET_LENGTH = 32;
+export const INVALID_MODE_MESSAGE = `valor inválido; use um de: ${CONTROLLER_MODES.join(', ')}`;
+
+// Error messages never carry the input: a rejected secret must not end up in a log.
+const text = (message: string) => z.string({ error: message });
+const dir = text('deve ser um caminho de pasta').transform((value) => path.resolve(value));
+const oneOf = <const T extends readonly [string, ...string[]]>(values: T) =>
+  z.enum(values, { error: `valor inválido; use um de: ${values.join(', ')}` });
+
+const common = {
+  NODE_ENV: oneOf(NODE_ENVS),
+  HOST: text('deve ser um endereço de rede').min(1, 'não pode ser vazia'),
+  PORT: text('deve ser um número de 1 a 65535')
+    .regex(/^\d+$/, 'deve ser um número de 1 a 65535')
+    .transform(Number)
+    .pipe(z.number().int().min(1, 'deve ser de 1 a 65535').max(65535, 'deve ser de 1 a 65535')),
+  LOG_LEVEL: oneOf(LOG_LEVELS),
+  DZ_DATA_DIR: dir,
+  DZ_SERVER_DIR: dir,
+  DZ_LOGS_DIR: dir,
+  DZ_WORKSHOP_DIR: dir,
+  DZ_STEAMAPPS_DIR: dir,
+  DZ_RUN_DIR: dir,
+  // The name becomes the file name <name>.ini, so path separators are out.
+  DZ_SERVER_NAME: text('deve ser um nome de servidor').regex(
+    /^[A-Za-z0-9_-]+$/,
+    'use só letras, números, "-" e "_"',
+  ),
+};
+
+const realController = z.object({
+  ...common,
+  DZ_CONTROLLER_MODE: z.literal('real'),
+  DZ_CONTROLLER_URL: z.url({
+    protocol: /^https?$/,
+    error: 'deve ser um endereço http:// ou https://',
+  }),
+  DZ_CONTROLLER_SECRET: text('deve ser um segredo de texto').min(
+    MIN_SECRET_LENGTH,
+    `deve ter no mínimo ${MIN_SECRET_LENGTH} caracteres`,
+  ),
+});
+
+const simulatedController = z.object({
+  ...common,
+  DZ_CONTROLLER_MODE: z.literal('simulated'),
+});
+
+export const envSchema = z
+  .discriminatedUnion('DZ_CONTROLLER_MODE', [realController, simulatedController], {
+    error: INVALID_MODE_MESSAGE,
+  })
+  .check(
+    z.refine((env) => env.NODE_ENV !== 'production' || env.DZ_CONTROLLER_MODE !== 'simulated', {
+      path: ['DZ_CONTROLLER_MODE'],
+      error: 'o simulador não pode rodar em produção',
+      // A refinement is skipped by default while other problems exist; this one must show up
+      // in the same list as the rest.
+      when: () => true,
+    }),
+  )
+  .transform((env) => ({
+    env: env.NODE_ENV,
+    host: env.HOST,
+    port: env.PORT,
+    logLevel: env.LOG_LEVEL,
+    dirs: {
+      data: env.DZ_DATA_DIR,
+      server: env.DZ_SERVER_DIR,
+      logs: env.DZ_LOGS_DIR,
+      workshop: env.DZ_WORKSHOP_DIR,
+      steamapps: env.DZ_STEAMAPPS_DIR,
+      run: env.DZ_RUN_DIR,
+    },
+    serverName: env.DZ_SERVER_NAME,
+    controller:
+      env.DZ_CONTROLLER_MODE === 'real'
+        ? {
+            mode: 'real' as const,
+            url: env.DZ_CONTROLLER_URL,
+            secret: env.DZ_CONTROLLER_SECRET,
+          }
+        : { mode: 'simulated' as const },
+  }));
+
+type DeepReadonly<T> = T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
+
+export type Config = DeepReadonly<z.output<typeof envSchema>>;

@@ -1,0 +1,262 @@
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { loadConfig, type EnvSource } from './load-config';
+
+const SECRET = 'segredo-de-teste-com-mais-de-trinta-e-dois-caracteres';
+
+const productionEnv = {
+  NODE_ENV: 'production',
+  DZ_DATA_DIR: '/dz/data',
+  DZ_SERVER_DIR: '/dz/server',
+  DZ_LOGS_DIR: '/dz/logs',
+  DZ_WORKSHOP_DIR: '/dz/workshop',
+  DZ_STEAMAPPS_DIR: '/dz/steamapps',
+  DZ_RUN_DIR: '/dz/run',
+  DZ_SERVER_NAME: 'district',
+  DZ_CONTROLLER_MODE: 'real',
+  DZ_CONTROLLER_URL: 'http://controller:3001',
+  DZ_CONTROLLER_SECRET: SECRET,
+} satisfies EnvSource;
+
+const without = (env: EnvSource, ...keys: string[]): EnvSource =>
+  Object.fromEntries(Object.entries(env).filter(([key]) => !keys.includes(key)));
+
+function problemsOf(env: EnvSource): string[] {
+  const result = loadConfig(env);
+  if (result.ok) throw new Error('expected an invalid configuration');
+  return result.problems;
+}
+
+function configOf(env: EnvSource) {
+  const result = loadConfig(env);
+  if (!result.ok) throw new Error(result.problems.join('; '));
+  return result;
+}
+
+describe('loadConfig in production', () => {
+  it('accepts a complete environment and returns absolute paths', () => {
+    const { config, warnings } = configOf(productionEnv);
+
+    expect(warnings).toEqual([]);
+    expect(config).toMatchObject({
+      env: 'production',
+      host: '0.0.0.0',
+      port: 3000,
+      logLevel: 'info',
+      serverName: 'district',
+      controller: { mode: 'real', url: 'http://controller:3001', secret: SECRET },
+    });
+    expect(config.dirs.data).toBe(path.resolve('/dz/data'));
+    for (const dir of Object.values(config.dirs)) expect(path.isAbsolute(dir)).toBe(true);
+  });
+
+  it('resolves relative paths against the working directory', () => {
+    const { config } = configOf({ ...productionEnv, DZ_DATA_DIR: 'relative/data' });
+
+    expect(config.dirs.data).toBe(path.resolve('relative/data'));
+  });
+
+  it.each([
+    'DZ_DATA_DIR',
+    'DZ_SERVER_DIR',
+    'DZ_LOGS_DIR',
+    'DZ_WORKSHOP_DIR',
+    'DZ_STEAMAPPS_DIR',
+    'DZ_RUN_DIR',
+    'DZ_SERVER_NAME',
+    'DZ_CONTROLLER_MODE',
+  ])('names %s when it is missing', (key) => {
+    expect(problemsOf(without(productionEnv, key))).toEqual([`${key}: obrigatória em produção`]);
+  });
+
+  it.each(['DZ_CONTROLLER_URL', 'DZ_CONTROLLER_SECRET'])('names %s when it is missing', (key) => {
+    expect(problemsOf(without(productionEnv, key))).toEqual([
+      `${key}: obrigatória quando DZ_CONTROLLER_MODE=real`,
+    ]);
+  });
+
+  it('lists every problem in one go', () => {
+    const problems = problemsOf(without(productionEnv, 'DZ_SERVER_DIR', 'DZ_RUN_DIR'));
+
+    expect(problems).toEqual([
+      'DZ_SERVER_DIR: obrigatória em produção',
+      'DZ_RUN_DIR: obrigatória em produção',
+    ]);
+  });
+
+  it('counts a blank variable as missing', () => {
+    expect(problemsOf({ ...productionEnv, DZ_SERVER_DIR: '' })).toEqual([
+      'DZ_SERVER_DIR: obrigatória em produção',
+    ]);
+    expect(problemsOf({ ...productionEnv, DZ_SERVER_DIR: '   ' })).toEqual([
+      'DZ_SERVER_DIR: obrigatória em produção',
+    ]);
+  });
+
+  it('refuses the simulator', () => {
+    const problems = problemsOf({ ...productionEnv, DZ_CONTROLLER_MODE: 'simulated' });
+
+    expect(problems).toEqual(['DZ_CONTROLLER_MODE: o simulador não pode rodar em produção']);
+  });
+
+  it('refuses the simulator even when the controller variables are absent', () => {
+    const env = without(productionEnv, 'DZ_CONTROLLER_URL', 'DZ_CONTROLLER_SECRET');
+
+    expect(problemsOf({ ...env, DZ_CONTROLLER_MODE: 'simulated' })).toHaveLength(1);
+  });
+});
+
+describe('loadConfig validation', () => {
+  it.each(['abc', '70000', '0', '-1', '3000.5', '1e3'])('refuses PORT=%s', (port) => {
+    expect(problemsOf({ ...productionEnv, PORT: port })).toEqual([
+      expect.stringMatching(/^PORT: deve ser/),
+    ]);
+  });
+
+  it('accepts the edges of the port range', () => {
+    expect(configOf({ ...productionEnv, PORT: '1' }).config.port).toBe(1);
+    expect(configOf({ ...productionEnv, PORT: '65535' }).config.port).toBe(65535);
+  });
+
+  it('refuses a short secret', () => {
+    expect(problemsOf({ ...productionEnv, DZ_CONTROLLER_SECRET: 'curto' })).toEqual([
+      'DZ_CONTROLLER_SECRET: deve ter no mínimo 32 caracteres',
+    ]);
+  });
+
+  it('refuses a controller URL that is not http or https', () => {
+    expect(problemsOf({ ...productionEnv, DZ_CONTROLLER_URL: 'ftp://controller' })).toEqual([
+      'DZ_CONTROLLER_URL: deve ser um endereço http:// ou https://',
+    ]);
+    expect(problemsOf({ ...productionEnv, DZ_CONTROLLER_URL: 'controller:3001' })).toHaveLength(1);
+  });
+
+  it('refuses unknown values instead of falling back to a default', () => {
+    expect(problemsOf({ ...productionEnv, NODE_ENV: 'staging' })).toEqual([
+      'NODE_ENV: valor inválido; use um de: production, development, test',
+    ]);
+    expect(problemsOf({ ...productionEnv, DZ_CONTROLLER_MODE: 'fake' })).toEqual([
+      'DZ_CONTROLLER_MODE: valor inválido; use um de: real, simulated',
+    ]);
+    expect(problemsOf({ ...productionEnv, LOG_LEVEL: 'loud' })).toEqual([
+      expect.stringMatching(/^LOG_LEVEL: valor inválido/),
+    ]);
+  });
+
+  it.each(['../etc/passwd', 'a/b', 'a b', 'a.ini'])('refuses DZ_SERVER_NAME=%s', (name) => {
+    expect(problemsOf({ ...productionEnv, DZ_SERVER_NAME: name })).toEqual([
+      expect.stringMatching(/^DZ_SERVER_NAME: /),
+    ]);
+  });
+
+  it('never shows a value in the messages', () => {
+    const leaky = 'valor-que-nao-pode-vazar-1234567890';
+    const problems = [
+      ...problemsOf({ ...productionEnv, DZ_CONTROLLER_SECRET: 'curto-secreto' }),
+      ...problemsOf({ ...productionEnv, PORT: leaky }),
+      ...problemsOf({ ...productionEnv, NODE_ENV: leaky }),
+      ...problemsOf({ ...productionEnv, DZ_CONTROLLER_MODE: leaky }),
+      ...problemsOf({ ...productionEnv, DZ_CONTROLLER_URL: leaky }),
+      ...problemsOf({ ...productionEnv, DZ_SERVER_NAME: leaky + '/' }),
+      ...problemsOf({ ...productionEnv, DZ_CONTROLLER_MODE: 'simulated' }),
+    ].join('\n');
+
+    expect(problems).not.toContain(leaky);
+    expect(problems).not.toContain('curto-secreto');
+    expect(problems).not.toContain(SECRET);
+  });
+});
+
+describe('loadConfig controller modes', () => {
+  it('requires the secret in real mode', () => {
+    expect(problemsOf(without(productionEnv, 'DZ_CONTROLLER_SECRET'))).toHaveLength(1);
+    expect(
+      problemsOf({ ...without(productionEnv, 'DZ_CONTROLLER_SECRET'), NODE_ENV: 'test' }),
+    ).toEqual(['DZ_CONTROLLER_SECRET: obrigatória quando DZ_CONTROLLER_MODE=real']);
+  });
+
+  it('accepts the simulated mode without URL or secret outside production', () => {
+    const env = { ...without(productionEnv, 'DZ_CONTROLLER_URL', 'DZ_CONTROLLER_SECRET') };
+    const { config } = configOf({ ...env, NODE_ENV: 'test', DZ_CONTROLLER_MODE: 'simulated' });
+
+    expect(config.controller).toEqual({ mode: 'simulated' });
+  });
+});
+
+describe('loadConfig outside production', () => {
+  it('applies the development defaults to an empty environment', () => {
+    const { config } = configOf({});
+
+    expect(config.env).toBe('development');
+    expect(config.host).toBe('0.0.0.0');
+    expect(config.port).toBe(3000);
+    expect(config.logLevel).toBe('debug');
+    expect(config.serverName).toBe('district');
+    expect(config.controller).toEqual({ mode: 'simulated' });
+    for (const dir of Object.values(config.dirs)) {
+      expect(path.isAbsolute(dir)).toBe(true);
+      expect(dir).toContain(`${path.sep}.dev-data${path.sep}`);
+    }
+  });
+
+  it('uses the same defaults for tests, with the info log level', () => {
+    const { config } = configOf({ NODE_ENV: 'test' });
+
+    expect(config.env).toBe('test');
+    expect(config.logLevel).toBe('info');
+    expect(config.controller.mode).toBe('simulated');
+  });
+
+  it('lets the environment override a default', () => {
+    const { config } = configOf({ PORT: '4000', DZ_SERVER_DIR: '/custom/server' });
+
+    expect(config.port).toBe(4000);
+    expect(config.dirs.server).toBe(path.resolve('/custom/server'));
+  });
+
+  it('does not use the development defaults in production', () => {
+    const problems = problemsOf({ NODE_ENV: 'production' });
+
+    expect(problems).toContain('DZ_DATA_DIR: obrigatória em produção');
+    expect(problems.some((problem) => problem.startsWith('PORT'))).toBe(false);
+  });
+});
+
+describe('loadConfig warnings and immutability', () => {
+  it('warns about unknown DZ_ variables without refusing to start', () => {
+    const { warnings } = configOf({ DZ_SERVER_DRI: '/typo', DZ_OTHER: 'x', UNRELATED: 'y' });
+
+    expect(warnings).toEqual([
+      expect.stringMatching(/^DZ_OTHER: variável desconhecida/),
+      expect.stringMatching(/^DZ_SERVER_DRI: variável desconhecida/),
+    ]);
+    expect(warnings.join('\n')).not.toContain('/typo');
+  });
+
+  it('freezes the whole object', () => {
+    const { config } = configOf(productionEnv);
+
+    expect(Object.isFrozen(config)).toBe(true);
+    expect(Object.isFrozen(config.dirs)).toBe(true);
+    expect(Object.isFrozen(config.controller)).toBe(true);
+    expect(() => {
+      (config.dirs as { data: string }).data = '/other';
+    }).toThrow(TypeError);
+  });
+});
+
+describe('loadConfig reports the simulator together with other problems', () => {
+  it('lists the simulator and a missing folder in the same message', () => {
+    const env = without(
+      productionEnv,
+      'DZ_SERVER_DIR',
+      'DZ_CONTROLLER_URL',
+      'DZ_CONTROLLER_SECRET',
+    );
+
+    expect(problemsOf({ ...env, DZ_CONTROLLER_MODE: 'simulated' })).toEqual([
+      'DZ_SERVER_DIR: obrigatória em produção',
+      'DZ_CONTROLLER_MODE: o simulador não pode rodar em produção',
+    ]);
+  });
+});

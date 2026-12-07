@@ -18,5 +18,7 @@ docs
 .yarn/*
 !.yarn/releases
 
+**/.dev-data
+
 **/*.db
 **/*.sqlite*

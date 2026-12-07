@@ -78,7 +78,7 @@ um mod como primeiro teste.
 ### Proteções
 
 - O simulador só pode ser ativado fora de produção: a configuração recusa
-  `CONTROLLER_MODE=simulated` quando `NODE_ENV=production`, e o Painel mostra uma faixa
+  `DZ_CONTROLLER_MODE=simulated` quando `NODE_ENV=production`, e o Painel mostra uma faixa
   "Simulação" sempre que ele estiver ativo.
 - O MSW é só dependência de desenvolvimento e é carregado por import condicional; nunca entra no
   build de produção.
