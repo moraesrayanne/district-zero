@@ -178,8 +178,8 @@ apps/controller/src/
 └── docker-client.test.ts   confere a lista exata de chamadas (Testcontainers no CI)
 ```
 
-O `docker-client.ts` e o `log-stream.ts` chegam com a E4-03; até lá o `main.ts` usa um contêiner que
-responde `503 DOCKER_UNAVAILABLE`.
+O `docker-client.ts`, o `log-stream.ts` e o `stats.ts` (conversão pura da resposta de estatísticas do
+Docker) vieram com a E4-03; o `docker-time.ts` guarda a leitura dos horários do Docker, usada pelos dois.
 
 ## 6. `apps/web`: o frontend
 

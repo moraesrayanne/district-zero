@@ -2,12 +2,17 @@ import { createControllerServer } from '../server';
 import { registerShutdown } from '../shutdown';
 import { createLogger } from '../logger';
 import { TEST_SECRET } from './constants';
-import { unavailableContainer } from '../game-container';
+import { ContainerError, type GameContainer } from '../game-container';
 import { followUntilAborted } from './log-helpers';
 
-const container = {
-  ...unavailableContainer,
-  logs: (_query: unknown, signal: AbortSignal) => followUntilAborted(signal, 'hello'),
+const unavailable = () => Promise.reject(new ContainerError('DOCKER_UNAVAILABLE'));
+const container: GameContainer = {
+  inspect: unavailable,
+  stats: unavailable,
+  start: unavailable,
+  stop: unavailable,
+  restart: unavailable,
+  logs: (_query, signal) => followUntilAborted(signal, 'hello'),
 };
 const logger = createLogger('silent');
 const controller = createControllerServer({ container, secret: TEST_SECRET, logger });

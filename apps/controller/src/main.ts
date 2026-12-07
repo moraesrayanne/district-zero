@@ -1,5 +1,5 @@
 import { loadConfig } from './config';
-import { unavailableContainer } from './game-container';
+import { createDockerGameContainer } from './docker-client';
 import { createLogger } from './logger';
 import { createControllerServer } from './server';
 import { registerShutdown } from './shutdown';
@@ -13,8 +13,13 @@ if (!result.ok) {
 
 const { config } = result;
 const logger = createLogger(config.logLevel);
+const container = createDockerGameContainer({
+  socketPath: config.dockerSocket,
+  containerName: config.gameContainer,
+  logger,
+});
 const controller = createControllerServer({
-  container: unavailableContainer,
+  container,
   secret: config.secret,
   logger,
 });

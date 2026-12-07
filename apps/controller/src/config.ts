@@ -4,9 +4,27 @@ import { LOG_LEVELS } from './logger';
 
 export const MIN_SECRET_LENGTH = 32;
 
-const KNOWN_KEYS = ['HOST', 'PORT', 'LOG_LEVEL', 'DZ_CONTROLLER_SECRET'] as const;
+// Docker's own name pattern, with a length limit.
+export const CONTAINER_NAME_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,62}$/;
 
-const DEFAULTS: Record<string, string> = { HOST: '0.0.0.0', PORT: '3001', LOG_LEVEL: 'info' };
+const KNOWN_KEYS = [
+  'HOST',
+  'PORT',
+  'LOG_LEVEL',
+  'DZ_CONTROLLER_SECRET',
+  'DZ_GAME_CONTAINER',
+  'DZ_DOCKER_SOCKET',
+] as const;
+
+const DEFAULTS: Record<string, string> = {
+  HOST: '0.0.0.0',
+  PORT: '3001',
+  LOG_LEVEL: 'info',
+  DZ_DOCKER_SOCKET: '/var/run/docker.sock',
+};
+
+const CONTAINER_NAME_MESSAGE =
+  'deve ser um nome de contêiner do Docker (letras, números, _, . e -; de 1 a 63 caracteres)';
 
 // Error messages never carry the input: a rejected secret must not end up in a log.
 const text = (message: string) => z.string({ error: message });
@@ -23,6 +41,11 @@ const envSchema = z
       MIN_SECRET_LENGTH,
       `deve ter no mínimo ${MIN_SECRET_LENGTH} caracteres`,
     ),
+    DZ_GAME_CONTAINER: text(CONTAINER_NAME_MESSAGE).regex(
+      CONTAINER_NAME_PATTERN,
+      CONTAINER_NAME_MESSAGE,
+    ),
+    DZ_DOCKER_SOCKET: text('deve ser o caminho do socket do Docker').min(1, 'não pode ser vazia'),
   })
   .transform((env) =>
     Object.freeze({
@@ -30,6 +53,8 @@ const envSchema = z
       port: env.PORT,
       logLevel: env.LOG_LEVEL,
       secret: env.DZ_CONTROLLER_SECRET,
+      gameContainer: env.DZ_GAME_CONTAINER,
+      dockerSocket: env.DZ_DOCKER_SOCKET,
     }),
   );
 
