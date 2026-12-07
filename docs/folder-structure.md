@@ -98,6 +98,8 @@ packages/shared/src/
 apps/api/src/
 ├── main.ts                         sobe o servidor HTTP
 ├── cli.ts                          comandos administrativos (criar usuário, redefinir senha e 2FA)
+├── cli/                            registro de comandos, ajuda, saída e a raiz de composição sem HTTP
+│   └── commands/                   um arquivo por comando (`version`; E3: usuário, senha, 2FA)
 │
 ├── app/                            liga tudo
 │   ├── composition-root.ts         cria os adaptadores e entrega aos módulos (injeção manual)
