@@ -68,7 +68,8 @@ Abra `http://localhost:5173`: você vê a página provisória, com a linha **API
 a API responde. Para parar, use `Ctrl+C`.
 
 A API valida a configuração ao iniciar. Sem nenhum arquivo `.env`, o `yarn dev` usa os padrões de
-desenvolvimento: o simulador e pastas de exemplo em `apps/api/.dev-data/`. Para mudar algo, crie
+desenvolvimento: o simulador e pastas de exemplo em `apps/api/.dev-data/`, que o `yarn dev` prepara
+sozinho (sem sobrescrever nada que já exista) para a autoverificação das pastas passar. Para mudar algo, crie
 `apps/api/.env` (o Git ignora). Se faltar ou sobrar algo, a API lista todos os problemas e não sobe.
 
 > [!NOTE]

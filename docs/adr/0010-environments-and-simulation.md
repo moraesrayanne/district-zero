@@ -146,7 +146,7 @@ são poucas as funcionalidades que gravam arquivos, isso acontece uma ou duas ve
 2. [ ] Implementar o simulador da `ControllerPort` com os cenários.
 3. [ ] Handlers MSW da Steam com respostas gravadas; handlers do front para os testes.
 4. [ ] Teste do controller com Testcontainers no CI.
-5. [ ] Autoverificação das pastas montadas na inicialização da API.
+5. [x] Autoverificação das pastas montadas na inicialização da API.
 6. [ ] Testar uma restauração completa do backup antes da primeira janela de validação.
 7. [ ] Escrever o checklist da janela de validação no runbook.
 8. [ ] (Opcional) Compose do ambiente local com jogo real (`deploy/compose.local-game.yaml`).

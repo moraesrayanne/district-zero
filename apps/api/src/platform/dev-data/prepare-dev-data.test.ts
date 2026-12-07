@@ -1,0 +1,57 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { loadConfig } from '../config';
+import { prepareDevData } from './prepare-dev-data';
+
+let root: string;
+let exampleIni: string;
+
+beforeEach(() => {
+  root = mkdtempSync(path.join(tmpdir(), 'dz-dev-data-'));
+  exampleIni = path.join(root, 'example.ini');
+  writeFileSync(exampleIni, 'Mods=\n');
+});
+
+afterEach(() => {
+  rmSync(root, { recursive: true, force: true });
+});
+
+function configIn(base: string) {
+  const result = loadConfig({
+    NODE_ENV: 'development',
+    DZ_DATA_DIR: path.join(base, 'data'),
+    DZ_SERVER_DIR: path.join(base, 'Server'),
+    DZ_LOGS_DIR: path.join(base, 'Logs'),
+    DZ_WORKSHOP_DIR: path.join(base, 'workshop'),
+    DZ_STEAMAPPS_DIR: path.join(base, 'steamapps'),
+    DZ_RUN_DIR: path.join(base, 'run'),
+  });
+  if (!result.ok) throw new Error(result.problems.join('; '));
+  return result.config;
+}
+
+describe('prepareDevData', () => {
+  it('creates the folders and the example .ini in an empty folder', async () => {
+    const base = path.join(root, 'dev');
+    const config = configIn(base);
+
+    const result = await prepareDevData(config, { exampleIni });
+
+    expect(result).toEqual({ createdIni: true });
+    expect(readFileSync(path.join(base, 'Server', 'district.ini'), 'utf8')).toBe('Mods=\n');
+    expect(statSync(path.join(base, 'run')).isDirectory()).toBe(true);
+  });
+
+  it('does not overwrite an .ini that already exists', async () => {
+    const base = path.join(root, 'dev');
+    mkdirSync(path.join(base, 'Server'), { recursive: true });
+    writeFileSync(path.join(base, 'Server', 'district.ini'), 'Mods=mine\n');
+
+    const result = await prepareDevData(configIn(base), { exampleIni });
+
+    expect(result).toEqual({ createdIni: false });
+    expect(readFileSync(path.join(base, 'Server', 'district.ini'), 'utf8')).toBe('Mods=mine\n');
+  });
+});

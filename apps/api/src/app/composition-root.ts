@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { createWriteGuard, type WriteGuard } from '../core/write-guard';
 import { createEventsRoutes } from '../modules/events/routes';
 import { type ControllerPort } from '../modules/server/ports';
 import { createControllerAdapter } from '../platform/controller-client';
@@ -8,6 +9,7 @@ import { DATABASE_FILE, openDatabase, type Db } from '../platform/db';
 import { EventBus } from '../platform/events';
 import { createLogger, type Logger } from '../platform/logger';
 import { buildApp, type RoutePlugin } from './http';
+import { runSelfCheck } from './self-check';
 
 export interface ModuleDeps {
   config: Config;
@@ -16,6 +18,7 @@ export interface ModuleDeps {
   db: Db;
   events: EventBus;
   controller: ControllerPort;
+  writeGuard: WriteGuard;
 }
 
 type ModuleFactory = (deps: ModuleDeps) => RoutePlugin;
@@ -34,11 +37,22 @@ export async function createApp(config: Config) {
     onListenerError: (error) => logger.error({ err: error }, 'event listener failed'),
   });
   const controller = await createControllerAdapter(config, { logger, clock });
+  // A failure does not stop the start (the panel must open to show the problem): it only blocks
+  // the writes, until the API restarts.
+  const writeGuard = createWriteGuard(await runSelfCheck(config, { logger }));
 
   const routes = [
     ...controller.routes,
     ...MODULES.map((createRoutes) =>
-      createRoutes({ config, logger, clock, db: database.db, events, controller: controller.port }),
+      createRoutes({
+        config,
+        logger,
+        clock,
+        db: database.db,
+        events,
+        controller: controller.port,
+        writeGuard,
+      }),
     ),
   ];
   const app = buildApp({ logger, routes });

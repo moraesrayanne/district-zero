@@ -1,0 +1,19 @@
+import { fileURLToPath } from 'node:url';
+import { loadConfigOrExit } from '../config';
+import { EXAMPLE_INI, prepareDevData } from './prepare-dev-data';
+
+// Run by `yarn dev` before the API starts (the dev:prepare script).
+const { config } = loadConfigOrExit();
+
+if (config.env === 'production' || config.controller.mode !== 'simulated') {
+  console.log('dev:prepare: nada a fazer fora do modo simulado de desenvolvimento.');
+  process.exit(0);
+}
+
+const exampleIni = fileURLToPath(new URL(`../../../test/fixtures/${EXAMPLE_INI}`, import.meta.url));
+const { createdIni } = await prepareDevData(config, { exampleIni });
+console.log(
+  createdIni
+    ? 'dev:prepare: pastas de exemplo prontas em apps/api/.dev-data (district.ini criado).'
+    : 'dev:prepare: pastas de exemplo já existem; nada foi alterado.',
+);

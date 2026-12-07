@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "HOST=127.0.0.1 tsx watch --env-file-if-exists=.env src/main.ts",
+    "dev:prepare": "tsx --env-file-if-exists=.env src/platform/dev-data/prepare.ts",
+    "dev": "yarn dev:prepare && HOST=127.0.0.1 tsx watch --env-file-if-exists=.env src/main.ts",
     "build": "node build.mjs",
     "start": "node --enable-source-maps dist/main.js",
     "typecheck": "tsc --noEmit",
