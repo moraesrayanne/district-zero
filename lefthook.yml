@@ -1,0 +1,17 @@
+pre-commit:
+  parallel: true
+  jobs:
+    - name: eslint
+      glob: '*.{js,mjs,cjs,ts,tsx}'
+      run: yarn eslint --no-warn-ignored {staged_files}
+    - name: prettier
+      run: yarn prettier --check --ignore-unknown {staged_files}
+    - name: typecheck
+      run: yarn typecheck
+    - name: test
+      run: yarn test
+
+commit-msg:
+  jobs:
+    - name: commitlint
+      run: yarn commitlint --edit {1}
