@@ -1,0 +1,29 @@
+import { z } from 'zod';
+
+// Stable English names in the `<area>.<action>` format; the web app builds the pt-BR text from the
+// type and the details. Each task that starts to record something appends its own type here.
+export const ACTIVITY_ACTIONS = [
+  'auth.login',
+  'auth.login_failed',
+  'server.start',
+  'mod.install',
+] as const;
+
+export const ActivityAction = z.enum(ACTIVITY_ACTIONS);
+export type ActivityAction = z.infer<typeof ActivityAction>;
+
+export const ACTIVITY_DETAILS_MAX_BYTES = 4096;
+
+const encoder = new TextEncoder();
+
+// A small JSON object: ids, mod names, changed keys and reasons. Never a password, code, secret,
+// token or game file content. Past the limit it is a sign that something too big was passed.
+export const ActivityDetails = z
+  .record(z.string(), z.json())
+  .refine(
+    (details) => encoder.encode(JSON.stringify(details)).length <= ACTIVITY_DETAILS_MAX_BYTES,
+    {
+      message: `details must have at most ${ACTIVITY_DETAILS_MAX_BYTES} bytes once serialized`,
+    },
+  );
+export type ActivityDetails = z.infer<typeof ActivityDetails>;

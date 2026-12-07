@@ -8,7 +8,15 @@ export const HeartbeatEvent = z.object({
 });
 export type HeartbeatEvent = z.infer<typeof HeartbeatEvent>;
 
-export const DzEvent = z.discriminatedUnion('type', [HeartbeatEvent]);
+// Only the id of the new record: the web app invalidates its Activity query and refetches, and
+// the IP never travels on the stream.
+export const ActivityEvent = z.object({
+  type: z.literal('activity'),
+  data: z.object({ id: z.number().int().positive() }),
+});
+export type ActivityEvent = z.infer<typeof ActivityEvent>;
+
+export const DzEvent = z.discriminatedUnion('type', [HeartbeatEvent, ActivityEvent]);
 export type DzEvent = z.infer<typeof DzEvent>;
 
 export type DzEventType = DzEvent['type'];

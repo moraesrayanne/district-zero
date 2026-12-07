@@ -49,7 +49,9 @@ export function mockServerEvents({ url = '/api/events', retryMs = 20 }: Options 
           'mockServerEvents().send() found no open connection: await waitForConnection()',
         );
       }
-      for (const client of clients) client.send({ event: event.type, data: event.data });
+      // TypeScript cannot correlate event.type with event.data across the union.
+      const message = { event: event.type, data: event.data } as Parameters<Client['send']>[0];
+      for (const client of clients) client.send(message);
     },
     drop() {
       online = false;
