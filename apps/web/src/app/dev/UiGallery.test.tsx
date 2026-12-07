@@ -9,14 +9,14 @@ afterEach(() => {
 });
 
 describe('UI gallery (/dev/ui)', () => {
-  it('shows every primitive in development', async () => {
+  it('shows every primitive and shared component in development', async () => {
     await renderApp('/dev/ui');
 
     // The gallery is a lazy chunk: under the load of the whole suite 1 s is not always enough.
     expect(
       await screen.findByRole(
         'heading',
-        { level: 1, name: 'Galeria de primitivos' },
+        { level: 1, name: 'Galeria de componentes' },
         { timeout: 5_000 },
       ),
     ).toBeInTheDocument();
@@ -33,12 +33,17 @@ describe('UI gallery (/dev/ui)', () => {
       'Toast',
       'Skeleton',
       'InputOTP',
+      'StatusBadge',
+      'Banner',
+      'ConfirmDialog',
+      'EmptyState',
+      'NumberField',
     ]);
   });
 
   it('has no accessibility violations', async () => {
     const { container } = await renderApp('/dev/ui');
-    await screen.findByRole('heading', { level: 1, name: 'Galeria de primitivos' });
+    await screen.findByRole('heading', { level: 1, name: 'Galeria de componentes' });
 
     expect(await axe(container)).toHaveNoViolations();
   });
@@ -51,6 +56,6 @@ describe('UI gallery (/dev/ui)', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Página não encontrada' }),
     ).toBeInTheDocument();
-    expect(screen.queryByText('Galeria de primitivos')).not.toBeInTheDocument();
+    expect(screen.queryByText('Galeria de componentes')).not.toBeInTheDocument();
   });
 });
