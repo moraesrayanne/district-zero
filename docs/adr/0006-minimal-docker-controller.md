@@ -22,8 +22,12 @@ o controller, escrito em Node + TypeScript, com uma lista fixa de operações no
   `tail`).
 - `{name}` vem do ambiente na inicialização e é validado contra um padrão estrito. Nenhum campo de
   requisição chega a uma URL do Docker.
-- A interface HTTP do controller espelha essas operações; qualquer outra coisa responde 404.
-- Segredo Bearer, comparado em tempo constante; alcançável só pela rede `control`.
+- A interface HTTP do controller espelha essas operações, mais `GET /health`; qualquer outra coisa
+  responde 404. O `/health` não exige o segredo: não toca no Docker e não revela nada, e assim o
+  `healthcheck` do compose não leva o segredo na linha de comando. O contrato fica em
+  `@dz/shared/controller` (o log sai em NDJSON).
+- Segredo Bearer, comparado em tempo constante, em todas as rotas menos o `/health`; alcançável só
+  pela rede `control`.
 - Endurecimento do contêiner: sistema de arquivos raiz somente leitura, `cap_drop: [ALL]`,
   `no-new-privileges`, usuário sem privilégios com o grupo dono do socket, limite de memória baixo.
 - Um teste confere o conjunto completo de requisições ao Docker que o código consegue fazer.
