@@ -57,7 +57,7 @@ feat/…  fix/…  docs/…  chore/…  test/…  refactor/…  ci/…
 
 ### CI
 - Roda em todo PR para a `develop` e para a `main`: `yarn install --immutable`, lint, typecheck,
-  testes, build, E2E com o simulador e gitleaks.
+  testes, build e gitleaks (os testes E2E foram adiados: ADR-0013).
 - Um job final, sempre executado, resume o resultado e é a verificação obrigatória. Assim, um PR
   só de documentação pode pular os jobs pesados sem ficar travado esperando uma verificação que
   não rodou.
@@ -71,7 +71,7 @@ feat/…  fix/…  docs/…  chore/…  test/…  refactor/…  ci/…
 
 ### Testes antes da `main`
 "Testar ao máximo na `develop`" acontece em três lugares:
-1. **CI** em cada PR (unidade, integração, E2E com o simulador).
+1. **CI** em cada PR (unidade, integração e telas com a API simulada; E2E adiado, ADR-0013).
 2. **Local**, com a `develop` rodando com o simulador.
 3. **Janela de validação** (ADR-0010), para o que grava arquivos ou mexe na energia: a VPS roda
    temporariamente um **candidato a release** (a `develop` num commit marcado como `vX.Y.Z-rc.N`),

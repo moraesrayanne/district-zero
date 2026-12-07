@@ -363,7 +363,7 @@ Monorepo com workspaces:
 - **Branches `main` e `develop` protegidas:** sem push direto nem forçado, sem exceções. Todo trabalho, inclusive documentação, entra por PR na `develop`; a `main` só recebe o PR de release vindo da `develop` (ADR-0012).
 - **Antes do commit:** um hook local roda lint, typecheck e testes para encontrar erros cedo.
 - **Publicação:** manual, só a partir de uma tag da `main` aprovada, por um comando na VPS (`git checkout vX.Y.Z` e `docker compose up -d --build`) ou por um workflow acionado à mão. Não há deploy automático a cada merge, porque ele exigiria uma credencial do GitHub na VPS.
-- **Testes prioritários:** leitor e gravador de `.ini` e de `SandboxVars.lua`; regras de pendência e de trava; lista de operações do controller; um fluxo ponta a ponta com Playwright contra um contêiner de teste.
+- **Testes prioritários:** leitor e gravador de `.ini` e de `SandboxVars.lua`; regras de pendência e de trava; lista de operações do controller; testes das telas com a API simulada. Os testes de ponta a ponta com Playwright ficam para a F3 (ADR-0013); até lá, o caminho completo é conferido na janela de validação no servidor real (ADR-0010).
 - **Validação antes do uso real:** toda funcionalidade que grava arquivos é testada num contêiner de teste antes de operar no servidor real. Na Fase 1, a primeira gravação real é a instalação ou a remoção de um mod, feita com um backup recente disponível.
 
 ## 13. Dependências de infraestrutura

@@ -11,7 +11,8 @@
 
 - **Fase** → **Épico** → **Tarefa**. Cada tarefa vira uma issue no GitHub, em português.
 - Cada épico de funcionalidade segue a mesma ordem, para front e back se encaixarem:
-  **contrato (`shared`) → back (`api`/`controller`) → front (`web`) → teste de ponta a ponta**.
+  **contrato (`shared`) → back (`api`/`controller`) → front (`web`)**. Os testes de ponta a
+  ponta com Playwright foram adiados para a F3 ([ADR-0013](adr/0013-defer-e2e-tests.md)).
 - **Camada**: `shared`, `api`, `controller`, `web`, `e2e`, `infra`, `docs`, `ops` (no GitHub, a label
   `layer:<camada>`).
 - **`[VPS]`** e camada **`ops`** = ação na VPS. Só acontece com o "sim" explícito, na hora da implantação (PRD §13).
@@ -58,7 +59,7 @@ E6, E9 e E10 podem andar em paralelo assim que as dependências deles estiverem 
 ## 3. Fase 0 · Fundação
 
 Configura o repositório e o projeto antes de qualquer funcionalidade. Ao fim da F0, um PR vazio
-já passa por lint, typecheck, testes, build, E2E e gitleaks, e nada entra na `main` ou na
+já passa por lint, typecheck, testes, build e gitleaks, e nada entra na `main` ou na
 `develop` sem PR.
 
 | ID | Tarefa | Camada | Depende de | Pronto quando |
@@ -70,7 +71,6 @@ já passa por lint, typecheck, testes, build, E2E e gitleaks, e nada entra na `m
 | F0-05 | Vitest em cada workspace, com cobertura | infra | F0-03 | `yarn test` roda um teste em cada workspace |
 | F0-06 | Hooks locais (lefthook): lint, typecheck e testes antes do commit; commitlint na mensagem | infra | F0-04, F0-05 | Commit fora do Conventional Commits é recusado |
 | F0-07 | CI no GitHub Actions: `install --immutable`, lint, typecheck, testes, build, gitleaks, cache do Yarn e o job de resumo (ADR-0012) | infra | F0-06 | O PR mostra os checks; PR só de `docs/` passa rápido |
-| F0-08 | Playwright + E2E de fumaça (a página abre, `/api/health` responde) no CI | e2e | F0-07 | E2E roda e passa no CI |
 | F0-09 | Rulesets da `main` e da `develop` (ADR-0012): PR obrigatório, check obrigatório, sem force push, métodos de merge, **sem exceções** | infra | F0-07 | Push direto é recusado; PR sem CI verde não pode ser mergeado |
 | F0-10 | Dependabot (npm, GitHub Actions, Docker), apontando para a `develop`, com atualizações agrupadas | infra | F0-07 | O primeiro PR do Dependabot aponta para a `develop` |
 | F0-11 | Organização: modelos de issue (tarefa, épico, spike, bug, seguindo o guia das issues), labels, milestones e o Project. Os modelos de PR já existem em `.github/` | infra | F0-01 | Issue nova usa o modelo; o Project existe com as colunas |
@@ -130,7 +130,6 @@ PRD: AUT-01 a AUT-09, ATV-02. Critérios de aceite 1, 2 e 3.
 | E3-10 | Telas: login, código do autenticador, bloqueio, sessão expirada | web | E2-06, E3-07 | Fluxos do design, no computador e no celular |
 | E3-11 | Tela de primeiro acesso (QR code, chave manual com copiar, código de 6 dígitos) | web | E3-06, E3-10 | A chave só aparece durante o primeiro acesso |
 | E3-12 | Tela Conta | web | E3-09 | Trocar senha e 2FA pedem a senha de novo |
-| E3-13 | E2E: primeiro acesso, login, bloqueio, primeiro acesso de novo depois da redefinição pela CLI | e2e | E3-11, E3-12 | Passa no CI |
 
 ### E4 · Controller
 
@@ -159,7 +158,6 @@ PRD: PAI-01, PAI-04 a PAI-06, §6.2.3, §7.4. Critérios de aceite 4 e 5.
 | E5-10 | Painel no computador: StatusBadge, ServerStepper, PowerControls, confirmação com jogadores, versão e tempo ligado | web | E5-07, E2-06 | Os 12 estados do design |
 | E5-11 | Tela de falha ao ligar: log, atalho para o log completo e "Desfazer as últimas mudanças e tentar de novo" | web | E5-08, E7-07 | Ação pede a senha |
 | E5-12 | Painel no celular: estado, ligar e desligar com BottomSheet, rodapé fixo sem cobrir o conteúdo | web | E5-10 | Os 6 estados de celular do design |
-| E5-13 | E2E: ligar, desligar com jogadores, falha ao ligar (simulador) | e2e | E5-10, E5-11 | Passa no CI |
 
 ### E6 · Jogadores e métricas
 PRD: PAI-02, PAI-03.
@@ -199,7 +197,6 @@ PRD: MOD-01 a MOD-07. Critério de aceite 9.
 | E8-05 | Situação depois de ligar: "Carregado" ou "Não carregou", lida no log | api | E5-01, E5-04 | Aviso quando um mod novo não carrega |
 | E8-06 | Aba Instalados: ModCard, ModStatus, RemoveModDialog | web | E8-02, E8-04 | Igual ao design |
 | E8-07 | Aba Workshop: busca, ordenação e página na URL, selo "Instalado", InstallModDialog | web | E8-01, E8-03 | Igual ao design |
-| E8-08 | E2E: instalar com o servidor desligado e com ele ligado; remoção bloqueada por mapa | e2e | E8-06, E8-07 | Passa no CI |
 | E8-09 | Decidir a fase do "Verificar atualizações" (MOD-08: F1 ou F2) | docs | — | Decisão registrada no PRD |
 
 ### E9 · Alertas e backup
@@ -227,13 +224,13 @@ Critérios de aceite 14, 15 e 16.
 
 | ID | Tarefa | Camada | Depende de | Pronto quando |
 |---|---|---|---|---|
-| E11-01 | Caddyfile final: HTTPS, HSTS, CSP, cabeçalhos, SSE sem buffer, `/api` → API | infra | F0-13 | Teste E2E de SSE pelo Caddy |
+| E11-01 | Caddyfile final: HTTPS, HSTS, CSP, cabeçalhos, SSE sem buffer, `/api` → API | infra | F0-13 | Teste de integração do SSE pelo Caddy (ADR-0013) |
 | E11-02 | `compose.yaml` final: volumes da §11.5 (com `game/steamapps`), redes, limites, UID 1000 | infra | E4-05, E11-01 | Sobe localmente com o simulador |
 | E11-03 | Runbook: publicação, volta atrás e checklist da janela de validação | docs | E11-02 | Revisado |
 | E11-04 | **[VPS]** Portas 80 e 443 no firewall da Hostinger, pasta `run/`, `.env` com os segredos e a chave da Steam, domínio (PRD §16 #11) | ops | E11-03 | Combinado e aplicado com o "sim" |
 | E11-05 | **[VPS]** Primeira publicação de um candidato (`v1.0.0-rc.1`), contas criadas pela CLI, autoverificação OK | ops | E11-04 | Os dois conseguem o primeiro acesso |
 | E11-06 | **[VPS]** Janela de validação: ligar e desligar, instalar mod com o servidor desligado, pendência com ele ligado, falha e desfazer | ops | E11-05 | Checklist do ADR-0010 cumprido |
-| E11-07 | Metas da §9: Painel em até 2 s no 4G, acessibilidade no CI, navegadores | web | E5-12 | Medido e registrado |
+| E11-07 | Metas da §9: Painel em até 2 s no 4G (Lighthouse), acessibilidade no CI (vitest-axe), navegadores | web | E5-12 | Medido e registrado |
 | E11-08 | Release `v1.0.0`: PR `develop` → `main`, tag e notas | infra | E11-06, E11-07 | VPS rodando a tag `v1.0.0` |
 
 ---
@@ -251,6 +248,17 @@ Critérios de aceite 14, 15 e 16.
 |---|---|
 | E14 · Backups e log | BKP-01 (lista de backups), BKP-02 (log ao vivo, pausar e copiar) |
 | E15 · Itens em aberto | BKP-03 ("Criar backup agora", forma segura a definir), BKP-04 (histórico de jogadores) |
+
+### E16 · Testes ponta a ponta (Playwright)
+Adiados do MVP pelo [ADR-0013](adr/0013-defer-e2e-tests.md). As tarefas já existem como issues e
+entram quando valer a pena (por exemplo, com uma segunda pessoa desenvolvendo).
+
+| ID | Tarefa | Camada | Depende de | Pronto quando |
+|---|---|---|---|---|
+| F0-08 | Playwright + E2E de fumaça (a página abre, `/api/health` responde) no CI | e2e | F0-07 | E2E roda e passa no CI |
+| E3-13 | E2E: primeiro acesso, login, bloqueio, primeiro acesso de novo depois da redefinição pela CLI | e2e | E3-11, E3-12 | Passa no CI |
+| E5-13 | E2E: ligar, desligar com jogadores, falha ao ligar (simulador) | e2e | E5-10, E5-11 | Passa no CI |
+| E8-08 | E2E: instalar com o servidor desligado e com ele ligado; remoção bloqueada por mapa | e2e | E8-06, E8-07 | Passa no CI |
 
 ---
 
