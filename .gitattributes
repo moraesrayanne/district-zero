@@ -1,0 +1,10 @@
+# The repository is edited on Windows and runs on Linux: store and check out
+# text files with LF, so scripts and Dockerfiles work inside containers.
+* text=auto eol=lf
+
+# Server file samples must keep their original bytes (CRLF included): config
+# writes are compared byte by byte against them.
+apps/api/test/fixtures/** -text
+
+# Vendored Yarn release: no diffs, and excluded from GitHub language stats.
+.yarn/releases/** -diff linguist-vendored
