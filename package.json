@@ -1,0 +1,20 @@
+{
+  "name": "district-zero",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "e2e"
+  ],
+  "engines": {
+    "node": "^26"
+  },
+  "scripts": {
+    "lint": "yarn workspaces foreach --all --topological --parallel run lint",
+    "typecheck": "yarn workspaces foreach --all --topological --parallel run typecheck",
+    "test": "yarn workspaces foreach --all --topological --parallel run test",
+    "build": "yarn workspaces foreach --all --topological --parallel run build",
+    "dev": "yarn workspaces foreach --all --parallel --interlaced --jobs unlimited run dev"
+  },
+  "packageManager": "yarn@4.19.0"
+}
