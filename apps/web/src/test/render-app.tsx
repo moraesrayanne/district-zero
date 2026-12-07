@@ -3,12 +3,28 @@ import { createMemoryHistory } from '@tanstack/react-router';
 import { render } from '@testing-library/react';
 
 import { Providers } from '@/app/providers';
+import type { SessionSource } from '@/app/guards/session';
 import { createAppRouter } from '@/app/router';
 
-export async function renderApp(path = '/') {
-  const router = createAppRouter(createMemoryHistory({ initialEntries: [path] }));
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function createTestQueryClient() {
+  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
+}
+
+interface RenderAppOptions {
+  session?: SessionSource;
+  queryClient?: QueryClient;
+}
+
+export async function renderApp(
+  path = '/',
+  { session, queryClient = createTestQueryClient() }: RenderAppOptions = {},
+) {
+  const router = createAppRouter(createMemoryHistory({ initialEntries: [path] }), session);
   await router.load();
 
-  return { router, ...render(<Providers router={router} queryClient={queryClient} />) };
+  return {
+    router,
+    queryClient,
+    ...render(<Providers router={router} queryClient={queryClient} />),
+  };
 }
