@@ -1,33 +1,26 @@
-# Dependencies and build output
 node_modules/
 dist/
 coverage/
 *.tsbuildinfo
 
-# Yarn: keep only the committed release, patches and plugins
 .yarn/*
 !.yarn/releases
 !.yarn/patches
 !.yarn/plugins
 
-# Secrets and local environment
 .env
 .env.*
 !.env.example
 
-# Local databases
 *.db
 *.sqlite*
 
-# Playwright
 playwright-report/
 test-results/
 
-# Logs and OS files
 *.log
 .DS_Store
 Thumbs.db
 
-# Claude Code: personal settings and local worktrees
 .claude/settings.local.json
 .claude/worktrees/

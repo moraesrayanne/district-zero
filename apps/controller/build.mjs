@@ -1,4 +1,3 @@
-// Bundles the controller into a single ESM file (dist/main.js) for the production image.
 import { build } from "esbuild";
 
 await build({

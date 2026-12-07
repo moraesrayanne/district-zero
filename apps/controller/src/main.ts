@@ -10,7 +10,6 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body));
 }
 
-// Fixed allowlist of routes: anything else is a 404.
 const server = createServer((req, res) => {
   if (req.method === "GET" && req.url === "/health") {
     sendJson(res, 200, ControllerHealthResponse.parse({ status: "ok" }));

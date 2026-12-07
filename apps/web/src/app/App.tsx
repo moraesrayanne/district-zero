@@ -1,8 +1,6 @@
 import { HealthResponse } from "@dz/shared";
 import { useEffect, useState } from "react";
 
-// Placeholder page until the router and layout land (E2-01).
-
 type ApiState = "checking" | "available" | "unavailable";
 
 const LABELS: Record<ApiState, string> = {
