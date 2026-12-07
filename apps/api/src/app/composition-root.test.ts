@@ -1,5 +1,6 @@
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { type AddressInfo } from 'node:net';
 import path from 'node:path';
 import { ErrorResponse, HealthResponse } from '@dz/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -65,6 +66,18 @@ describe('createApp', () => {
     await expect(
       createApp(configOf({ DZ_DATA_DIR: path.join(dataDir, 'x', '\0') })),
     ).rejects.toThrow(/pasta de dados|abrir o banco/);
+  });
+
+  it('serves the event stream', async () => {
+    const app = await createApp(configOf());
+    await app.listen({ port: 0, host: '127.0.0.1' });
+    const { port } = app.server.address() as AddressInfo;
+
+    const response = await fetch(`http://127.0.0.1:${port}/api/events`);
+
+    expect(response.headers.get('content-type')).toBe('text/event-stream; charset=utf-8');
+    await response.body?.cancel();
+    await app.close();
   });
 
   it('serves the simulator route in simulated mode', async () => {
