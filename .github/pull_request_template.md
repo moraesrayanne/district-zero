@@ -52,7 +52,6 @@ Se uma decisão muda o PRD, a arquitetura ou um ADR, atualize o documento neste 
 **Testes automatizados**
 - [ ] Unidade
 - [ ] Integração
-- [ ] E2E com o simulador
 
 ## Riscos e impacto
 <!-- Responda "não" quando não se aplicar; não apague a linha. -->

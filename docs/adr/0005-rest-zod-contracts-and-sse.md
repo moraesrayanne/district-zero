@@ -61,4 +61,4 @@ camada HTTP simples, o que importa para autenticação, CSRF e o Caddy.
 ## Itens de ação
 1. [ ] Definir o formato e os códigos de erro em `@dz/shared`.
 2. [ ] Definir a união de eventos SSE e um cliente tipado.
-3. [ ] Configurar o Caddy para não reter `/api/events` em buffer; verificar com um teste E2E.
+3. [ ] Configurar o Caddy para não reter `/api/events` em buffer; verificar com um teste de integração pelo Caddy (ADR-0013).

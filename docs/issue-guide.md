@@ -78,7 +78,7 @@ O que o épico entrega para quem usa o dashboard.
 - §15 #<n>: …
 
 ## Ordem das tarefas
-contrato (shared) → back (api/controller) → front (web) → E2E
+contrato (shared) → back (api/controller) → front (web)
 
 ## Fora do escopo
 - …

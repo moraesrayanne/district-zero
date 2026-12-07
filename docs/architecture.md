@@ -82,7 +82,6 @@ deploy/
   .env.example             Todas as variáveis, só com valores de exemplo
 docs/
   prd-dashboard.md, architecture.md, adr/
-e2e/                Testes Playwright (CI com o simulador; local com o jogo real)
 ```
 
 Os pacotes usam o escopo `@dz/*` (`@dz/web`, `@dz/api`, `@dz/controller`, `@dz/shared`).
@@ -299,9 +298,10 @@ Não existe ambiente na VPS além da produção.
 | Arquivos | gravação atômica, cópias e releitura em pastas temporárias reais | Vitest |
 | Controller | Docker real do CI com um contêiner descartável; confere a lista de operações | Vitest + Testcontainers |
 | Front | componentes, com `/api` e SSE simulados | Vitest + Testing Library + MSW |
-| Ponta a ponta | web + API com o simulador (CI) | Playwright |
+| SSE pelo Caddy | compose com o simulador; os eventos chegam sem buffer | Vitest + `fetch` |
 | Validação final | funcionalidades que gravam arquivos ou mexem na energia, no servidor real, numa janela sem jogadores e com backup feito na hora (checklist no ADR-0010) | manual |
-| Acessibilidade | verificações do axe durante o E2E | Playwright + axe |
+| Acessibilidade | axe nos testes de componente | Vitest + vitest-axe |
+| Ponta a ponta | navegador + API com o simulador | adiado para a F3 ([ADR-0013](adr/0013-defer-e2e-tests.md)) |
 
 `yarn dev` roda o Vite e a API em modo watch com o simulador (`CONTROLLER_MODE=simulated`) e uma
 pasta local com arquivos de exemplo. Ninguém precisa do jogo para trabalhar no dia a dia. O
@@ -370,6 +370,7 @@ Podem mudar o desenho e devem ser conferidos antes ou durante as primeiras taref
 | [0010](adr/0010-environments-and-simulation.md) | Ambientes (sem homologação na VPS), simulação por fronteira e janela de validação em produção | Aceito |
 | [0011](adr/0011-shadcn-ui-tailwind.md) | shadcn/ui + Tailwind CSS, com os tokens do design | Aceito |
 | [0012](adr/0012-branches-and-releases.md) | Fluxo de branches (`develop` → `main`), revisão por PR e releases | Aceito |
+| [0013](adr/0013-defer-e2e-tests.md) | Adiar os testes de ponta a ponta com Playwright para a F3 | Aceito |
 
 Continuam em aberto no PRD (§16) e não são decididos aqui: proxy reverso compartilhado com outros
 serviços da VPS (#1: o dashboard sobe com o próprio Caddy; se o home lab for público, os dois passam

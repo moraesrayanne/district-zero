@@ -26,7 +26,7 @@ um mod, com um backup recente.
 |---|---|---|---|
 | **Local** | máquina de quem desenvolve | **simulador dentro da API** | telas e lógica no dia a dia |
 | **Local com jogo real** (opcional) | máquina de quem desenvolve (Windows, Docker Desktop + WSL2), sob demanda | a mesma imagem do jogo de produção, mundo novo, `district.ini` de exemplo | investigar o comportamento do jogo várias vezes seguidas, por exemplo provocando falhas |
-| **CI** | GitHub, a cada PR | simulador (E2E) e contêiner descartável (controller) | lint, tipos, testes, build, E2E das telas |
+| **CI** | GitHub, a cada PR | simulador (testes da API e das telas) e contêiner descartável (controller) | lint, tipos, testes, build (E2E adiado: ADR-0013) |
 | **Produção** | VPS | servidor real | uso e **janela de validação** (abaixo) |
 
 Não existe ambiente na VPS além da produção.

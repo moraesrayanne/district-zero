@@ -27,11 +27,10 @@ district-zero/
 │   ├── Caddyfile                    HTTPS, cabeçalhos de segurança, proxy da /api
 │   └── .env.example                 todas as variáveis, só com valores de exemplo
 │
-├── e2e/                             testes Playwright (fluxos de ponta a ponta)
 ├── docs/                            PRD, arquitetura, ADRs, backlog (em pt-BR)
 │
 ├── .github/
-│   ├── workflows/ci.yml             lint, typecheck, testes, build, E2E, gitleaks
+│   ├── workflows/ci.yml             lint, typecheck, testes, build, gitleaks
 │   ├── dependabot.yml               atualizações automáticas (apontando para a develop)
 │   ├── pull_request_template.md
 │   └── ISSUE_TEMPLATE/              modelos de tarefa e de bug
@@ -271,7 +270,7 @@ flowchart LR
 | 5 | `apps/web/src/features/mods/api.ts` | Função que chama a API com o mesmo contrato (sem React, fácil de testar) |
 | 5b | `apps/web/src/features/mods/hooks/useInstallMod.ts` | Hook do TanStack Query: chama a função, mostra carregando e erro, atualiza o cache |
 | 6 | `apps/web/src/features/mods/components` | A tela, montada com os componentes de `shared/ui` |
-| 7 | `e2e/mods.spec.ts` | O fluxo inteiro, com o simulador |
+| 7 | `apps/web/src/features/mods/components/*.test.tsx` | A tela com a API simulada (MSW); o E2E com Playwright fica para a F3 (ADR-0013) |
 
-As tarefas do [backlog](backlog.md) seguem essa mesma ordem: contrato → back → front → teste de
-ponta a ponta.
+As tarefas do [backlog](backlog.md) seguem essa mesma ordem: contrato → back → front, cada
+passo com os seus testes.
