@@ -180,12 +180,15 @@ apps/web/src/
 │
 ├── app/                            a "casca" da aplicação
 │   ├── providers.tsx               TanStack Query, roteador, toasts
-│   ├── router.tsx                  rotas do Specs, sempre em inglês (/login, /, /mods, /world…)
-│   ├── layout/                     SideNav, barra de ações, área dos alertas
+│   ├── query-client.ts             o QueryClient da aplicação
+│   ├── router.tsx                  cria o roteador a partir de routeTree.gen.ts (gerado, no Git)
+│   ├── layout/                     AppShell, SideNav, barra de ações, área dos alertas, telas de erro
+│   ├── provisional/                peças temporárias da tela inicial (estado da API, prévia dos tokens)
 │   └── guards/                     exige login; DesktopOnlyNotice no celular
 │
 ├── routes/                         rotas finas: só montam a tela com as features
-│   ├── login.tsx · login.2fa.tsx
+│   ├── __root.tsx                  monta o layout (com ou sem menu, conforme a rota)
+│   ├── login.index.tsx · login.2fa.tsx
 │   ├── first-access.$step.tsx
 │   ├── index.tsx                   Painel (/)
 │   ├── mods.tsx · activity.tsx · account.tsx

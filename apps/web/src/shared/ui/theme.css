@@ -32,6 +32,8 @@
   --dz-radius: 0.5rem;
   --dz-space-page: 1.5rem;
   --dz-space-card: 1rem;
+  --dz-nav-width: 15rem;
+  --dz-action-bar-height: 4rem;
 
   --dz-font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
   --dz-font-mono: 'Geist Mono Variable', ui-monospace, monospace;
@@ -106,6 +108,11 @@
 
   --spacing-page: var(--dz-space-page);
   --spacing-card: var(--dz-space-card);
+  --spacing-nav: var(--dz-nav-width);
+  --spacing-action-bar: var(--dz-action-bar-height);
+
+  /* Desktop starts here (768 px); breakpoint.ts holds the same value for scripts. */
+  --breakpoint-md: 48rem;
 
   --font-sans: var(--dz-font-sans);
   --font-mono: var(--dz-font-mono);

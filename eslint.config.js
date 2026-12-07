@@ -102,7 +102,13 @@ const boundaryPolicies = [
 ];
 
 export default defineConfig(
-  globalIgnores(['**/dist/', '**/coverage/', '.yarn/', '**/playwright-report/']),
+  globalIgnores([
+    '**/dist/',
+    '**/coverage/',
+    '.yarn/',
+    '**/playwright-report/',
+    'apps/web/src/routeTree.gen.ts',
+  ]),
 
   js.configs.recommended,
 
@@ -151,6 +157,13 @@ export default defineConfig(
       jsxA11y.flatConfigs.recommended,
     ],
     languageOptions: { globals: globals.browser },
+  },
+
+  {
+    // A route file exports its `Route`, not a component; the router plugin splits the component
+    // out of it, so Fast Refresh does not depend on this file's exports.
+    files: ['apps/web/src/routes/**/*.tsx'],
+    rules: { 'react-refresh/only-export-components': 'off' },
   },
 
   {

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 const DIST_DIR = join(import.meta.dirname, '..', 'dist');
 
 // Strings that look like addresses but never become a request. Each one needs its reason.
-const ALLOWED_URLS: { prefix: string; reason: string }[] = [
+const ALLOWED_URLS: { prefix: string; reason: string; exact?: boolean }[] = [
   { prefix: 'http://www.w3.org/', reason: 'XML/SVG/MathML namespace names used by React DOM' },
   {
     prefix: 'https://react.dev/errors',
@@ -20,6 +20,11 @@ const ALLOWED_URLS: { prefix: string; reason: string }[] = [
     prefix: 'https://json-schema.org/',
     reason: 'JSON Schema draft identifiers bundled with zod, never fetched',
   },
+  {
+    prefix: 'http://localhost',
+    exact: true,
+    reason: 'dummy base the router gives new URL() to parse relative paths, never fetched',
+  },
 ];
 
 const ADDRESS =
@@ -27,7 +32,10 @@ const ADDRESS =
 
 function findExternalUrls(content: string): string[] {
   return (content.match(ADDRESS) ?? []).filter(
-    (url) => !ALLOWED_URLS.some((allowed) => url.startsWith(allowed.prefix)),
+    (url) =>
+      !ALLOWED_URLS.some((allowed) =>
+        allowed.exact ? url === allowed.prefix : url.startsWith(allowed.prefix),
+      ),
   );
 }
 
