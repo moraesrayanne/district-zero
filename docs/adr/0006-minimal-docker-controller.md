@@ -28,6 +28,9 @@ o controller, escrito em Node + TypeScript, com uma lista fixa de operações no
   `@dz/shared/controller` (o log sai em NDJSON).
 - Segredo Bearer, comparado em tempo constante, em todas as rotas menos o `/health`; alcançável só
   pela rede `control`.
+- Ordem de cada requisição: `/health`, depois o segredo, depois a rota, depois a validação da
+  entrada. O segredo vem antes da rota: uma rota desconhecida sem segredo dá 401, então quem não
+  tem o segredo não descobre quais rotas existem; com o segredo, o que está fora da lista dá 404.
 - Endurecimento do contêiner: sistema de arquivos raiz somente leitura, `cap_drop: [ALL]`,
   `no-new-privileges`, usuário sem privilégios com o grupo dono do socket, limite de memória baixo.
 - Um teste confere o conjunto completo de requisições ao Docker que o código consegue fazer.

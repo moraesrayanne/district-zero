@@ -1,8 +1,30 @@
-import { buildServer } from './app/http';
+import { loadConfig } from './config';
+import { unavailableContainer } from './game-container';
+import { createLogger } from './logger';
+import { createControllerServer } from './server';
+import { registerShutdown } from './shutdown';
 
-const port = Number(process.env.PORT ?? 3001);
-const host = process.env.HOST ?? '0.0.0.0';
+const result = loadConfig(process.env);
+if (!result.ok) {
+  const lines = result.problems.map((problem) => `  - ${problem}`);
+  console.error(`Configuração inválida; o controller não vai subir:\n${lines.join('\n')}`);
+  process.exit(1);
+}
 
-buildServer().listen(port, host, () => {
-  console.log(`controller listening on http://${host}:${port}`);
+const { config } = result;
+const logger = createLogger(config.logLevel);
+const controller = createControllerServer({
+  container: unavailableContainer,
+  secret: config.secret,
+  logger,
+});
+
+registerShutdown(controller, logger);
+
+controller.server.on('error', (error) => {
+  logger.error('server error', { error: error.name });
+  process.exit(1);
+});
+controller.server.listen(config.port, config.host, () => {
+  logger.info('listening', { host: config.host, port: config.port });
 });

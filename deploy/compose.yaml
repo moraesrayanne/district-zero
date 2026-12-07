@@ -78,6 +78,7 @@ services:
     image: dz-controller
     environment:
       PORT: '3001'
+      DZ_CONTROLLER_SECRET: ${DZ_CONTROLLER_SECRET:?Set DZ_CONTROLLER_SECRET in deploy/.env (see deploy/.env.example)}
     networks: [control]
     mem_limit: 64m
     cpus: 0.25

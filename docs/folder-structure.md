@@ -164,13 +164,22 @@ Um módulo importa outro só pelo `index.ts` dele, nunca de dentro das pastas de
 
 ```
 apps/controller/src/
-├── main.ts            servidor node:http
+├── main.ts            configuração → servidor → sinais
+├── config.ts          lê e valida o ambiente (Zod); erro lista a variável, nunca o valor
+├── logger.ts          logger mínimo: uma linha JSON por evento, sem cabeçalhos nem log do jogo
+├── server.ts          servidor node:http (tempos limite, limite de conexões, encerramento)
+├── shutdown.ts        SIGTERM e SIGINT: para de aceitar, fecha os fluxos e sai em até 5 s
 ├── auth.ts            confere o segredo compartilhado (tempo constante)
-├── routes.ts          as 6 operações permitidas; o resto é 404
+├── routes.ts          as 6 operações permitidas e o /health; o resto é 404
+├── game-container.ts  a interface GameContainer e o ContainerError (o Docker implementa)
 ├── docker-client.ts   chamadas escritas à mão para a API do Docker (lista fixa)
 ├── log-stream.ts      separa stdout/stderr do fluxo de log do Docker
+├── test-support/      falso do GameContainer, logger capturado e cliente HTTP dos testes
 └── docker-client.test.ts   confere a lista exata de chamadas (Testcontainers no CI)
 ```
+
+O `docker-client.ts` e o `log-stream.ts` chegam com a E4-03; até lá o `main.ts` usa um contêiner que
+responde `503 DOCKER_UNAVAILABLE`.
 
 ## 6. `apps/web`: o frontend
 
