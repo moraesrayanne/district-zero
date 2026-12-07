@@ -109,6 +109,7 @@ apps/api/src/
 │   │   ├── service.ts              casos de uso: login, TOTP, primeiro acesso, sessões
 │   │   ├── repository.ts           acesso ao banco
 │   │   ├── ports.ts                interfaces que o módulo precisa (relógio, hash…)
+│   │   ├── index.ts                o que o módulo expõe para os outros (o serviço público)
 │   │   └── service.test.ts         testes ao lado do código
 │   ├── server/                     supervisor, energia, jogadores
 │   ├── mods/                       instalados, Workshop, instalar e remover
@@ -152,6 +153,9 @@ flowchart TB
 
 As setas só apontam para dentro: o `core` não conhece o `platform`, o Fastify nem o banco. O ESLint
 bloqueia o import proibido.
+
+Um módulo importa outro só pelo `index.ts` dele, nunca de dentro das pastas dele (por exemplo, o
+`repository.ts`). O ESLint também confere essa regra.
 
 ## 5. `apps/controller`: o serviço mínimo
 

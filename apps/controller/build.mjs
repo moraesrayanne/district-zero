@@ -1,12 +1,12 @@
-import { build } from "esbuild";
+import { build } from 'esbuild';
 
 await build({
-  entryPoints: ["src/main.ts"],
-  outdir: "dist",
+  entryPoints: ['src/main.ts'],
+  outdir: 'dist',
   bundle: true,
-  platform: "node",
-  target: "node26",
-  format: "esm",
+  platform: 'node',
+  target: 'node26',
+  format: 'esm',
   sourcemap: true,
-  logLevel: "info",
+  logLevel: 'info',
 });

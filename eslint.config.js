@@ -1,0 +1,162 @@
+import js from '@eslint/js';
+import prettier from 'eslint-config-prettier';
+import boundaries from 'eslint-plugin-boundaries';
+import jsxA11y from 'eslint-plugin-jsx-a11y';
+import reactHooks from 'eslint-plugin-react-hooks';
+import reactRefresh from 'eslint-plugin-react-refresh';
+import { defineConfig, globalIgnores } from 'eslint/config';
+import globals from 'globals';
+import tseslint from 'typescript-eslint';
+
+const ENTRY_POINT = 'index.{ts,tsx}';
+
+// Folders are listed most specific first: a file belongs to its closest element.
+const elements = [
+  { type: 'api-core', pattern: 'apps/api/src/core' },
+  { type: 'api-platform', pattern: 'apps/api/src/platform' },
+  { type: 'api-module', pattern: 'apps/api/src/modules/*', capture: ['module'] },
+  { type: 'api-app', pattern: 'apps/api/src/app' },
+  { type: 'api', pattern: 'apps/api' },
+  { type: 'web-app', pattern: 'apps/web/src/app' },
+  { type: 'web-routes', pattern: 'apps/web/src/routes' },
+  { type: 'web-feature', pattern: 'apps/web/src/features/*', capture: ['feature'] },
+  { type: 'web-shared', pattern: 'apps/web/src/shared' },
+  { type: 'web', pattern: 'apps/web' },
+  { type: 'controller', pattern: 'apps/controller' },
+  { type: 'shared-controller', pattern: 'packages/shared/src/controller' },
+  { type: 'shared', pattern: 'packages/shared' },
+].map((element) => ({ ...element, partialMatch: false }));
+
+const boundaryPolicies = [
+  {
+    from: { element: { type: 'api-core' } },
+    disallow: [
+      { to: { element: { types: ['api-platform', 'api-module', 'api-app'] } } },
+      { to: { module: { origin: 'core' } } },
+      {
+        to: {
+          module: {
+            source: [
+              'fastify',
+              '@fastify/*',
+              'drizzle-orm',
+              'better-sqlite3',
+              'sqlite3',
+              'libsql',
+              '@libsql/*',
+            ],
+          },
+        },
+      },
+    ],
+    message:
+      'api core/ must stay pure: no platform/, modules/, app/, Node built-ins, Fastify or database',
+  },
+  {
+    from: { element: { type: 'api-module' } },
+    disallow: { to: { element: { type: 'api-module', fileInternalPath: `!${ENTRY_POINT}` } } },
+    message: 'Another API module is reachable only through its index.ts',
+  },
+  {
+    from: { element: { types: ['web-feature', 'web-routes'] } },
+    disallow: { to: { element: { type: 'web-feature', fileInternalPath: `!${ENTRY_POINT}` } } },
+    message: 'A web feature is reachable only through its index.ts',
+  },
+  {
+    from: { element: { type: 'web-shared' } },
+    disallow: { to: { element: { types: ['web-feature', 'web-routes', 'web-app'] } } },
+    message: 'web shared/ must not import features/, routes/ or app/',
+  },
+  {
+    from: { element: { type: 'web*' } },
+    disallow: [
+      { to: { element: { type: 'shared-controller' } } },
+      { dependency: { source: '@dz/shared/controller' } },
+    ],
+    message: 'The web app must not import @dz/shared/controller: it would ship to the browser',
+  },
+  {
+    from: { element: { type: 'controller' } },
+    disallow: [{ to: { element: { type: 'shared' } } }, { dependency: { source: '@dz/shared' } }],
+    message: 'The controller may import only @dz/shared/controller',
+  },
+  {
+    from: { element: { type: 'shared*' } },
+    disallow: [
+      { to: { element: { types: ['api*', 'web*', 'controller'] } } },
+      {
+        dependency: {
+          source: [
+            '@dz/api',
+            '@dz/api/**',
+            '@dz/web',
+            '@dz/web/**',
+            '@dz/controller',
+            '@dz/controller/**',
+          ],
+        },
+      },
+    ],
+    message: '@dz/shared must not import anything from apps/',
+  },
+];
+
+export default defineConfig(
+  globalIgnores(['**/dist/', '**/coverage/', '.yarn/', '**/playwright-report/']),
+
+  js.configs.recommended,
+
+  {
+    files: ['**/*.{js,mjs,cjs}'],
+    languageOptions: { globals: globals.node },
+  },
+
+  {
+    files: ['**/*.{ts,tsx}'],
+    extends: [tseslint.configs.recommendedTypeChecked],
+    languageOptions: {
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+  },
+
+  {
+    files: ['apps/api/**/*.ts', 'apps/controller/**/*.ts'],
+    languageOptions: { globals: globals.node },
+  },
+
+  {
+    files: ['apps/web/**/*.{ts,tsx}'],
+    extends: [
+      reactHooks.configs.flat['recommended-latest'],
+      reactRefresh.configs.vite,
+      jsxA11y.flatConfigs.recommended,
+    ],
+    languageOptions: { globals: globals.browser },
+  },
+
+  {
+    files: ['apps/**/*.{ts,tsx}', 'packages/**/*.{ts,tsx}'],
+    plugins: { boundaries },
+    settings: {
+      'boundaries/elements': elements,
+      'import/resolver': {
+        typescript: {
+          project: ['apps/*/tsconfig.json', 'packages/*/tsconfig.json'],
+          noWarnOnMultipleProjects: true,
+        },
+        node: true,
+      },
+    },
+    rules: {
+      'boundaries/dependencies': [
+        'error',
+        { default: 'allow', checkAllOrigins: true, policies: boundaryPolicies },
+      ],
+    },
+  },
+
+  prettier,
+);
