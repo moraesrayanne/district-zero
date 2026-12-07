@@ -1,7 +1,9 @@
+import path from 'node:path';
 import { type ControllerPort } from '../modules/server/ports';
 import { createControllerAdapter } from '../platform/controller-client';
 import { type Config } from '../platform/config';
 import { createSystemClock, type Clock } from '../platform/clock';
+import { DATABASE_FILE, openDatabase, type Db } from '../platform/db';
 import { createLogger, type Logger } from '../platform/logger';
 import { buildApp, type RoutePlugin } from './http';
 
@@ -9,6 +11,7 @@ export interface ModuleDeps {
   config: Config;
   logger: Logger;
   clock: Clock;
+  db: Db;
   controller: ControllerPort;
 }
 
@@ -22,13 +25,17 @@ const MODULES: readonly ModuleFactory[] = [];
 export async function createApp(config: Config) {
   const logger = createLogger(config);
   const clock = createSystemClock();
+  // Migrated before anything else is built, so a bad database stops the start before a port opens.
+  const database = openDatabase(path.join(config.dirs.data, DATABASE_FILE), { clock, logger });
   const controller = await createControllerAdapter(config, { logger, clock });
 
   const routes = [
     ...controller.routes,
     ...MODULES.map((createRoutes) =>
-      createRoutes({ config, logger, clock, controller: controller.port }),
+      createRoutes({ config, logger, clock, db: database.db, controller: controller.port }),
     ),
   ];
-  return buildApp({ logger, routes });
+  const app = buildApp({ logger, routes });
+  app.addHook('onClose', () => database.close());
+  return app;
 }

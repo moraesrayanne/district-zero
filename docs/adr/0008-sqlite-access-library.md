@@ -138,9 +138,10 @@ pela própria API é a alternativa quando o script de backup não puder chamar o
 
 1. [x] Teste rápido: tabelas de usuários e sessões, uma migração, uma consulta (spike F0-14).
 2. [x] Documentar o comando de cópia consistente para o item de infraestrutura §13.3.
-3. [ ] E1-04: fixar `drizzle-orm` e `drizzle-kit` em `1.0.0-rc.6`, copiar as migrações para a
-       imagem da API e provar, no job `docker` do CI, a migração na inicialização e a persistência
-       do banco num volume com reinício do contêiner.
+3. [x] E1-04: fixar `drizzle-orm` e `drizzle-kit` em `1.0.0-rc.6`, copiar as migrações para a
+       imagem da API (o `build.mjs` as coloca em `dist/migrations`) e provar, no job `docker` do
+       CI, a migração na inicialização e a persistência do banco num volume com o contêiner
+       recriado.
 
 ## Referências
 

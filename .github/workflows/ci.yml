@@ -94,6 +94,15 @@ jobs:
           cache: yarn
       - run: yarn install --immutable
       - run: yarn lint
+      # A schema change without its migration leaves a new or changed file in the migrations folder.
+      - name: Check that the schema and the migrations are in sync
+        run: |
+          yarn workspace @dz/api db:generate
+          if [ -n "$(git status --porcelain -- apps/api/src/platform/db/migrations)" ]; then
+            git status --porcelain -- apps/api/src/platform/db/migrations
+            echo "The schema has changes without a migration: run 'yarn workspace @dz/api db:generate' and commit the result."
+            exit 1
+          fi
       - run: yarn typecheck
       - run: yarn test
       - run: yarn build
@@ -185,6 +194,30 @@ jobs:
           test -z "$(docker compose -f deploy/compose.yaml ps --format '{{.Ports}}' api controller | grep -- '->' || true)"
           # The controller sits on an internal network, so it has no route to the internet.
           docker compose -f deploy/compose.yaml exec -T controller node -e "fetch('https://example.com', { signal: AbortSignal.timeout(5000) }).then(() => process.exit(1), () => process.exit(0))"
+      # The API migrates its database at start, inside the data volume. A recreated container (not
+      # only a restarted one) must find the same data again.
+      - name: Check the database in the data volume
+        env:
+          WRITE_SCRIPT: |
+            const { DatabaseSync } = require('node:sqlite');
+            const assert = require('node:assert/strict');
+            const db = new DatabaseSync('/dz/data/dashboard.db');
+            assert.equal(db.prepare('PRAGMA journal_mode').get().journal_mode, 'wal');
+            assert.equal(db.prepare('PRAGMA user_version = 42').run().changes, 0);
+            db.close();
+          READ_SCRIPT: |
+            const { DatabaseSync } = require('node:sqlite');
+            const assert = require('node:assert/strict');
+            const db = new DatabaseSync('/dz/data/dashboard.db');
+            assert.equal(db.prepare('PRAGMA journal_mode').get().journal_mode, 'wal');
+            assert.equal(db.prepare('PRAGMA user_version').get().user_version, 42);
+            db.close();
+            console.log('database kept its data');
+        run: |
+          set -eu
+          docker compose -f deploy/compose.yaml exec -T api node -e "$WRITE_SCRIPT"
+          docker compose -f deploy/compose.yaml up --detach --no-build --force-recreate --wait --wait-timeout 90 api
+          docker compose -f deploy/compose.yaml exec -T api node -e "$READ_SCRIPT"
       - name: Show the container logs
         if: failure()
         run: docker compose -f deploy/compose.yaml logs
