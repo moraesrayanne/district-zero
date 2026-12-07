@@ -475,6 +475,7 @@ __metadata:
     "@vitest/coverage-v8": "npm:^5.1.2"
     esbuild: "npm:^0.28.2"
     fastify: "npm:^5.12.8"
+    fastify-type-provider-zod: "npm:^7.0.0"
     pino: "npm:^10.4.0"
     pino-pretty: "npm:^13.2.0"
     tsx: "npm:^4.23.15"
@@ -854,7 +855,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@fastify/error@npm:^4.0.0":
+"@fastify/error@npm:^4.0.0, @fastify/error@npm:^4.2.0":
   version: 4.3.0
   resolution: "@fastify/error@npm:4.3.0"
   checksum: 10c0/8ebbdc0f71ec90e62b523d086a6cfff7aebc1c2ab1351b60e3805cc01828b9f8bd81d02396bc46e7d1cef6dea78bd1a2185a52a3087dd5f401dcbd24662f2c39
@@ -3304,6 +3305,20 @@ __metadata:
   version: 4.2.4
   resolution: "fast-uri@npm:4.2.4"
   checksum: 10c0/1399cd3bfd694321b1940223c3249ecbd0131607e6b6b75e55f3362fb5e745fdcaed93449b9377a877943e287f2a1a52917e9c6ee49ef952c745d169751f6801
+  languageName: node
+  linkType: hard
+
+"fastify-type-provider-zod@npm:^7.0.0":
+  version: 7.0.0
+  resolution: "fastify-type-provider-zod@npm:7.0.0"
+  dependencies:
+    "@fastify/error": "npm:^4.2.0"
+  peerDependencies:
+    "@fastify/swagger": ">=9.5.1"
+    fastify: ^5.5.0
+    openapi-types: ^12.1.3
+    zod: ">=4.1.5"
+  checksum: 10c0/90d19a20aeb53b4bb31f12df32cbda77644aad7ea66770ef2a10af3acbe29bf15aae3d134dc954502c1013b2969fdef750dc2c735b5d0634692283f649004ac8
   languageName: node
   linkType: hard
 

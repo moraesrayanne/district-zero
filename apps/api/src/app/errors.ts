@@ -1,0 +1,87 @@
+import { type ErrorCode, type ErrorResponse, type ValidationIssue } from '@dz/shared';
+import { type FastifyReply, type FastifyRequest } from 'fastify';
+import { hasZodFastifySchemaValidationErrors } from 'fastify-type-provider-zod';
+import { AppError } from '../core/errors/app-error';
+import { requestPath } from './request-logging';
+
+// Exhaustive on purpose: a new code in @dz/shared does not compile until it gets a status here.
+const STATUS_BY_CODE: Record<ErrorCode, number> = {
+  VALIDATION_ERROR: 400,
+  UNAUTHORIZED: 401,
+  FORBIDDEN: 403,
+  NOT_FOUND: 404,
+  CONFLICT: 409,
+  PAYLOAD_TOO_LARGE: 413,
+  UNSUPPORTED_MEDIA_TYPE: 415,
+  WRITES_BLOCKED: 423,
+  RATE_LIMITED: 429,
+  INTERNAL_ERROR: 500,
+};
+
+interface HttpError {
+  status: number;
+  body: ErrorResponse;
+}
+
+function httpError(code: ErrorCode, message: string, details?: unknown): HttpError {
+  const body: ErrorResponse =
+    details === undefined ? { code, message } : { code, message, details };
+  return { status: STATUS_BY_CODE[code], body };
+}
+
+// The parser and the body limit fail before any route runs, with a status Fastify chose.
+function fastifyClientStatus(error: unknown): number | undefined {
+  if (typeof error !== 'object' || error === null || !('statusCode' in error)) return undefined;
+  return typeof error.statusCode === 'number' ? error.statusCode : undefined;
+}
+
+const MALFORMED_BODY: ValidationIssue[] = [{ path: 'body', issue: 'malformed' }];
+
+// Only the path and the kind of each problem: the received value never goes back, because the
+// field may be a password.
+function toValidationIssues(
+  validation: readonly { instancePath: string; keyword: string }[],
+): ValidationIssue[] {
+  return validation.map(({ instancePath, keyword }) => ({
+    path: instancePath.replace(/^\//, '').replaceAll('/', '.'),
+    issue: keyword,
+  }));
+}
+
+function toHttpError(error: unknown): HttpError {
+  if (error instanceof AppError) return httpError(error.code, error.message, error.details);
+
+  if (hasZodFastifySchemaValidationErrors(error)) {
+    return httpError(
+      'VALIDATION_ERROR',
+      'Request validation failed',
+      toValidationIssues(error.validation),
+    );
+  }
+
+  const status = fastifyClientStatus(error);
+  if (status === 400)
+    return httpError('VALIDATION_ERROR', 'Malformed request body', MALFORMED_BODY);
+  if (status === 413) return httpError('PAYLOAD_TOO_LARGE', 'Request body too large');
+  if (status === 415)
+    return httpError('UNSUPPORTED_MEDIA_TYPE', 'Only application/json is accepted');
+
+  return httpError('INTERNAL_ERROR', 'Internal server error');
+}
+
+export function handleError(error: unknown, request: FastifyRequest, reply: FastifyReply) {
+  const { status, body } = toHttpError(error);
+
+  // The whole error stays in the log; the client only ever sees the generic body.
+  if (status >= 500) request.log.error({ err: error }, 'request failed');
+
+  return reply.status(status).send(body);
+}
+
+export function handleNotFound(request: FastifyRequest, reply: FastifyReply) {
+  // Fastify's own handler logs this line; the query string stays out of it.
+  request.log.info(`Route ${request.method}:${requestPath(request)} not found`);
+
+  const { status, body } = httpError('NOT_FOUND', 'Route not found');
+  return reply.status(status).send(body);
+}

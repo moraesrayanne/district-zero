@@ -101,6 +101,8 @@ apps/api/src/
 ├── app/                            liga tudo
 │   ├── composition-root.ts         cria os adaptadores e entrega aos módulos (injeção manual)
 │   ├── http.ts                     Fastify: plugins, erros, cookies, CSRF, rate limit
+│   ├── errors.ts                   tratador único de erros e 404 no formato de `shared/errors`
+│   ├── shutdown.ts                 encerramento limpo no SIGTERM e no SIGINT (limite de 10 s)
 │   └── self-check.ts               autoverificação das pastas montadas (ADR-0010)
 │
 ├── modules/                        uma pasta por funcionalidade
@@ -124,6 +126,7 @@ apps/api/src/
 │   ├── ini/                        lê o district.ini e troca só Mods=, WorkshopItems=, Map=
 │   ├── lua/                        (F2) lê e grava o SandboxVars.lua
 │   ├── mod-order/                  ordem por dependência, mapa antes de "Muldraugh, KY"
+│   ├── errors/                     `AppError`: erro com código, lançado pelos módulos
 │   ├── server-state/               máquina de estados (evento → estado)
 │   └── log-markers/                reconhece SteamCMD, etapas, SERVER STARTED, mods
 │
