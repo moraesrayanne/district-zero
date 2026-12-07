@@ -1,6 +1,8 @@
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 
+import { Toaster } from '@/shared/ui/primitives/sonner';
+
 import { Devtools } from './devtools';
 import { queryClient as defaultQueryClient } from './query-client';
 import { router as defaultRouter, type createAppRouter } from './router';
@@ -17,6 +19,7 @@ export function Providers({
   return (
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
+      <Toaster />
       <Devtools router={router} />
     </QueryClientProvider>
   );
