@@ -19,7 +19,7 @@ serializa, e como os eventos SSE são tipados.
   e tipado sobre o `fetch`, que em desenvolvimento valida as respostas com os mesmos esquemas.
 - **Um único fluxo SSE** (`GET /api/events`) com uma união de eventos definida em
   `@dz/shared/events` (`server.state`, `server.progress`, `metrics.sample`, `players`, `alerts`,
-  `changes`, `activity`, `mods.status`). Sinal de vida a cada ~15 s. Ao reconectar, o cliente
+  `changes`, `activity`, `mods.status`, mais o `heartbeat`, o sinal de vida enviado a cada ~15 s). Ao reconectar, o cliente
   refaz as consultas; os eventos não têm garantia de reenvio.
 - Os erros seguem um formato único (`{ code, message, details? }`), com códigos estáveis que a
   interface traduz em mensagens em pt-BR.
