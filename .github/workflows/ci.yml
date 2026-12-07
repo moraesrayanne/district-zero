@@ -135,7 +135,14 @@ jobs:
         with:
           persist-credentials: false
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # The group that owns the socket on the runner, as a deploy/.env would carry it.
+      - name: Read the group of the Docker socket
+        run: echo "DZ_DOCKER_GID=$(stat -c %g /var/run/docker.sock)" >> "$GITHUB_ENV"
       - run: docker compose -f deploy/compose.yaml config --quiet
+      - name: Check the compose file (socket only in the controller, hardened controller)
+        run: |
+          node --test deploy/check-compose.test.mjs
+          docker compose -f deploy/compose.yaml config --format json | node deploy/check-compose.mjs
       - name: Build the web image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -205,6 +212,44 @@ jobs:
           test -z "$(docker compose -f deploy/compose.yaml ps --format '{{.Ports}}' api controller | grep -- '->' || true)"
           # The controller sits on an internal network, so it has no route to the internet.
           docker compose -f deploy/compose.yaml exec -T controller node -e "fetch('https://example.com', { signal: AbortSignal.timeout(5000) }).then(() => process.exit(1), () => process.exit(0))"
+      # A busybox named like the game stands in for it; the request goes from the api, which is on
+      # the control network like the real caller will be (the controller has no other way in).
+      - name: Check the controller against a stand-in game container
+        env:
+          STATE_SCRIPT: |
+            const assert = require('node:assert/strict');
+            const url = 'http://controller:3001/state';
+            const expected = process.argv[1];
+            (async () => {
+              const denied = await fetch(url);
+              assert.equal(denied.status, 401, 'without the secret');
+              const headers = { authorization: 'Bearer ' + process.env.DZ_CONTROLLER_SECRET };
+              const reply = await fetch(url, { headers });
+              assert.equal(reply.status, Number(expected), 'with the secret');
+              const body = await reply.json();
+              if (reply.ok) assert.equal(body.running, true);
+              else assert.equal(body.code, 'CONTAINER_NOT_FOUND');
+              console.log('GET /state with the secret: ' + reply.status);
+            })().catch((error) => { console.error(error); process.exit(1); });
+        run: |
+          set -eu
+          state() { docker compose -f deploy/compose.yaml exec -T api node -e "$STATE_SCRIPT" "$1"; }
+          # No game yet: the controller answers, and its health does not depend on Docker.
+          state 404
+          docker run --detach --name district-zero busybox:1.37 sleep 600
+          state 200
+          test "$(docker inspect --format '{{.State.Health.Status}}' "$(docker compose -f deploy/compose.yaml ps --quiet controller)")" = healthy
+          # The root file system is read-only, /tmp included.
+          if docker compose -f deploy/compose.yaml exec -T controller node -e "require('node:fs').writeFileSync('/tmp/x', '')"; then
+            echo "The controller could write to /tmp."
+            exit 1
+          fi
+          # Nothing that installs packages is left in the image.
+          docker run --rm --entrypoint node dz-controller -e "
+            const { existsSync } = require('node:fs');
+            const left = ['npm', 'npx', 'corepack', 'yarn'].filter((name) => existsSync('/usr/local/bin/' + name));
+            if (left.length > 0) { console.error('left in the image: ' + left); process.exit(1); }
+          "
       # The API migrates its database at start, inside the data volume. A recreated container (not
       # only a restarted one) must find the same data again.
       - name: Check the database in the data volume
@@ -234,7 +279,9 @@ jobs:
         run: docker compose -f deploy/compose.yaml logs
       - name: Stop the stack
         if: always()
-        run: docker compose -f deploy/compose.yaml down --volumes
+        run: |
+          docker rm --force district-zero || true
+          docker compose -f deploy/compose.yaml down --volumes
 
   # Runs the controller against the Docker of the runner, with throwaway busybox containers
   # (ADR-0010). It does not use the repository secrets.

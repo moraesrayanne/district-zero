@@ -81,7 +81,8 @@ sozinho (sem sobrescrever nada que já exista) para a autoverificação das past
 
 Para ver as três imagens (Caddy com o front-end, API e controller) funcionando juntas, como na
 publicação, é preciso o **Docker** (no Windows, o Docker Desktop). O compose é provisório: só HTTP,
-sem domínio, e o controller ainda não tem acesso ao socket do Docker.
+sem domínio. O controller é o único contêiner com o socket do Docker; sem o contêiner do jogo, ele
+sobe normalmente e responde `404 CONTAINER_NOT_FOUND`.
 
 ```powershell
 Copy-Item deploy/.env.example deploy/.env
@@ -89,7 +90,9 @@ Copy-Item deploy/.env.example deploy/.env
 
 Edite `deploy/.env` e troque `DZ_CONTROLLER_SECRET` por um segredo novo de pelo menos 32
 caracteres; o `.env.example` mostra como gerar. Enquanto o valor de exemplo continuar lá, a API
-recusa subir e o log diz o motivo. Depois, suba tudo:
+e o controller recusam subir e o log diz o motivo. Confira também `DZ_DOCKER_GID`, o número do
+grupo dono do socket do Docker: o `.env.example` traz o comando para descobri-lo, e sem o valor
+certo o controller não alcança o Docker. Depois, suba tudo:
 
 ```powershell
 docker compose -f deploy/compose.yaml up --build
