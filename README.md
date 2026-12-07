@@ -121,6 +121,37 @@ quando faz sentido.
 O CI roda `lint`, `typecheck`, `test` e `build` em todo pull request. Rodar os quatro antes de
 abrir o PR evita surpresa.
 
+## CLI administrativa
+
+A CLI é um segundo ponto de entrada da API (`apps/api/src/cli.ts`, empacotado em `dist/cli.js`): usa
+a mesma configuração, o mesmo logger e o mesmo banco, mas não abre porta nem inicia o supervisor.
+Os comandos que mexem em contas (criar usuário, redefinir senha e 2FA) chegam na E3; por enquanto
+existe só o `version`, que mostra a versão da API e a última migração aplicada.
+
+Na VPS, com a API no ar (a CLI roda em outro processo, sobre o mesmo banco):
+
+```sh
+docker compose -f deploy/compose.yaml exec api node dist/cli.js --help
+docker compose -f deploy/compose.yaml exec api node dist/cli.js version
+```
+
+No desenvolvimento (usa o `apps/api/.env` e os dados de `apps/api/.dev-data/`):
+
+```sh
+yarn workspace @dz/api cli --help
+yarn workspace @dz/api cli version
+```
+
+- `cli --help` lista os comandos, e `cli <comando> --help` mostra as opções de um comando.
+- Códigos de saída: `0` sucesso, `1` erro na execução, `2` uso errado (comando ou opção
+  desconhecidos).
+- O texto para a pessoa sai na saída padrão e os erros na saída de erro. O log técnico (JSON) também
+  vai para a saída de erro e fica em `warn`; use `--log-level debug` para ver mais.
+- Um erro inesperado mostra uma mensagem curta e um id para procurar no log, nunca o stack.
+- Para acrescentar um comando, crie um arquivo em `apps/api/src/cli/commands/` (um objeto com `name`,
+  `summary`, `options` e `run(ctx, args)`) e registre-o em `apps/api/src/cli/commands/index.ts`.
+  Senhas nunca entram como argumento da linha de comando (ficam no histórico do shell).
+
 ## Documentação
 
 - [PRD](docs/prd-dashboard.md): o que o produto faz e por quê.

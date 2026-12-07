@@ -1,12 +1,14 @@
 {
   "name": "@dz/api",
   "private": true,
+  "version": "0.0.0",
   "type": "module",
   "scripts": {
     "dev:prepare": "tsx --env-file-if-exists=.env src/platform/dev-data/prepare.ts",
     "dev": "yarn dev:prepare && HOST=127.0.0.1 tsx watch --env-file-if-exists=.env src/main.ts",
     "build": "node build.mjs",
     "start": "node --enable-source-maps dist/main.js",
+    "cli": "tsx --env-file-if-exists=.env src/cli.ts",
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "test": "vitest run",

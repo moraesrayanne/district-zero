@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 export const NODE_ENVS = ['production', 'development', 'test'] as const;
 export const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
+export type LogLevel = (typeof LOG_LEVELS)[number];
 export const CONTROLLER_MODES = ['real', 'simulated'] as const;
 export const SIMULATOR_SCENARIOS = [
   'normal',

@@ -8,3 +8,4 @@ export {
   type Db,
   type OpenDatabaseOptions,
 } from './open-database';
+export { listAppliedMigrations } from './migrations';

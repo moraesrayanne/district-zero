@@ -188,6 +188,18 @@ jobs:
               console.log('node:sqlite ok on ' + process.version);
             });
         run: docker run --rm --read-only --tmpfs /tmp --entrypoint node dz-api -e "$SMOKE_SCRIPT"
+      # The admin CLI is a second bundle in the same image (dist/cli.js); the help needs neither the
+      # configuration nor the database.
+      - name: Check the admin CLI help inside the api image
+        run: |
+          set -eu
+          help="$(docker run --rm --read-only --tmpfs /tmp --entrypoint node dz-api dist/cli.js --help)"
+          echo "$help"
+          echo "$help" | grep -q 'version'
+          # A wrong command is a usage error: exit code 2.
+          code=0
+          docker run --rm --entrypoint node dz-api dist/cli.js no-such-command 2> /dev/null || code=$?
+          test "$code" = 2
       - name: Build the controller image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -250,6 +262,13 @@ jobs:
             const left = ['npm', 'npx', 'corepack', 'yarn'].filter((name) => existsSync('/usr/local/bin/' + name));
             if (left.length > 0) { console.error('left in the image: ' + left); process.exit(1); }
           "
+      # A second process on the same database as the running api, started the way the maintainer will.
+      - name: Check the admin CLI against the running api
+        run: |
+          set -eu
+          out="$(docker compose -f deploy/compose.yaml exec -T api node dist/cli.js version)"
+          echo "$out"
+          echo "$out" | grep -q 'Última migração aplicada'
       # The API migrates its database at start, inside the data volume. A recreated container (not
       # only a restarted one) must find the same data again.
       - name: Check the database in the data volume

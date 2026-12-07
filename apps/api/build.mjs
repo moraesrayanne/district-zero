@@ -2,7 +2,8 @@ import { cp, rm } from 'node:fs/promises';
 import { build } from 'esbuild';
 
 await build({
-  entryPoints: ['src/main.ts'],
+  // Two bundles side by side: the server and the admin CLI (dist/cli.js).
+  entryPoints: ['src/main.ts', 'src/cli.ts'],
   outdir: 'dist',
   bundle: true,
   platform: 'node',
