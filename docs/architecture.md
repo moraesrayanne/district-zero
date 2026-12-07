@@ -198,8 +198,10 @@ liga.
   do Docker pelo socket Unix com uma lista de requisições escritas à mão.
 - O nome do contêiner alvo vem do ambiente na inicialização. Nunca vem de uma requisição.
 - Operações: `GET /state`, `GET /stats`, `POST /start`, `POST /stop` (tempo de espera fixo),
-  `POST /restart`, `GET /logs` (em fluxo contínuo). Qualquer outra coisa responde 404.
-- `Authorization: Bearer <segredo>`, comparado em tempo constante. O segredo só existe no `.env`.
+  `POST /restart`, `GET /logs` (em fluxo contínuo, uma linha JSON por linha de log), mais
+  `GET /health` sem segredo. Qualquer outra coisa responde 404.
+- `Authorization: Bearer <segredo>`, comparado em tempo constante, em tudo menos no `/health`. O
+  segredo só existe no `.env`.
 - Tamanho esperado: algumas centenas de linhas, com testes que conferem a lista exata de chamadas
   ao Docker que ele pode fazer.
 
