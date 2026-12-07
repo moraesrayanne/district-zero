@@ -39,6 +39,9 @@ function findExternalUrls(content: string): string[] {
   );
 }
 
+// Text that only the gallery (src/app/dev/UiGallery.tsx) has.
+const GALLERY_MARKER = 'Página só de desenvolvimento';
+
 function filesIn(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
@@ -77,6 +80,15 @@ describe('production build', () => {
           (url) => `${relative(DIST_DIR, path)}: ${url}`,
         ),
       );
+
+    expect(offenders).toEqual([]);
+  });
+
+  it('does not contain the development-only UI gallery', () => {
+    const offenders = files
+      .filter((path) => ['.html', '.js', '.css'].includes(extname(path)))
+      .filter((path) => readFileSync(path, 'utf8').includes(GALLERY_MARKER))
+      .map((path) => relative(DIST_DIR, path));
 
     expect(offenders).toEqual([]);
   });

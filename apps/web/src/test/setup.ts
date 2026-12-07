@@ -20,4 +20,22 @@ declare module 'vitest' {
 // jsdom does not implement it, and the router calls it after each navigation.
 window.scrollTo = () => undefined;
 
+// jsdom lacks what Radix (Select, Tooltip, Popper) uses to position and scroll its content.
+class ResizeObserverStub {
+  observe = () => undefined;
+  unobserve = () => undefined;
+  disconnect = () => undefined;
+}
+function addIfMissing(target: object, name: string, value: unknown) {
+  if (name in target) return;
+  Object.defineProperty(target, name, { value, configurable: true, writable: true });
+}
+
+addIfMissing(window, 'ResizeObserver', ResizeObserverStub);
+addIfMissing(Element.prototype, 'hasPointerCapture', () => false);
+addIfMissing(Element.prototype, 'setPointerCapture', () => undefined);
+addIfMissing(Element.prototype, 'releasePointerCapture', () => undefined);
+addIfMissing(Element.prototype, 'scrollIntoView', () => undefined);
+addIfMissing(document, 'elementFromPoint', () => null);
+
 afterEach(cleanup);

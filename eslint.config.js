@@ -167,6 +167,12 @@ export default defineConfig(
   },
 
   {
+    // The shadcn primitives export their variant helpers (buttonVariants) next to the components.
+    files: ['apps/web/src/shared/ui/primitives/**/*.tsx'],
+    rules: { 'react-refresh/only-export-components': 'off' },
+  },
+
+  {
     files: ['apps/**/*.{ts,tsx}', 'packages/**/*.{ts,tsx}'],
     plugins: { boundaries },
     settings: {

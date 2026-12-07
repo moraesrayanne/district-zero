@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index';
 import { Route as AccountRouteImport } from './routes/account';
 import { Route as ActivityRouteImport } from './routes/activity';
 import { Route as ModsRouteImport } from './routes/mods';
+import { Route as DevUiRouteImport } from './routes/dev.ui';
 import { Route as FirstAccessStepRouteImport } from './routes/first-access.$step';
 import { Route as LoginIndexRouteImport } from './routes/login.index';
 import { Route as Login2faRouteImport } from './routes/login.2fa';
@@ -37,6 +38,11 @@ const ModsRoute = ModsRouteImport.update({
   path: '/mods',
   getParentRoute: () => rootRouteImport,
 } as any);
+const DevUiRoute = DevUiRouteImport.update({
+  id: '/dev/ui',
+  path: '/dev/ui',
+  getParentRoute: () => rootRouteImport,
+} as any);
 const FirstAccessStepRoute = FirstAccessStepRouteImport.update({
   id: '/first-access/$step',
   path: '/first-access/$step',
@@ -58,6 +64,7 @@ export interface FileRoutesByFullPath {
   '/account': typeof AccountRoute;
   '/activity': typeof ActivityRoute;
   '/mods': typeof ModsRoute;
+  '/dev/ui': typeof DevUiRoute;
   '/first-access/$step': typeof FirstAccessStepRoute;
   '/login/2fa': typeof Login2faRoute;
   '/login/': typeof LoginIndexRoute;
@@ -67,6 +74,7 @@ export interface FileRoutesByTo {
   '/account': typeof AccountRoute;
   '/activity': typeof ActivityRoute;
   '/mods': typeof ModsRoute;
+  '/dev/ui': typeof DevUiRoute;
   '/first-access/$step': typeof FirstAccessStepRoute;
   '/login/2fa': typeof Login2faRoute;
   '/login': typeof LoginIndexRoute;
@@ -77,6 +85,7 @@ export interface FileRoutesById {
   '/account': typeof AccountRoute;
   '/activity': typeof ActivityRoute;
   '/mods': typeof ModsRoute;
+  '/dev/ui': typeof DevUiRoute;
   '/first-access/$step': typeof FirstAccessStepRoute;
   '/login/2fa': typeof Login2faRoute;
   '/login/': typeof LoginIndexRoute;
@@ -88,6 +97,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/activity'
     | '/mods'
+    | '/dev/ui'
     | '/first-access/$step'
     | '/login/2fa'
     | '/login/';
@@ -97,6 +107,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/activity'
     | '/mods'
+    | '/dev/ui'
     | '/first-access/$step'
     | '/login/2fa'
     | '/login';
@@ -106,6 +117,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/activity'
     | '/mods'
+    | '/dev/ui'
     | '/first-access/$step'
     | '/login/2fa'
     | '/login/';
@@ -116,6 +128,7 @@ export interface RootRouteChildren {
   AccountRoute: typeof AccountRoute;
   ActivityRoute: typeof ActivityRoute;
   ModsRoute: typeof ModsRoute;
+  DevUiRoute: typeof DevUiRoute;
   FirstAccessStepRoute: typeof FirstAccessStepRoute;
   Login2faRoute: typeof Login2faRoute;
   LoginIndexRoute: typeof LoginIndexRoute;
@@ -151,6 +164,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ModsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    '/dev/ui': {
+      id: '/dev/ui';
+      path: '/dev/ui';
+      fullPath: '/dev/ui';
+      preLoaderRoute: typeof DevUiRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     '/first-access/$step': {
       id: '/first-access/$step';
       path: '/first-access/$step';
@@ -180,6 +200,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountRoute: AccountRoute,
   ActivityRoute: ActivityRoute,
   ModsRoute: ModsRoute,
+  DevUiRoute: DevUiRoute,
   FirstAccessStepRoute: FirstAccessStepRoute,
   Login2faRoute: Login2faRoute,
   LoginIndexRoute: LoginIndexRoute,
