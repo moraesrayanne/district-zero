@@ -1,5 +1,8 @@
 import { useRef, type MouseEvent, type ReactNode } from 'react';
 
+import { handleServerEvent } from '@/app/server-events';
+import { useServerEvents } from '@/shared/hooks/useServerEvents';
+
 import { ActionBar } from './ActionBar';
 import { AlertArea } from './AlertArea';
 import { SideNav } from './SideNav';
@@ -8,6 +11,7 @@ const MAIN_ID = 'conteudo';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const mainRef = useRef<HTMLElement>(null);
+  useServerEvents(handleServerEvent);
 
   // A plain #hash link would also work in a browser, but it moves the router's location.
   const skipToContent = (event: MouseEvent) => {
