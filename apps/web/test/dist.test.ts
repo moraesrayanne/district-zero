@@ -1,0 +1,82 @@
+﻿import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { extname, join, relative } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const DIST_DIR = join(import.meta.dirname, '..', 'dist');
+
+// Strings that look like addresses but never become a request. Each one needs its reason.
+const ALLOWED_URLS: { prefix: string; reason: string }[] = [
+  { prefix: 'http://www.w3.org/', reason: 'XML/SVG/MathML namespace names used by React DOM' },
+  {
+    prefix: 'https://react.dev/errors',
+    reason: 'production React error message text, never fetched',
+  },
+  { prefix: 'https://react.dev/link/', reason: 'documentation links inside React warning text' },
+  {
+    prefix: 'http://json-schema.org/',
+    reason: 'JSON Schema draft identifiers bundled with zod, never fetched',
+  },
+  {
+    prefix: 'https://json-schema.org/',
+    reason: 'JSON Schema draft identifiers bundled with zod, never fetched',
+  },
+];
+
+const ADDRESS =
+  /https?:\/\/[^\s"'`)<>\\]+|(?<![:\w/])\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+[^\s"'`)<>\\]*/gi;
+
+function findExternalUrls(content: string): string[] {
+  return (content.match(ADDRESS) ?? []).filter(
+    (url) => !ALLOWED_URLS.some((allowed) => url.startsWith(allowed.prefix)),
+  );
+}
+
+function filesIn(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    return entry.isDirectory() ? filesIn(path) : [path];
+  });
+}
+
+describe('address scanner', () => {
+  it('flags external fonts and CDN addresses', () => {
+    const css = '@import url(https://fonts.googleapis.com/css2?family=Inter);';
+    const html = '<script src="//cdn.example.com/lib.js"></script>';
+
+    expect(findExternalUrls(css)).toEqual(['https://fonts.googleapis.com/css2?family=Inter']);
+    expect(findExternalUrls(html)).toEqual(['//cdn.example.com/lib.js']);
+  });
+
+  it('accepts the allowed strings and relative paths', () => {
+    const js = 'createElementNS("http://www.w3.org/2000/svg","svg");fetch("/api/health")';
+
+    expect(findExternalUrls(js)).toEqual([]);
+  });
+});
+
+describe('production build', () => {
+  const files = existsSync(DIST_DIR) ? filesIn(DIST_DIR) : [];
+
+  it('exists (run `yarn build` first)', () => {
+    expect(files.length).toBeGreaterThan(0);
+  });
+
+  it('points to no address outside the dashboard', () => {
+    const offenders = files
+      .filter((path) => ['.html', '.js', '.css'].includes(extname(path)))
+      .flatMap((path) =>
+        findExternalUrls(readFileSync(path, 'utf8')).map(
+          (url) => `${relative(DIST_DIR, path)}: ${url}`,
+        ),
+      );
+
+    expect(offenders).toEqual([]);
+  });
+
+  it('serves Geist and Geist Mono from the build', () => {
+    const fonts = files.filter((path) => extname(path) === '.woff2').map((path) => path);
+
+    expect(fonts.some((path) => /geist-latin-wght/i.test(path))).toBe(true);
+    expect(fonts.some((path) => /geist-mono-latin-wght/i.test(path))).toBe(true);
+  });
+});
