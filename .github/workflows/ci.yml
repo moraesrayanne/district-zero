@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 # Actions are pinned by commit SHA (the tag stays in the comment for Dependabot).
-# New jobs (E2E, Docker image build) must be added to `needs` of `ci-ok`.
+# New jobs (E2E) must be added to `needs` of `ci-ok`.
 jobs:
   changes:
     name: changes
@@ -98,10 +98,75 @@ jobs:
       - run: yarn test
       - run: yarn build
 
+  docker:
+    name: docker
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DZ_HTTP_PORT: '8080'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - run: docker compose -f deploy/compose.yaml config --quiet
+      - name: Build the web image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: false
+          load: true
+          tags: dz-web
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+      - name: Build the api image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          push: false
+          load: true
+          tags: dz-api
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+      - name: Build the controller image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/controller/Dockerfile
+          push: false
+          load: true
+          tags: dz-controller
+          cache-from: type=gha,scope=controller
+          cache-to: type=gha,mode=max,scope=controller
+      # Image names match the ones in the compose file, so `up --no-build` uses these images.
+      - name: Start the stack
+        run: docker compose -f deploy/compose.yaml up --detach --no-build --wait --wait-timeout 90
+      - name: Check the stack
+        run: |
+          set -eu
+          test "$(curl --fail --silent --show-error "http://localhost:$DZ_HTTP_PORT/api/health")" = '{"status":"ok"}'
+          curl --fail --silent --show-error "http://localhost:$DZ_HTTP_PORT/" | grep -q 'id="root"'
+          curl --fail --silent --show-error "http://localhost:$DZ_HTTP_PORT/some/client/route" | grep -q 'id="root"'
+          test "$(docker run --rm dz-api id -u)" = 1000
+          test "$(docker run --rm dz-controller id -u)" = 1000
+          test -z "$(docker compose -f deploy/compose.yaml ps --format '{{.Ports}}' api controller | grep -- '->' || true)"
+          # The controller sits on an internal network, so it has no route to the internet.
+          docker compose -f deploy/compose.yaml exec -T controller node -e "fetch('https://example.com', { signal: AbortSignal.timeout(5000) }).then(() => process.exit(1), () => process.exit(0))"
+      - name: Show the container logs
+        if: failure()
+        run: docker compose -f deploy/compose.yaml logs
+      - name: Stop the stack
+        if: always()
+        run: docker compose -f deploy/compose.yaml down --volumes
+
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, pr-title, gitleaks, quality]
+    needs: [changes, pr-title, gitleaks, quality, docker]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

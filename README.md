@@ -72,6 +72,22 @@ a API responde. Para parar, use `Ctrl+C`.
 > tem funcionalidade. O desenvolvimento local usa um jogo simulado
 > ([ADR-0010](docs/adr/0010-environments-and-simulation.md)), então nada aqui toca a VPS.
 
+### Rodar com Docker (opcional)
+
+Para ver as três imagens (Caddy com o front-end, API e controller) funcionando juntas, como na
+publicação, é preciso o **Docker** (no Windows, o Docker Desktop). O compose é provisório: só HTTP,
+sem domínio, e o controller ainda não tem acesso ao socket do Docker.
+
+```powershell
+Copy-Item deploy/.env.example deploy/.env
+docker compose -f deploy/compose.yaml up --build
+```
+
+Com o padrão do `.env.example`, abra `http://localhost:8080` (a página provisória) e confira
+`http://localhost:8080/api/health`, que responde `{"status":"ok"}`. Só o Caddy publica uma porta no
+seu computador; para mudá-la, edite `DZ_HTTP_PORT` em `deploy/.env`. Para parar, use `Ctrl+C` e
+depois `docker compose -f deploy/compose.yaml down`.
+
 ## Scripts
 
 Todos rodam na raiz do repositório e passam por todos os workspaces (`apps/*` e `packages/*`),
