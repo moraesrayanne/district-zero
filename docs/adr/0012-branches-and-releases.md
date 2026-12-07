@@ -123,5 +123,5 @@ testar várias mudanças antes de publicar.
 1. [ ] Criar a `develop` e torná-la a branch padrão.
 2. [ ] Configurar os rulesets da `main` e da `develop`, sem exceções.
 3. [x] Modelos de PR (normal e de release).
-4. [ ] Commitlint e o job de resumo do CI.
+4. [x] Commitlint e o job de resumo do CI.
 5. [ ] Documentar o fluxo no `CONTRIBUTING.md`.
