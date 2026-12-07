@@ -5,6 +5,7 @@
 **Decisores:** Mantenedores do projeto
 
 ## Contexto
+
 Boa parte do comportamento do dashboard depende do contêiner do jogo: seus estados, suas linhas de
 log (SteamCMD, etapas de carregamento, `SERVER STARTED`, mods carregados), os arquivos que ele lê
 ao iniciar e reescreve ao encerrar, e a reação ao SIGTERM. Um servidor real de Project Zomboid
@@ -13,7 +14,9 @@ PRD pede um fluxo E2E com Playwright contra um contêiner de teste, e que toda f
 grava arquivos seja validada num contêiner de teste antes da produção (§12).
 
 ## Decisão
+
 Criar uma imagem pequena de **jogo falso** em `dev/fake-game/`, que:
+
 - imprime linhas de log no formato das reais (tiradas de logs reais sem dados sensíveis), com
   atrasos configuráveis;
 - simula "atualização" (linhas no estilo do SteamCMD), etapas de "carregamento" e `SERVER STARTED`;
@@ -30,28 +33,33 @@ gravação em produção (§12).
 ## Opções consideradas
 
 ### Opção A: imagem de jogo falso (escolhida)
-| Dimensão | Avaliação |
-|-----------|------------|
+
+| Dimensão     | Avaliação                                            |
+| ------------ | ---------------------------------------------------- |
 | Complexidade | Baixa a média (um script shell ou Node + Dockerfile) |
-| Velocidade | Segundos por cenário |
-| Fidelidade | Tão boa quanto os exemplos de log que ela reproduz |
+| Velocidade   | Segundos por cenário                                 |
+| Fidelidade   | Tão boa quanto os exemplos de log que ela reproduz   |
 
 ### Opção B: servidor real do jogo no CI
+
 **Prós:** fidelidade total.
 **Contras:** pesado, lento, depende de downloads da Steam; instável no CI; impossível provocar
 falhas sob demanda.
 
 ### Opção C: só mocks (controller falso nos testes de unidade)
+
 **Prós:** o mais rápido.
 **Contras:** nunca exercita o controller real, o Docker, as montagens, a gravação atômica nem o SSE
 passando pelo Caddy.
 
 ## Análise dos trade-offs
+
 O contêiner falso exercita tudo o que é nosso (controller, API do Docker, montagens, gravação de
 arquivos, supervisor, SSE, interface) e consegue produzir qualquer falha sob demanda. A fidelidade
 depende de amostras de logs reais, que precisamos de qualquer forma para os leitores (ADR-0003).
 
 ## Consequências
+
 - Fica mais fácil: desenvolver sem o jogo; E2E determinístico para todos os estados do servidor.
 - Fica mais difícil: o jogo falso precisa ser atualizado quando o formato real do log mudar
   (atualizações da B42).
@@ -59,6 +67,7 @@ depende de amostras de logs reais, que precisamos de qualquer forma para os leit
   contra um servidor real.
 
 ## Itens de ação
+
 1. [ ] Reunir logs reais sem dados sensíveis e um `district.ini` reduzido (sem segredos) como
        exemplos.
 2. [ ] Implementar a imagem falsa com os cenários.

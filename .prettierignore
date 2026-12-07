@@ -1,0 +1,6 @@
+dist/
+coverage/
+.yarn/
+playwright-report/
+yarn.lock
+CLAUDE.md

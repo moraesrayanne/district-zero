@@ -3,6 +3,7 @@
 ## 1. Visão geral
 
 ### 1.1 Contexto
+
 O District Zero é um servidor dedicado de Project Zomboid (Build 42) que roda em um contêiner Docker numa VPS. Antes da migração para a VPS, o servidor ficava em um provedor de hospedagem de jogos, que oferecia um painel web para as tarefas do dia a dia: ligar e desligar o servidor, instalar mods e ajustar as configurações do mundo.
 
 Na VPS, essas tarefas passaram a exigir acesso SSH, que é restrito a quem administra a infraestrutura. Dar SSH a todos os administradores do jogo daria a eles acesso total à máquina, muito além do que a operação do jogo exige.
@@ -10,16 +11,20 @@ Na VPS, essas tarefas passaram a exigir acesso SSH, que é restrito a quem admin
 O servidor fica desligado a maior parte do tempo e só é ligado para as sessões de jogo. Por isso, ligar e desligar são as operações mais frequentes. Como a inicialização pode incluir a atualização do jogo e dos mods, o progresso dela também precisa ficar visível.
 
 ### 1.2 Proposta
+
 Um dashboard web, protegido por autenticação forte, que permite operar o servidor de jogo sem acesso à VPS. Ele mostra o estado e as métricas do servidor, controla o liga e desliga e gerencia os mods e as configurações do mundo. O resto da VPS fica fora do alcance da aplicação.
 
 ### 1.3 Referência: painel do provedor anterior
+
 O painel anterior serve de referência para as funcionalidades, não para o visual. Problemas observados nele, que o dashboard deve evitar:
+
 - rótulos sem tradução e a mesma descrição genérica repetida em várias opções;
 - opções de lista mostradas como um número solto (por exemplo, `ZombieRespawn = 4`, sem indicar que significa "Nenhum");
 - campos críticos, como os identificadores do mundo, editáveis sem proteção;
 - senhas exibidas em texto aberto.
 
 ## 2. Objetivos
+
 1. Mostrar o estado e a saúde do servidor e permitir ligar, desligar e reiniciar.
 2. Gerenciar mods (listar, instalar e remover) com proteções contra danos ao mundo salvo.
 3. Configurar o mundo (`SandboxVars.lua`) por um formulário legível, sem editar arquivos à mão.
@@ -28,21 +33,24 @@ O painel anterior serve de referência para as funcionalidades, não para o visu
 6. Atingir as metas de qualidade da seção 9 (desempenho, compatibilidade e acessibilidade).
 
 ## 3. Fora de escopo
-| Item | Motivo |
-|---|---|
-| Terminal, gerenciador de arquivos e console com comandos | O dashboard não executa comandos arbitrários. A administração avançada continua por SSH. |
+
+| Item                                                                                    | Motivo                                                                                                                                 |
+| --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Terminal, gerenciador de arquivos e console com comandos                                | O dashboard não executa comandos arbitrários. A administração avançada continua por SSH.                                               |
 | Configurações gerais do servidor (`district.ini`: nome, senhas, vagas, PvP, rede, RCON) | Reúnem os parâmetros de maior risco e continuam sendo geridas na VPS. O dashboard altera apenas três linhas desse arquivo (seção 7.3). |
-| Reordenar mods | A ordem é calculada pelas regras de dependência (seção 7.3). |
-| Restaurar ou excluir backups | São operações destrutivas e continuam sendo feitas por SSH. |
-| Perfis de permissão, subusuários, convites, FTP, importação de save e tarefas agendadas | Com dois usuários do mesmo nível, esses recursos não são necessários. |
-| Administração da VPS (firewall, snapshots, reinício da máquina) | Fica fora do propósito do produto. |
+| Reordenar mods                                                                          | A ordem é calculada pelas regras de dependência (seção 7.3).                                                                           |
+| Restaurar ou excluir backups                                                            | São operações destrutivas e continuam sendo feitas por SSH.                                                                            |
+| Perfis de permissão, subusuários, convites, FTP, importação de save e tarefas agendadas | Com dois usuários do mesmo nível, esses recursos não são necessários.                                                                  |
+| Administração da VPS (firewall, snapshots, reinício da máquina)                         | Fica fora do propósito do produto.                                                                                                     |
 
 ## 4. Usuários e permissões
+
 - O dashboard tem **dois usuários**, ambos **administradores com acesso idêntico**. Não há cadastro público nem papéis diferentes.
 - As contas são criadas por um **comando administrativo no servidor (CLI)**, executado por quem tem acesso à VPS.
 - Nem todo administrador tem acesso SSH. Por isso, qualquer falha que o próprio dashboard possa causar precisa ter uma saída dentro dele (ver o estado "Falhou ao ligar", seção 6.2.3).
 
 ## 5. Premissas e restrições
+
 - **Custo:** nenhum custo de infraestrutura além do plano de VPS já contratado.
 - **Independência do jogo:** o dashboard roda em contêineres separados do servidor de jogo e continua disponível com o jogo desligado ou em falha.
 - **VPS compartilhada:** a VPS também hospeda outros serviços. O consumo de recursos do dashboard deve ser baixo e limitado por contêiner.
@@ -51,86 +59,95 @@ O painel anterior serve de referência para as funcionalidades, não para o visu
 - **Repositório público:** o código ficará em um repositório público. Nenhum segredo, IP, hostname ou arquivo real de configuração do servidor entra no Git. Os testes usam arquivos reduzidos, escritos para esse fim.
 
 ## 6. Requisitos funcionais
+
 Cada requisito indica a fase de entrega: **F1** (MVP), **F2** ou **F3**. O plano das fases está na seção 14.
 
 ### 6.1 Autenticação e conta
-| ID | Requisito | Fase |
-|---|---|---|
-| AUT-01 | Login com usuário e senha, seguido de 2FA obrigatório. | F1 |
-| AUT-02 | 2FA por aplicativo autenticador (TOTP), compatível com qualquer aplicativo padrão (Google Authenticator, Microsoft Authenticator, Aegis e similares). Não haverá 2FA por e-mail: ele exigiria um serviço de envio, é menos seguro e acrescenta um ponto de falha. Passkey fica como evolução futura. | F1 |
-| AUT-03 | Primeiro acesso: login com senha temporária → troca obrigatória da senha → leitura do QR code (ou digitação da chave manual) → confirmação de um código de 6 dígitos. | F1 |
-| AUT-04 | Não há códigos de recuperação. Com poucos administradores e acesso SSH ao servidor, a redefinição por comando (AUT-05) cobre a perda do celular com menos telas, menos dados guardados e menos pontos de ataque. | F1 |
-| AUT-05 | Quem perder o celular (ou a senha) tem a senha e o 2FA redefinidos por comando administrativo no servidor; no próximo login, refaz o primeiro acesso. Não existe "esqueci minha senha". | F1 |
-| AUT-06 | A sessão expira após 30 dias sem uso. Um prazo menor obrigaria a digitar senha e código com frequência, e o 2FA, o bloqueio por tentativas e a opção de encerrar sessões em Conta já protegem o acesso. | F1 |
-| AUT-07 | Ações sensíveis pedem a senha de novo: remover mod, "Desfazer as últimas mudanças", trocar a senha e reconfigurar o 2FA. | F1 |
-| AUT-08 | Botão "Sair" em todas as telas. | F1 |
-| AUT-09 | Tela **Conta**: trocar a senha, reconfigurar o 2FA, ver as sessões ativas e encerrar as outras sessões. | F1 |
+
+| ID     | Requisito                                                                                                                                                                                                                                                                                            | Fase |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| AUT-01 | Login com usuário e senha, seguido de 2FA obrigatório.                                                                                                                                                                                                                                               | F1   |
+| AUT-02 | 2FA por aplicativo autenticador (TOTP), compatível com qualquer aplicativo padrão (Google Authenticator, Microsoft Authenticator, Aegis e similares). Não haverá 2FA por e-mail: ele exigiria um serviço de envio, é menos seguro e acrescenta um ponto de falha. Passkey fica como evolução futura. | F1   |
+| AUT-03 | Primeiro acesso: login com senha temporária → troca obrigatória da senha → leitura do QR code (ou digitação da chave manual) → confirmação de um código de 6 dígitos.                                                                                                                                | F1   |
+| AUT-04 | Não há códigos de recuperação. Com poucos administradores e acesso SSH ao servidor, a redefinição por comando (AUT-05) cobre a perda do celular com menos telas, menos dados guardados e menos pontos de ataque.                                                                                     | F1   |
+| AUT-05 | Quem perder o celular (ou a senha) tem a senha e o 2FA redefinidos por comando administrativo no servidor; no próximo login, refaz o primeiro acesso. Não existe "esqueci minha senha".                                                                                                              | F1   |
+| AUT-06 | A sessão expira após 30 dias sem uso. Um prazo menor obrigaria a digitar senha e código com frequência, e o 2FA, o bloqueio por tentativas e a opção de encerrar sessões em Conta já protegem o acesso.                                                                                              | F1   |
+| AUT-07 | Ações sensíveis pedem a senha de novo: remover mod, "Desfazer as últimas mudanças", trocar a senha e reconfigurar o 2FA.                                                                                                                                                                             | F1   |
+| AUT-08 | Botão "Sair" em todas as telas.                                                                                                                                                                                                                                                                      | F1   |
+| AUT-09 | Tela **Conta**: trocar a senha, reconfigurar o 2FA, ver as sessões ativas e encerrar as outras sessões.                                                                                                                                                                                              | F1   |
 
 ### 6.2 Painel e controle do servidor
 
 #### 6.2.1 Estado e métricas
-| ID | Requisito | Fase |
-|---|---|---|
-| PAI-01 | Mostrar o estado do servidor (seção 6.2.3), o tempo ligado e a versão instalada do jogo. | F1 |
-| PAI-02 | Mostrar CPU, memória, disco e rede em tempo real, com gráficos de histórico (1 h, 24 h e 7 dias). | F1 |
-| PAI-03 | Mostrar os jogadores online, lidos do log de conexões do jogo (`*_user.txt`), sem usar RCON. | F1 |
+
+| ID     | Requisito                                                                                         | Fase |
+| ------ | ------------------------------------------------------------------------------------------------- | ---- |
+| PAI-01 | Mostrar o estado do servidor (seção 6.2.3), o tempo ligado e a versão instalada do jogo.          | F1   |
+| PAI-02 | Mostrar CPU, memória, disco e rede em tempo real, com gráficos de histórico (1 h, 24 h e 7 dias). | F1   |
+| PAI-03 | Mostrar os jogadores online, lidos do log de conexões do jogo (`*_user.txt`), sem usar RCON.      | F1   |
 
 #### 6.2.2 Controle de energia
-| ID | Requisito | Fase |
-|---|---|---|
-| PAI-04 | Ligar, desligar e reiniciar o servidor. No computador, a barra de ações fica sempre visível, sem cobrir o conteúdo. | F1 |
-| PAI-05 | Desligar ou reiniciar com jogadores online pede uma confirmação que lista quem está jogando. Não pede senha: a ação é reversível e precisa ser rápida no celular. | F1 |
-| PAI-06 | Ações de energia e gravações em arquivo ficam bloqueadas enquanto o backup diário roda (seção 7.5). | F1 |
+
+| ID     | Requisito                                                                                                                                                         | Fase |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| PAI-04 | Ligar, desligar e reiniciar o servidor. No computador, a barra de ações fica sempre visível, sem cobrir o conteúdo.                                               | F1   |
+| PAI-05 | Desligar ou reiniciar com jogadores online pede uma confirmação que lista quem está jogando. Não pede senha: a ação é reversível e precisa ser rápida no celular. | F1   |
+| PAI-06 | Ações de energia e gravações em arquivo ficam bloqueadas enquanto o backup diário roda (seção 7.5).                                                               | F1   |
 
 #### 6.2.3 Estados do servidor
-| Estado | Descrição |
-|---|---|
-| Desligado | O contêiner do jogo está parado. |
-| Atualizando | O SteamCMD está baixando atualizações do jogo ou dos mods antes de iniciar. Pode levar vários minutos. |
-| Ligando | O jogo está carregando. O progresso é exibido em etapas, a partir do log, até a linha `SERVER STARTED`. |
-| Ligado | O servidor aceita conexões. |
-| Desligando | O jogo está salvando o mundo e encerrando (até 2 minutos). |
+
+| Estado          | Descrição                                                                                                                                                                                         |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Desligado       | O contêiner do jogo está parado.                                                                                                                                                                  |
+| Atualizando     | O SteamCMD está baixando atualizações do jogo ou dos mods antes de iniciar. Pode levar vários minutos.                                                                                            |
+| Ligando         | O jogo está carregando. O progresso é exibido em etapas, a partir do log, até a linha `SERVER STARTED`.                                                                                           |
+| Ligado          | O servidor aceita conexões.                                                                                                                                                                       |
+| Desligando      | O jogo está salvando o mundo e encerrando (até 2 minutos).                                                                                                                                        |
 | Falhou ao ligar | A linha `SERVER STARTED` não apareceu dentro do tempo limite. A tela mostra as últimas linhas do log, um atalho para o log completo e a ação **"Desfazer as últimas mudanças e tentar de novo"**. |
-| Com problema | O contêiner parou ou reiniciou sem uma ação do dashboard. |
+| Com problema    | O contêiner parou ou reiniciou sem uma ação do dashboard.                                                                                                                                         |
 
 A ação "Desfazer as últimas mudanças e tentar de novo" devolve as chaves alteradas pelo dashboard no último ciclo aos valores anteriores, nos dois arquivos (`district.ini` e `SandboxVars.lua`), e tenta ligar de novo. Ela pede a senha e fica registrada na Atividade. Voltar a versões mais antigas continua sendo feito por SSH.
 
 Tempos limite propostos (em aberto): 10 minutos sem atualização; 30 minutos quando o log mostra um download em andamento.
 
 #### 6.2.4 Alertas do Painel
+
 Os alertas aparecem no topo do Painel. Não há notificações externas (e-mail, Discord ou similares).
 
-| Alerta | Quando aparece | Conteúdo e ações | Quando some | Fase |
-|---|---|---|---|---|
-| Falha do backup | O backup diário falhou ou não rodou na janela esperada. | Destaque de severidade crítica: data, motivo resumido e último backup bem-sucedido. Ações "Ver detalhes" e "Marcar como visto". | "Marcar como visto" oculta o alerta para os dois usuários e registra quem marcou. Ele volta a cada nova falha e some sozinho quando um backup seguinte termina bem. | F1 |
-| Alterações pendentes | Há mudanças aguardando o próximo ciclo do servidor (seção 7.1). | Lista das mudanças, com o autor de cada uma, e as ações "Descartar" e "Descartar todas". | Quando as mudanças são aplicadas ou descartadas. | F1 |
-| Pendências não aplicadas | O servidor foi ligado fora do dashboard enquanto havia mudanças pendentes (seção 7.7). | Aviso com a ação "Reiniciar para aplicar". | Quando as mudanças são aplicadas ou descartadas. | F1 |
-| Backup em andamento | O backup diário está rodando. | Informa que as ações de energia e as gravações estão bloqueadas temporariamente. | Ao fim do backup. | F1 |
-| Nova versão do jogo | Existe uma versão do jogo mais nova que a instalada. | Aviso informativo: a atualização acontece no próximo "Ligar". | Quando o servidor é atualizado. | F1, se a detecção for viável (seção 16) |
-| Desligamento automático | Não há jogadores online e a contagem está ativa. | Contagem regressiva até o desligamento. | Quando um jogador entra ou o servidor desliga. | F2 |
+| Alerta                   | Quando aparece                                                                         | Conteúdo e ações                                                                                                                | Quando some                                                                                                                                                         | Fase                                    |
+| ------------------------ | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| Falha do backup          | O backup diário falhou ou não rodou na janela esperada.                                | Destaque de severidade crítica: data, motivo resumido e último backup bem-sucedido. Ações "Ver detalhes" e "Marcar como visto". | "Marcar como visto" oculta o alerta para os dois usuários e registra quem marcou. Ele volta a cada nova falha e some sozinho quando um backup seguinte termina bem. | F1                                      |
+| Alterações pendentes     | Há mudanças aguardando o próximo ciclo do servidor (seção 7.1).                        | Lista das mudanças, com o autor de cada uma, e as ações "Descartar" e "Descartar todas".                                        | Quando as mudanças são aplicadas ou descartadas.                                                                                                                    | F1                                      |
+| Pendências não aplicadas | O servidor foi ligado fora do dashboard enquanto havia mudanças pendentes (seção 7.7). | Aviso com a ação "Reiniciar para aplicar".                                                                                      | Quando as mudanças são aplicadas ou descartadas.                                                                                                                    | F1                                      |
+| Backup em andamento      | O backup diário está rodando.                                                          | Informa que as ações de energia e as gravações estão bloqueadas temporariamente.                                                | Ao fim do backup.                                                                                                                                                   | F1                                      |
+| Nova versão do jogo      | Existe uma versão do jogo mais nova que a instalada.                                   | Aviso informativo: a atualização acontece no próximo "Ligar".                                                                   | Quando o servidor é atualizado.                                                                                                                                     | F1, se a detecção for viável (seção 16) |
+| Desligamento automático  | Não há jogadores online e a contagem está ativa.                                       | Contagem regressiva até o desligamento.                                                                                         | Quando um jogador entra ou o servidor desliga.                                                                                                                      | F2                                      |
 
 Os alertas não dependem só de cor para comunicar a severidade: cada nível tem ícone e texto próprios.
 
 ### 6.3 Mods
-| ID | Requisito | Fase |
-|---|---|---|
-| MOD-01 | Aba **Instalados**: imagem, nome, Workshop ID, Mod IDs, situação e ação "Remover". | F1 |
-| MOD-02 | Situação de cada mod: "Será baixado ao ligar", "Carregado" ou "Não carregou". As duas últimas são conferidas no log depois que o servidor liga. | F1 |
-| MOD-03 | Aba **Workshop**: busca, ordenação, itens por página e selo "Instalado" nos mods que já estão no servidor. | F1 |
-| MOD-04 | Instalar pela busca ou pelo Workshop ID. Antes de confirmar, uma janela mostra os Mod IDs detectados na página da Steam, que podem ser editados. | F1 |
-| MOD-05 | Na instalação, as dependências vêm da lista de itens obrigatórios da página do mod na Steam, porque o `mod.info` só existe depois do download. O dashboard avisa o que falta (por exemplo, os veículos KI5 exigem o `damnlib`). Depois do download, o campo `require=` do `mod.info` serve para conferir. | F1 |
-| MOD-06 | Instalar e remover mods atualizam as linhas `Mods=`, `WorkshopItems=` e `Map=` do `district.ini`, conforme a seção 7.3. | F1 |
-| MOD-07 | Proteções obrigatórias na remoção: (1) aviso claro de que itens, veículos e construções do mod podem sumir do mundo salvo; (2) cópia das configurações e verificação de que existe um backup recente; (3) **bloqueio** quando o mod fornece um mapa em uso na linha `Map=` (por exemplo, o mapa `map_distanciado` vem do mod Project RV Interior), com a explicação do motivo; (4) aviso de quais mods instalados dependem do que está sendo removido. | F1 |
-| MOD-08 | Ação "Verificar atualizações" dos mods. | F1 ou F2 (seção 16) |
+
+| ID     | Requisito                                                                                                                                                                                                                                                                                                                                                                                                                                              | Fase                |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------- |
+| MOD-01 | Aba **Instalados**: imagem, nome, Workshop ID, Mod IDs, situação e ação "Remover".                                                                                                                                                                                                                                                                                                                                                                     | F1                  |
+| MOD-02 | Situação de cada mod: "Será baixado ao ligar", "Carregado" ou "Não carregou". As duas últimas são conferidas no log depois que o servidor liga.                                                                                                                                                                                                                                                                                                        | F1                  |
+| MOD-03 | Aba **Workshop**: busca, ordenação, itens por página e selo "Instalado" nos mods que já estão no servidor.                                                                                                                                                                                                                                                                                                                                             | F1                  |
+| MOD-04 | Instalar pela busca ou pelo Workshop ID. Antes de confirmar, uma janela mostra os Mod IDs detectados na página da Steam, que podem ser editados.                                                                                                                                                                                                                                                                                                       | F1                  |
+| MOD-05 | Na instalação, as dependências vêm da lista de itens obrigatórios da página do mod na Steam, porque o `mod.info` só existe depois do download. O dashboard avisa o que falta (por exemplo, os veículos KI5 exigem o `damnlib`). Depois do download, o campo `require=` do `mod.info` serve para conferir.                                                                                                                                              | F1                  |
+| MOD-06 | Instalar e remover mods atualizam as linhas `Mods=`, `WorkshopItems=` e `Map=` do `district.ini`, conforme a seção 7.3.                                                                                                                                                                                                                                                                                                                                | F1                  |
+| MOD-07 | Proteções obrigatórias na remoção: (1) aviso claro de que itens, veículos e construções do mod podem sumir do mundo salvo; (2) cópia das configurações e verificação de que existe um backup recente; (3) **bloqueio** quando o mod fornece um mapa em uso na linha `Map=` (por exemplo, o mapa `map_distanciado` vem do mod Project RV Interior), com a explicação do motivo; (4) aviso de quais mods instalados dependem do que está sendo removido. | F1                  |
+| MOD-08 | Ação "Verificar atualizações" dos mods.                                                                                                                                                                                                                                                                                                                                                                                                                | F1 ou F2 (seção 16) |
 
 As chamadas à Steam Web API são feitas só pelo backend (API), com a chave guardada em variável de ambiente no servidor.
 
 ### 6.4 Configurações do mundo (F2)
+
 A tela **Mundo** edita o `SandboxVars.lua` por formulário. Todas as opções do arquivo aparecem (hoje são 330), organizadas em 15 categorias, sem níveis "avançado" ou "oculto".
 
 O próprio arquivo descreve cada chave em comentários: descrição, lista de valores no formato `N = Texto`, valor padrão, mínimo e máximo. O dashboard monta o formulário a partir dessas informações.
 
 **Apresentação de cada opção**
+
 - Nome em português, com texto de ajuda logo abaixo.
 - Listas mostram o texto, não o número; o número só é gravado no arquivo.
 - Números têm unidade e limites; opções de sim ou não aparecem como interruptor.
@@ -138,6 +155,7 @@ O próprio arquivo descreve cada chave em comentários: descrição, lista de va
 - A gravação passa por "Revisar e salvar", que mostra o valor anterior e o novo de cada opção alterada.
 
 **Avisos do jogo.** O leitor reconhece três formatos de aviso e os exibe como alerta na opção:
+
 - no rótulo: `(not recommended)` (por exemplo, `GeneratorSpawning`);
 - no texto: `[!] It is recommended that you DO NOT change this` (por exemplo, `RollsMultiplier` e `PlaceDirtAboveground`);
 - uma recomendação forte de manter o valor padrão (por exemplo, `ZombiesCountBeforeDelete`).
@@ -149,48 +167,56 @@ Marcações de formatação do jogo, como `<BHC>` e `<RGB:1,1,1>`, são removida
 As opções de um mod recém-instalado só aparecem depois que o servidor liga uma vez com ele, porque é nesse momento que o jogo cria a seção do mod no arquivo. Até lá, a tela informa isso.
 
 **Regras específicas**
+
 - Alterar `Zombies` também altera `ZombieConfig.PopulationMultiplier`.
 - `VERSION` é somente leitura.
 
 ### 6.5 Registro de atividade (F1)
-| ID | Requisito |
-|---|---|
-| ATV-01 | Registrar cada ação com autor, descrição e data e hora. Ações automáticas aparecem com o autor **"Sistema"**. |
-| ATV-02 | Registrar também os eventos de segurança: login, falha de login, bloqueio por tentativas, troca de senha, troca de 2FA, sessões encerradas, pendências descartadas e falha do backup. |
+
+| ID     | Requisito                                                                                                                                                                                       |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ATV-01 | Registrar cada ação com autor, descrição e data e hora. Ações automáticas aparecem com o autor **"Sistema"**.                                                                                   |
+| ATV-02 | Registrar também os eventos de segurança: login, falha de login, bloqueio por tentativas, troca de senha, troca de 2FA, sessões encerradas, pendências descartadas e falha do backup.           |
 | ATV-03 | Guardar o IP de origem de cada ação sem exibi-lo na interface, por 90 dias (valor proposto). Depois desse prazo, fica só o autor e a ação. Os usuários são informados de que o IP é registrado. |
 
 ### 6.6 Desligamento automático (F2)
-| ID | Requisito |
-|---|---|
-| DES-01 | Desligar o servidor depois de um período sem jogadores online. O padrão é 30 minutos, configurável, e a função pode ser desativada. |
-| DES-02 | Mostrar a contagem regressiva no Painel. |
+
+| ID     | Requisito                                                                                                                                                                                                    |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| DES-01 | Desligar o servidor depois de um período sem jogadores online. O padrão é 30 minutos, configurável, e a função pode ser desativada.                                                                          |
+| DES-02 | Mostrar a contagem regressiva no Painel.                                                                                                                                                                     |
 | DES-03 | Só desligar com certeza de que não há ninguém: log legível, contêiner saudável e nenhum backup em andamento. Na dúvida (log ilegível, jogo travado ou estado inesperado), não desligar e registrar o motivo. |
-| DES-04 | Registrar o desligamento na Atividade com o autor "Sistema". |
-| DES-05 | Não agir durante a janela do backup diário. |
+| DES-04 | Registrar o desligamento na Atividade com o autor "Sistema".                                                                                                                                                 |
+| DES-05 | Não agir durante a janela do backup diário.                                                                                                                                                                  |
 
 ### 6.7 Backups e log do servidor (F3)
-| ID | Requisito |
-|---|---|
-| BKP-01 | Lista de backups com data, tamanho e situação. |
-| BKP-02 | Log do servidor em tempo real, somente leitura, com as ações pausar e copiar. |
+
+| ID     | Requisito                                                                                                                                                         |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| BKP-01 | Lista de backups com data, tamanho e situação.                                                                                                                    |
+| BKP-02 | Log do servidor em tempo real, somente leitura, com as ações pausar e copiar.                                                                                     |
 | BKP-03 | Ação "Criar backup agora" (em aberto: o script de backup roda no servidor, fora dos contêineres do dashboard, e é preciso definir uma forma segura de acioná-lo). |
-| BKP-04 | Histórico de jogadores: quem entrou e quando (em aberto). |
+| BKP-04 | Histórico de jogadores: quem entrou e quando (em aberto).                                                                                                         |
 
 ## 7. Regras de funcionamento
 
 ### 7.1 Quando as alterações passam a valer
+
 O jogo lê as configurações ao iniciar e reescreve o `district.ini` ao encerrar. Por isso:
+
 - **Servidor desligado:** o dashboard grava na hora, depois de fazer uma cópia do arquivo. A mensagem padrão é: "As mudanças valem na próxima vez que o servidor ligar."
 - **Servidor ligado:** o dashboard **não grava nenhum arquivo**. As mudanças ficam pendentes e são aplicadas depois que o jogo salva e encerra, ao desligar ou reiniciar.
 - Como o servidor fica desligado a maior parte do tempo, o caso mais comum é a gravação imediata.
 
 ### 7.2 Pendências e edição simultânea
+
 - Cada pendência mostra quem a criou.
 - Se o outro usuário já tiver pendências, o dashboard avisa e impede que uma mudança sobrescreva a outra sem que isso fique visível.
 - Cada pendência pode ser descartada uma a uma, e também existe a ação "Descartar todas". O descarte fica registrado na Atividade.
 - Voltar a uma versão anterior de um arquivo já gravado é feito por SSH, exceto pela ação de recuperação descrita na seção 6.2.3.
 
 ### 7.3 Escrita no `district.ini`
+
 - O dashboard altera **somente** as linhas `Mods=`, `WorkshopItems=` e `Map=`. Todo o resto do arquivo é preservado sem nenhuma mudança.
 - Na hora de aplicar, o arquivo atual é **lido de novo** e só essas três linhas são trocadas. Uma cópia antiga nunca é regravada por cima, para não desfazer alterações feitas diretamente na VPS.
 - O mapa de um mod entra **antes** de `Muldraugh, KY` na linha `Map=`.
@@ -199,6 +225,7 @@ O jogo lê as configurações ao iniciar e reescreve o `district.ini` ao encerra
 - `ResetID` e `ServerPlayerID` nunca são alterados.
 
 ### 7.4 Ciclo de reinício
+
 1. Parar o jogo de forma controlada, com até 2 minutos para salvar o mundo.
 2. Copiar os arquivos de configuração atuais.
 3. Aplicar as pendências.
@@ -206,52 +233,60 @@ O jogo lê as configurações ao iniciar e reescreve o `district.ini` ao encerra
 5. Conferir se cada mod novo carregou e avisar se algum não carregou.
 
 ### 7.5 Coordenação com o backup diário
+
 O backup diário do mundo roda às 03:00 (horário de Brasília). Durante esse período, ligar, desligar, reiniciar e gravar arquivos ficam bloqueados, e o Painel mostra "Backup em andamento". O controle usa uma **trava compartilhada** entre o dashboard e o script de backup (seção 13). O desligamento automático também respeita essa janela.
 
 ### 7.6 Cópias e validação
+
 - Antes de cada gravação, o dashboard faz uma cópia do arquivo e mantém as 20 mais recentes (valor proposto).
 - Todo valor é validado antes de gravar: tipo, mínimo, máximo e existência da opção na lista.
 
 ### 7.7 Servidor ligado fora do dashboard
+
 O contêiner do jogo usa a política de reinício `unless-stopped`: o Docker o religa sozinho se o jogo cair ou se a VPS reiniciar. O servidor também pode ser ligado diretamente na VPS. Por isso:
+
 1. As pendências são aplicadas **antes de qualquer "Ligar"** feito pelo dashboard.
 2. Se o servidor ligar fora do dashboard com pendências, o Painel mostra o alerta "Pendências não aplicadas" e oferece "Reiniciar para aplicar".
 
 ## 8. Interface
 
 ### 8.1 Telas
-| Tela | Conteúdo | Fase |
-|---|---|---|
-| Login e 2FA | Login, verificação do 2FA e primeiro acesso. | F1 |
-| Painel | Tela inicial: estado, métricas, jogadores online, alertas e controle de energia. | F1 |
-| Mods | Abas Instalados e Workshop. | F1 |
-| Atividade | Registro de ações e eventos de segurança. | F1 |
-| Conta | Senha, 2FA e sessões. | F1 |
-| Mundo | Configurações do `SandboxVars.lua`. | F2 |
-| Backups | Lista de backups. | F3 |
-| Log | Log do servidor em tempo real. | F3 |
+
+| Tela        | Conteúdo                                                                         | Fase |
+| ----------- | -------------------------------------------------------------------------------- | ---- |
+| Login e 2FA | Login, verificação do 2FA e primeiro acesso.                                     | F1   |
+| Painel      | Tela inicial: estado, métricas, jogadores online, alertas e controle de energia. | F1   |
+| Mods        | Abas Instalados e Workshop.                                                      | F1   |
+| Atividade   | Registro de ações e eventos de segurança.                                        | F1   |
+| Conta       | Senha, 2FA e sessões.                                                            | F1   |
+| Mundo       | Configurações do `SandboxVars.lua`.                                              | F2   |
+| Backups     | Lista de backups.                                                                | F3   |
+| Log         | Log do servidor em tempo real.                                                   | F3   |
 
 A identidade visual é definida em uma especificação de design separada. O tema é escuro.
 
 ### 8.2 Computador e celular
+
 O uso principal é no computador. No celular, o acesso é limitado de propósito.
 
-| Dispositivo | Funcionalidades |
-|---|---|
-| Computador (768 px ou mais, incluindo tablets e celulares na horizontal) | Todas. |
-| Celular (até 767 px) | Login com 2FA, Painel (estado, jogadores, métricas e alertas), ligar e desligar. |
+| Dispositivo                                                              | Funcionalidades                                                                  |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| Computador (768 px ou mais, incluindo tablets e celulares na horizontal) | Todas.                                                                           |
+| Celular (até 767 px)                                                     | Login com 2FA, Painel (estado, jogadores, métricas e alertas), ligar e desligar. |
 
 No celular, as áreas exclusivas do computador não aparecem no menu. Quem abrir o endereço de uma delas vê a mensagem "Esta área só está disponível no computador". Reiniciar também fica restrito ao computador. A barra de ações não cobre o conteúdo em nenhum dos dois formatos.
 
 ## 9. Requisitos não funcionais
-| Categoria | Meta |
-|---|---|
-| Desempenho | O Painel carrega em até 2 s numa conexão 4G. O estado do servidor é atualizado em até 5 s. A gravação de uma opção, com o servidor desligado, é confirmada em até 2 s. |
-| Compatibilidade | No computador: as duas versões mais recentes de Chrome, Firefox, Safari e Edge. No celular: Chrome e Safari. |
-| Acessibilidade | Contraste WCAG AA medido (4,5:1 para texto), foco visível e navegação completa por teclado, com verificação automática no CI. |
-| Disponibilidade | O dashboard é independente do jogo e continua no ar se o jogo cair. |
+
+| Categoria       | Meta                                                                                                                                                                   |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Desempenho      | O Painel carrega em até 2 s numa conexão 4G. O estado do servidor é atualizado em até 5 s. A gravação de uma opção, com o servidor desligado, é confirmada em até 2 s. |
+| Compatibilidade | No computador: as duas versões mais recentes de Chrome, Firefox, Safari e Edge. No celular: Chrome e Safari.                                                           |
+| Acessibilidade  | Contraste WCAG AA medido (4,5:1 para texto), foco visível e navegação completa por teclado, com verificação automática no CI.                                          |
+| Disponibilidade | O dashboard é independente do jogo e continua no ar se o jogo cair.                                                                                                    |
 
 ## 10. Segurança
+
 - HTTPS obrigatório; cookies `Secure` e `HttpOnly`; proteção contra CSRF.
 - Senhas com hash argon2; 2FA obrigatório.
 - Limite de tentativas e bloqueio temporário no login e no código de 2FA.
@@ -267,7 +302,9 @@ No celular, as áreas exclusivas do computador não aparecem no menu. Quem abrir
 ## 11. Arquitetura
 
 ### 11.1 Visão geral
+
 O sistema tem duas partes:
+
 - **Frontend:** a interface que roda no navegador.
 - **Backend:** os serviços que rodam na VPS e executam o trabalho de fato. São dois: a **API** (seção 11.3) e o **controller** (seção 11.4).
 
@@ -288,16 +325,19 @@ Contêiner do jogo (district-zero)
 Cada componente roda no seu próprio contêiner, separado do contêiner do jogo.
 
 ### 11.2 Frontend
-| Item | Escolha |
-|---|---|
-| Base | Vite + React + TypeScript |
+
+| Item                      | Escolha                                                                         |
+| ------------------------- | ------------------------------------------------------------------------------- |
+| Base                      | Vite + React + TypeScript                                                       |
 | Comunicação com o backend | Requisições HTTP à API; atualizações em tempo real por Server-Sent Events (SSE) |
-| Validação | Zod, com os mesmos esquemas usados pela API |
-| Hospedagem | Arquivos estáticos servidos pelo Caddy |
-| Biblioteca de componentes | Em aberto (seção 16) |
+| Validação                 | Zod, com os mesmos esquemas usados pela API                                     |
+| Hospedagem                | Arquivos estáticos servidos pelo Caddy                                          |
+| Biblioteca de componentes | Em aberto (seção 16)                                                            |
 
 ### 11.3 Backend: API
+
 A API concentra a lógica do produto. Responsabilidades:
+
 - autenticação, 2FA, sessões e limite de tentativas;
 - regras de negócio: pendências, trava com o backup, validação de valores e proteções de mods;
 - leitura e escrita do `district.ini` (só as três linhas da seção 7.3) e do `SandboxVars.lua`;
@@ -308,21 +348,23 @@ A API concentra a lógica do produto. Responsabilidades:
 - envio do estado e das métricas ao frontend em tempo real (SSE);
 - desligamento automático (F2).
 
-| Item | Escolha |
-|---|---|
-| Linguagem e runtime | Node.js (LTS) + TypeScript |
-| Servidor HTTP | Fastify |
-| Validação e contratos | Zod, compartilhado com o frontend |
-| Banco de dados | SQLite: usuários, 2FA, sessões, atividade e amostras de métricas (biblioteca de acesso em aberto) |
-| Autenticação | Sessão em cookie `HttpOnly`, senha com argon2 e TOTP; passkey como evolução futura |
-| Tempo real | Server-Sent Events (SSE) |
-| Configurações | Leitor e gravador próprios de Lua e `.ini`, cobertos por testes com arquivos de exemplo |
-| Segredos | Chave da Steam e segredo do controller em variáveis de ambiente |
+| Item                  | Escolha                                                                                           |
+| --------------------- | ------------------------------------------------------------------------------------------------- |
+| Linguagem e runtime   | Node.js (LTS) + TypeScript                                                                        |
+| Servidor HTTP         | Fastify                                                                                           |
+| Validação e contratos | Zod, compartilhado com o frontend                                                                 |
+| Banco de dados        | SQLite: usuários, 2FA, sessões, atividade e amostras de métricas (biblioteca de acesso em aberto) |
+| Autenticação          | Sessão em cookie `HttpOnly`, senha com argon2 e TOTP; passkey como evolução futura                |
+| Tempo real            | Server-Sent Events (SSE)                                                                          |
+| Configurações         | Leitor e gravador próprios de Lua e `.ini`, cobertos por testes com arquivos de exemplo           |
+| Segredos              | Chave da Steam e segredo do controller em variáveis de ambiente                                   |
 
 A API não acessa o Docker diretamente. Para ligar, desligar, reiniciar ou consultar o contêiner do jogo, ela chama o controller.
 
 ### 11.4 Backend: controller
+
 Os proxies comuns do socket do Docker filtram por tipo de operação, não por contêiner. Por isso, o acesso ao Docker fica num serviço próprio e mínimo, o controller. Ele não tem interface, roda só na rede interna e executa apenas estas operações no contêiner `district-zero`:
+
 - consultar o estado e as estatísticas;
 - ligar;
 - desligar com tempo de espera para salvar o mundo;
@@ -332,32 +374,36 @@ Os proxies comuns do socket do Docker filtram por tipo de operação, não por c
 Qualquer outra operação é recusada. A API se autentica no controller com um segredo compartilhado e **não** monta o socket do Docker. O controller também é escrito em Node.js + TypeScript.
 
 ### 11.5 Acesso ao disco
+
 Pastas do servidor de jogo que a API enxerga:
 
-| Caminho | Acesso | Uso |
-|---|---|---|
-| `zomboid/Server` | Leitura e escrita | `district.ini` e `SandboxVars.lua` |
-| `zomboid/Logs` | Leitura | Entrada e saída de jogadores |
-| `game/steamapps/workshop/content/108600` | Leitura | `mod.info` e mapas dos mods |
-| `game/steamapps` | Leitura | Versão instalada do jogo (`appmanifest_380870.acf`). A pasta inteira é montada porque o SteamCMD substitui o arquivo ao atualizar. |
+| Caminho                                  | Acesso            | Uso                                                                                                                                |
+| ---------------------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `zomboid/Server`                         | Leitura e escrita | `district.ini` e `SandboxVars.lua`                                                                                                 |
+| `zomboid/Logs`                           | Leitura           | Entrada e saída de jogadores                                                                                                       |
+| `game/steamapps/workshop/content/108600` | Leitura           | `mod.info` e mapas dos mods                                                                                                        |
+| `game/steamapps`                         | Leitura           | Versão instalada do jogo (`appmanifest_380870.acf`). A pasta inteira é montada porque o SteamCMD substitui o arquivo ao atualizar. |
 
 A pasta `zomboid/` inteira, que inclui os saves e o banco de contas do jogo, **nunca** é montada.
 
 ### 11.6 Rede e firewall
+
 - Só o Caddy publica portas (80 e 443). A API e o controller não publicam nenhuma e só são alcançáveis pela rede interna do Docker.
 - O Docker ignora o firewall do sistema (UFW) nas portas publicadas. A proteção efetiva fica no firewall de rede do provedor da VPS, onde as portas 80 e 443 precisam ser liberadas.
 
 ### 11.7 Estrutura do código
+
 Monorepo com workspaces:
 
-| Pasta | Conteúdo |
-|---|---|
-| `apps/web` | Frontend |
-| `apps/api` | API |
-| `apps/controller` | Controller |
+| Pasta             | Conteúdo                                                     |
+| ----------------- | ------------------------------------------------------------ |
+| `apps/web`        | Frontend                                                     |
+| `apps/api`        | API                                                          |
+| `apps/controller` | Controller                                                   |
 | `packages/shared` | Esquemas Zod e tipos compartilhados entre frontend e backend |
 
 ## 12. Qualidade e entrega
+
 - **Gerenciador de pacotes:** Yarn 4 com workspaces e `nodeLinker: node-modules` (compatível com Vite, Vitest e Fastify). A versão do Yarn fica no próprio repositório (`yarn set version`, `.yarn/releases`, `yarnPath`) e não depende do Corepack, que deixou de vir com o Node a partir da versão 25. A versão do Node é fixada em `.nvmrc` e `engines`.
 - **Em cada pull request:** `yarn install --immutable`, lint, typecheck, testes (Vitest), build e busca de segredos (gitleaks).
 - **Branches `main` e `develop` protegidas:** sem push direto nem forçado, sem exceções. Todo trabalho, inclusive documentação, entra por PR na `develop`; a `main` só recebe o PR de release vindo da `develop` (ADR-0012).
@@ -367,6 +413,7 @@ Monorepo com workspaces:
 - **Validação antes do uso real:** toda funcionalidade que grava arquivos é testada num contêiner de teste antes de operar no servidor real. Na Fase 1, a primeira gravação real é a instalação ou a remoção de um mod, feita com um backup recente disponível.
 
 ## 13. Dependências de infraestrutura
+
 Mudanças no servidor que a implementação exige. Cada uma é feita na hora da implantação, com aprovação prévia.
 
 1. **Trava compartilhada** entre o dashboard e o script de backup, num diretório visível para os dois (proposta: `/srv/district-zero/run/`).
@@ -379,13 +426,15 @@ Mudanças no servidor que a implementação exige. Cada uma é feita na hora da 
 8. (Opcional) Desativar a coleta de métricas por cron que já existe quando o dashboard passar a coletar os mesmos dados.
 
 ## 14. Fases de entrega
-| Fase | Escopo |
-|---|---|
-| **F1 · MVP** | Autenticação e conta; Painel com estado, métricas, jogadores online e alertas; controle de energia; mods (Instalados e Workshop); gravação de `Mods=`, `WorkshopItems=` e `Map=`; pendências; trava com o backup; registro de atividade; layout para celular. |
-| **F2 · Mundo** | Tela Mundo com todas as opções do `SandboxVars.lua`; desligamento automático. |
-| **F3 · Extras** | Lista de backups; log do servidor em tempo real; itens em aberto: "Criar backup agora" e histórico de jogadores. |
+
+| Fase            | Escopo                                                                                                                                                                                                                                                        |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **F1 · MVP**    | Autenticação e conta; Painel com estado, métricas, jogadores online e alertas; controle de energia; mods (Instalados e Workshop); gravação de `Mods=`, `WorkshopItems=` e `Map=`; pendências; trava com o backup; registro de atividade; layout para celular. |
+| **F2 · Mundo**  | Tela Mundo com todas as opções do `SandboxVars.lua`; desligamento automático.                                                                                                                                                                                 |
+| **F3 · Extras** | Lista de backups; log do servidor em tempo real; itens em aberto: "Criar backup agora" e histórico de jogadores.                                                                                                                                              |
 
 ## 15. Critérios de aceite do MVP
+
 1. Os dois administradores entram com senha e 2FA; tentativas repetidas com erro causam bloqueio temporário.
 2. O primeiro acesso funciona de ponta a ponta: senha temporária, troca de senha, QR code e confirmação do código.
 3. O comando administrativo redefine a senha e o 2FA de um administrador, que refaz o primeiro acesso no login seguinte.
@@ -404,35 +453,39 @@ Mudanças no servidor que a implementação exige. Cada uma é feita na hora da 
 16. As metas da seção 9 são atingidas.
 
 ## 16. Questões em aberto
-| # | Questão | Proposta |
-|---|---|---|
-| 1 | Proxy reverso exclusivo do dashboard ou compartilhado com outros serviços da VPS. | Caddy próprio no compose do dashboard; unificar depois, se fizer sentido. |
-| 2 | Licença do repositório público. | Decidido: MIT. Fontes e ícones só com licença livre. |
-| 3 | Tempos limite do estado "Falhou ao ligar". | 10 minutos sem atualização; 30 minutos com download em andamento. |
-| 4 | Como detectar uma nova versão do jogo. | Comparar o `buildid` do `appmanifest` instalado com o mais recente informado pelo SteamCMD. Se não for viável, o alerta sai do MVP. |
-| 5 | Como acionar "Criar backup agora" com segurança (F3). | A definir. |
-| 6 | Fase da ação "Verificar atualizações" dos mods. | F1 ou F2. |
-| 7 | Biblioteca de componentes da interface. | Decidido: shadcn/ui + Tailwind (ADR-0011). |
-| 8 | Biblioteca de acesso ao SQLite. | A definir. |
-| 9 | Prazos de retenção: IP na Atividade, cópias de arquivo e amostras de métricas. | 90 dias, 20 cópias e 30 dias, respectivamente. |
-| 10 | Manter a política `unless-stopped` no contêiner do jogo. | Manter. |
-| 11 | Domínio do dashboard. | Definir antes da publicação. |
+
+| #   | Questão                                                                           | Proposta                                                                                                                            |
+| --- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Proxy reverso exclusivo do dashboard ou compartilhado com outros serviços da VPS. | Caddy próprio no compose do dashboard; unificar depois, se fizer sentido.                                                           |
+| 2   | Licença do repositório público.                                                   | Decidido: MIT. Fontes e ícones só com licença livre.                                                                                |
+| 3   | Tempos limite do estado "Falhou ao ligar".                                        | 10 minutos sem atualização; 30 minutos com download em andamento.                                                                   |
+| 4   | Como detectar uma nova versão do jogo.                                            | Comparar o `buildid` do `appmanifest` instalado com o mais recente informado pelo SteamCMD. Se não for viável, o alerta sai do MVP. |
+| 5   | Como acionar "Criar backup agora" com segurança (F3).                             | A definir.                                                                                                                          |
+| 6   | Fase da ação "Verificar atualizações" dos mods.                                   | F1 ou F2.                                                                                                                           |
+| 7   | Biblioteca de componentes da interface.                                           | Decidido: shadcn/ui + Tailwind (ADR-0011).                                                                                          |
+| 8   | Biblioteca de acesso ao SQLite.                                                   | A definir.                                                                                                                          |
+| 9   | Prazos de retenção: IP na Atividade, cópias de arquivo e amostras de métricas.    | 90 dias, 20 cópias e 30 dias, respectivamente.                                                                                      |
+| 10  | Manter a política `unless-stopped` no contêiner do jogo.                          | Manter.                                                                                                                             |
+| 11  | Domínio do dashboard.                                                             | Definir antes da publicação.                                                                                                        |
 
 ## Apêndice A · Glossário
-| Termo | Significado |
-|---|---|
-| `district.ini` | Configurações gerais do servidor (rede, senhas, vagas e lista de mods). |
-| `SandboxVars.lua` | Configurações do mundo (zumbis, loot, clima, tempo e opções de mods). |
-| Workshop ID | Identificador numérico de um item na Steam Workshop. |
-| Mod ID | Identificador interno do mod no jogo; um item da Workshop pode ter mais de um. |
-| `mod.info` | Arquivo de metadados de cada mod, incluindo as dependências (`require=`). |
-| Pendência | Mudança feita no dashboard que ainda não foi gravada porque o servidor estava ligado. |
-| SteamCMD | Ferramenta da Steam que baixa e atualiza o jogo e os mods antes de cada inicialização. |
-| Controller | Serviço interno do dashboard com acesso restrito ao Docker. |
-| Trava | Arquivo de bloqueio que impede ações do dashboard durante o backup diário. |
+
+| Termo             | Significado                                                                            |
+| ----------------- | -------------------------------------------------------------------------------------- |
+| `district.ini`    | Configurações gerais do servidor (rede, senhas, vagas e lista de mods).                |
+| `SandboxVars.lua` | Configurações do mundo (zumbis, loot, clima, tempo e opções de mods).                  |
+| Workshop ID       | Identificador numérico de um item na Steam Workshop.                                   |
+| Mod ID            | Identificador interno do mod no jogo; um item da Workshop pode ter mais de um.         |
+| `mod.info`        | Arquivo de metadados de cada mod, incluindo as dependências (`require=`).              |
+| Pendência         | Mudança feita no dashboard que ainda não foi gravada porque o servidor estava ligado.  |
+| SteamCMD          | Ferramenta da Steam que baixa e atualiza o jogo e os mods antes de cada inicialização. |
+| Controller        | Serviço interno do dashboard com acesso restrito ao Docker.                            |
+| Trava             | Arquivo de bloqueio que impede ações do dashboard durante o backup diário.             |
 
 ## Apêndice B · Referências
+
 Em `docs/referencia/`:
+
 - `district_SandboxVars.lua`: amostra do arquivo real de configurações do mundo. Não vai para o repositório público.
 - `mapa-de-configs.csv` e `catalogo-por-categoria.md`: catálogo das 330 opções (85 listas, 66 sim ou não, 68 inteiros, 100 decimais e 11 textos; 33 sem comentário, quase todas de mods; 16 alteradas em relação ao padrão).
 - `gerar-mapa.py` e `gerar-catalogo-md.py`: protótipos do leitor que gera o catálogo.

@@ -14,19 +14,19 @@ aberto. Cada decisão, com as alternativas e os trade-offs, fica em um ADR em [`
 
 O PRD define a forma geral (§11). Estas são as forças que guiam as decisões mais finas:
 
-| Direcionador (PRD) | Consequência na arquitetura |
-|---|---|
-| Dois usuários, uma VPS, nenhum custo extra (§4, §5) | Uma única instância da API, SQLite, sem Redis, fila ou orquestrador. A concorrência é resolvida dentro do processo. |
-| VPS compartilhada, consumo baixo (§5) | Imagens pequenas, limites de CPU e memória por contêiner, nenhum processo pesado sempre ligado. |
-| Os arquivos do jogo são frágeis e também editados à mão na VPS (§7.3, §7.6) | Um único escritor, releitura logo antes de alterar, gravação atômica e cópia antes de cada gravação. |
-| Socket do Docker = root na máquina (§10, §11.4) | Um controller isolado e mínimo, com lista fixa de operações em um único contêiner. |
-| Servidor desligado na maior parte do tempo; a inicialização pode levar minutos (§1.1, §6.2.3) | Operações longas com estado visível em tempo real: um **supervisor** dentro da API + SSE. |
-| Administradores sem SSH precisam conseguir se recuperar (§4, §6.2.3) | Operações e grupos de mudanças persistidos, para que "Desfazer as últimas mudanças" seja um fluxo de primeira classe. |
-| O jogo pode ser ligado fora do dashboard (`unless-stopped`, §7.7) | O estado é **reconciliado** a partir da observação (contêiner + log), nunca só deduzido dos comandos do próprio dashboard. |
-| O backup das 03:00 usa os mesmos arquivos (§7.5) | Um protocolo de trava compartilhado com um script bash, conferido antes de toda alteração. |
-| Nenhum espaço extra na VPS (decisão dos mantenedores) | Sem homologação na VPS. Validação em produção numa janela combinada, com backup feito na hora, e autoverificação das pastas montadas ([ADR-0010](adr/0010-environments-and-simulation.md)). |
-| Repositório público (§5, §10) | Nenhum segredo, IP ou arquivo real de configuração; arquivos de teste sintéticos; o jogo é simulado no desenvolvimento e no CI. |
-| Painel em até 2 s no 4G (§9) | SPA com divisão de código por rota e orçamento de tamanho do bundle; sem servidor de SSR. |
+| Direcionador (PRD)                                                                            | Consequência na arquitetura                                                                                                                                                                 |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dois usuários, uma VPS, nenhum custo extra (§4, §5)                                           | Uma única instância da API, SQLite, sem Redis, fila ou orquestrador. A concorrência é resolvida dentro do processo.                                                                         |
+| VPS compartilhada, consumo baixo (§5)                                                         | Imagens pequenas, limites de CPU e memória por contêiner, nenhum processo pesado sempre ligado.                                                                                             |
+| Os arquivos do jogo são frágeis e também editados à mão na VPS (§7.3, §7.6)                   | Um único escritor, releitura logo antes de alterar, gravação atômica e cópia antes de cada gravação.                                                                                        |
+| Socket do Docker = root na máquina (§10, §11.4)                                               | Um controller isolado e mínimo, com lista fixa de operações em um único contêiner.                                                                                                          |
+| Servidor desligado na maior parte do tempo; a inicialização pode levar minutos (§1.1, §6.2.3) | Operações longas com estado visível em tempo real: um **supervisor** dentro da API + SSE.                                                                                                   |
+| Administradores sem SSH precisam conseguir se recuperar (§4, §6.2.3)                          | Operações e grupos de mudanças persistidos, para que "Desfazer as últimas mudanças" seja um fluxo de primeira classe.                                                                       |
+| O jogo pode ser ligado fora do dashboard (`unless-stopped`, §7.7)                             | O estado é **reconciliado** a partir da observação (contêiner + log), nunca só deduzido dos comandos do próprio dashboard.                                                                  |
+| O backup das 03:00 usa os mesmos arquivos (§7.5)                                              | Um protocolo de trava compartilhado com um script bash, conferido antes de toda alteração.                                                                                                  |
+| Nenhum espaço extra na VPS (decisão dos mantenedores)                                         | Sem homologação na VPS. Validação em produção numa janela combinada, com backup feito na hora, e autoverificação das pastas montadas ([ADR-0010](adr/0010-environments-and-simulation.md)). |
+| Repositório público (§5, §10)                                                                 | Nenhum segredo, IP ou arquivo real de configuração; arquivos de teste sintéticos; o jogo é simulado no desenvolvimento e no CI.                                                             |
+| Painel em até 2 s no 4G (§9)                                                                  | SPA com divisão de código por rota e orçamento de tamanho do bundle; sem servidor de SSR.                                                                                                   |
 
 ## 2. Contêineres e redes
 
@@ -132,6 +132,7 @@ apps/api/src/
 ```
 
 Regras:
+
 - `core/` não importa nada de I/O do Node, do Fastify ou do banco. São funções puras sobre texto e
   dados, testadas só com arquivos de exemplo.
 - Um módulo conversa com outro só pelo serviço exportado, nunca pelo repositório dele.
@@ -143,29 +144,29 @@ Regras:
 Um processo Node, uma instância (o SQLite e a fila interna dependem disso; ver ADR-0002). Além do
 servidor HTTP, ele roda:
 
-| Componente | Responsabilidade |
-|---|---|
-| **Supervisor** | Mantém o estado do servidor atualizado: consulta o controller (~2 s), acompanha o log do contêiner durante a inicialização, transforma as observações em estado (§6.2.3), detecta "Com problema" e "ligado fora do dashboard". |
+| Componente                | Responsabilidade                                                                                                                                                                                                                                                   |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Supervisor**            | Mantém o estado do servidor atualizado: consulta o controller (~2 s), acompanha o log do contêiner durante a inicialização, transforma as observações em estado (§6.2.3), detecta "Com problema" e "ligado fora do dashboard".                                     |
 | **Executor de operações** | Roda toda alteração (energia, gravação, aplicar pendências, desfazer) uma de cada vez, atrás de uma única trava interna, depois de conferir a trava do backup. Cada operação é salva com a etapa atual ([ADR-0003](adr/0003-server-supervisor-and-operations.md)). |
-| **Barramento de eventos** | Emissor tipado dentro do processo. Os módulos publicam eventos; o endpoint SSE e o registro de atividade os recebem. |
-| **Coletores** | Amostras de métricas, leitura periódica do `*_user.txt` para os jogadores, leitura do resultado do backup. |
-| **Agendador** | Temporizadores simples: limpeza por retenção (IP 90 d, métricas 30 d, 20 cópias), desligamento automático (F2). |
+| **Barramento de eventos** | Emissor tipado dentro do processo. Os módulos publicam eventos; o endpoint SSE e o registro de atividade os recebem.                                                                                                                                               |
+| **Coletores**             | Amostras de métricas, leitura periódica do `*_user.txt` para os jogadores, leitura do resultado do backup.                                                                                                                                                         |
+| **Agendador**             | Temporizadores simples: limpeza por retenção (IP 90 d, métricas 30 d, 20 cópias), desligamento automático (F2).                                                                                                                                                    |
 
 ### 4.3 Modelo de dados (primeira versão)
 
 Todos os horários são gravados em UTC e exibidos em `America/Sao_Paulo`.
 
-| Tabela | Uso |
-|---|---|
-| `users` | usuário, hash argon2, segredo TOTP cifrado, último passo TOTP aceito, `must_change_password`, contadores de bloqueio |
-| `sessions` | hash do token, usuário, criação e último uso, IP, navegador, encerrada |
-| `activity` | data, autor (`NULL` = Sistema), ação, detalhes (JSON), IP (apagado após 90 d) |
-| `change_sets` | grupo de mudanças aplicado em um ciclo do servidor: `pending`, `applied`, `discarded`, `rolled_back` |
-| `changes` | intenção (`mod.install`, `mod.remove`, `sandbox.set`), dados, valor anterior, autor, situação |
-| `operations` | `start`, `stop`, `restart`, `recover`, `write`: quem pediu, situação, etapa atual, erro |
-| `server_observations` | último `StartedAt`/`RestartCount` do contêiner, estado desejado, última versão do jogo conhecida |
-| `metric_samples`, `metric_rollups` | amostras brutas (retenção curta) e agregados por minuto (30 d) |
-| `alert_acks` | qual ocorrência de alerta foi marcada como vista, e por quem |
+| Tabela                             | Uso                                                                                                                  |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `users`                            | usuário, hash argon2, segredo TOTP cifrado, último passo TOTP aceito, `must_change_password`, contadores de bloqueio |
+| `sessions`                         | hash do token, usuário, criação e último uso, IP, navegador, encerrada                                               |
+| `activity`                         | data, autor (`NULL` = Sistema), ação, detalhes (JSON), IP (apagado após 90 d)                                        |
+| `change_sets`                      | grupo de mudanças aplicado em um ciclo do servidor: `pending`, `applied`, `discarded`, `rolled_back`                 |
+| `changes`                          | intenção (`mod.install`, `mod.remove`, `sandbox.set`), dados, valor anterior, autor, situação                        |
+| `operations`                       | `start`, `stop`, `restart`, `recover`, `write`: quem pediu, situação, etapa atual, erro                              |
+| `server_observations`              | último `StartedAt`/`RestartCount` do contêiner, estado desejado, última versão do jogo conhecida                     |
+| `metric_samples`, `metric_rollups` | amostras brutas (retenção curta) e agregados por minuto (30 d)                                                       |
+| `alert_acks`                       | qual ocorrência de alerta foi marcada como vista, e por quem                                                         |
 
 As cópias de arquivo (as 20 da §7.6) são arquivos no volume de dados do dashboard, não linhas no
 banco.
@@ -263,45 +264,45 @@ apps/web/src/
 
 ## 8. Temas transversais
 
-| Tema | Abordagem |
-|---|---|
-| Sessões | Token aleatório opaco em cookie `Secure; HttpOnly; SameSite=Strict`; só o hash é guardado. Expira após 30 dias sem uso (AUT-06). |
-| CSRF | `SameSite=Strict` mais conferência dos cabeçalhos `Origin`/`Sec-Fetch-Site` em toda requisição que não seja GET, só com corpo JSON. |
-| Senha em ações sensíveis (AUT-07) | Os endpoints sensíveis recebem a senha no corpo da requisição. Não há estado de "sessão elevada" para gerenciar. |
-| Força bruta | Contadores de bloqueio salvos por usuário (sobrevivem a reinícios), mais `@fastify/rate-limit` por IP. |
-| TOTP | Segredo cifrado no banco com uma chave do ambiente, para que um vazamento do backup do banco não o exponha; o último passo de tempo aceito é guardado para recusar reuso. |
-| Segurança dos arquivos | Acesso restrito às pastas montadas, gravação atômica (arquivo temporário + fsync + rename na mesma pasta), cópia antes de gravar, validação antes de gravar. |
-| Trava do backup | Diretório de trava criado com `mkdir` (operação atômica) em `run/`, com dono e horário, usado do mesmo jeito pelo bash e pelo Node; considerado abandonado após um tempo limite. |
-| Horário | UTC no banco; `America/Sao_Paulo` na interface e no cálculo da janela das 03:00. |
-| Logs da aplicação | JSON estruturado (pino, que o Fastify já usa), ocultando cookies, senhas e o conteúdo do `.ini`. |
-| Configuração | Um único objeto de configuração validado com Zod a partir das variáveis de ambiente; o processo não sobe se faltar alguma. |
+| Tema                              | Abordagem                                                                                                                                                                        |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sessões                           | Token aleatório opaco em cookie `Secure; HttpOnly; SameSite=Strict`; só o hash é guardado. Expira após 30 dias sem uso (AUT-06).                                                 |
+| CSRF                              | `SameSite=Strict` mais conferência dos cabeçalhos `Origin`/`Sec-Fetch-Site` em toda requisição que não seja GET, só com corpo JSON.                                              |
+| Senha em ações sensíveis (AUT-07) | Os endpoints sensíveis recebem a senha no corpo da requisição. Não há estado de "sessão elevada" para gerenciar.                                                                 |
+| Força bruta                       | Contadores de bloqueio salvos por usuário (sobrevivem a reinícios), mais `@fastify/rate-limit` por IP.                                                                           |
+| TOTP                              | Segredo cifrado no banco com uma chave do ambiente, para que um vazamento do backup do banco não o exponha; o último passo de tempo aceito é guardado para recusar reuso.        |
+| Segurança dos arquivos            | Acesso restrito às pastas montadas, gravação atômica (arquivo temporário + fsync + rename na mesma pasta), cópia antes de gravar, validação antes de gravar.                     |
+| Trava do backup                   | Diretório de trava criado com `mkdir` (operação atômica) em `run/`, com dono e horário, usado do mesmo jeito pelo bash e pelo Node; considerado abandonado após um tempo limite. |
+| Horário                           | UTC no banco; `America/Sao_Paulo` na interface e no cálculo da janela das 03:00.                                                                                                 |
+| Logs da aplicação                 | JSON estruturado (pino, que o Fastify já usa), ocultando cookies, senhas e o conteúdo do `.ini`.                                                                                 |
+| Configuração                      | Um único objeto de configuração validado com Zod a partir das variáveis de ambiente; o processo não sobe se faltar alguma.                                                       |
 
 ## 9. Ambientes, testes e desenvolvimento local
 
 ([ADR-0010](adr/0010-environments-and-simulation.md))
 
-| Ambiente | Onde roda | Jogo |
-|---|---|---|
-| Local | máquina de quem desenvolve | simulador dentro da API |
-| Local com jogo real (opcional) | máquina de quem desenvolve, sob demanda | a mesma imagem do jogo de produção, com arquivos de exemplo |
-| CI | GitHub, a cada PR | simulador; contêiner descartável para o controller |
-| Produção | VPS | servidor real; também é onde acontece a **janela de validação** |
+| Ambiente                       | Onde roda                               | Jogo                                                            |
+| ------------------------------ | --------------------------------------- | --------------------------------------------------------------- |
+| Local                          | máquina de quem desenvolve              | simulador dentro da API                                         |
+| Local com jogo real (opcional) | máquina de quem desenvolve, sob demanda | a mesma imagem do jogo de produção, com arquivos de exemplo     |
+| CI                             | GitHub, a cada PR                       | simulador; contêiner descartável para o controller              |
+| Produção                       | VPS                                     | servidor real; também é onde acontece a **janela de validação** |
 
 Não existe ambiente na VPS além da produção.
 
-| Nível | O quê | Ferramenta |
-|---|---|---|
-| Unidade | `core/` (ini, lua, ordem dos mods, máquina de estados, leitores de log) com arquivos sintéticos | Vitest |
-| Módulo | serviços com portas falsas e o simulador do controller com relógio falso | Vitest |
-| HTTP | rotas via `fastify.inject`, incluindo autenticação e CSRF | Vitest |
-| Steam | cliente da Steam contra respostas reais gravadas | Vitest + MSW |
-| Arquivos | gravação atômica, cópias e releitura em pastas temporárias reais | Vitest |
-| Controller | Docker real do CI com um contêiner descartável; confere a lista de operações | Vitest + Testcontainers |
-| Front | componentes, com `/api` e SSE simulados | Vitest + Testing Library + MSW |
-| SSE pelo Caddy | compose com o simulador; os eventos chegam sem buffer | Vitest + `fetch` |
-| Validação final | funcionalidades que gravam arquivos ou mexem na energia, no servidor real, numa janela sem jogadores e com backup feito na hora (checklist no ADR-0010) | manual |
-| Acessibilidade | axe nos testes de componente | Vitest + vitest-axe |
-| Ponta a ponta | navegador + API com o simulador | adiado para a F3 ([ADR-0013](adr/0013-defer-e2e-tests.md)) |
+| Nível           | O quê                                                                                                                                                   | Ferramenta                                                 |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Unidade         | `core/` (ini, lua, ordem dos mods, máquina de estados, leitores de log) com arquivos sintéticos                                                         | Vitest                                                     |
+| Módulo          | serviços com portas falsas e o simulador do controller com relógio falso                                                                                | Vitest                                                     |
+| HTTP            | rotas via `fastify.inject`, incluindo autenticação e CSRF                                                                                               | Vitest                                                     |
+| Steam           | cliente da Steam contra respostas reais gravadas                                                                                                        | Vitest + MSW                                               |
+| Arquivos        | gravação atômica, cópias e releitura em pastas temporárias reais                                                                                        | Vitest                                                     |
+| Controller      | Docker real do CI com um contêiner descartável; confere a lista de operações                                                                            | Vitest + Testcontainers                                    |
+| Front           | componentes, com `/api` e SSE simulados                                                                                                                 | Vitest + Testing Library + MSW                             |
+| SSE pelo Caddy  | compose com o simulador; os eventos chegam sem buffer                                                                                                   | Vitest + `fetch`                                           |
+| Validação final | funcionalidades que gravam arquivos ou mexem na energia, no servidor real, numa janela sem jogadores e com backup feito na hora (checklist no ADR-0010) | manual                                                     |
+| Acessibilidade  | axe nos testes de componente                                                                                                                            | Vitest + vitest-axe                                        |
+| Ponta a ponta   | navegador + API com o simulador                                                                                                                         | adiado para a F3 ([ADR-0013](adr/0013-defer-e2e-tests.md)) |
 
 `yarn dev` roda o Vite e a API em modo watch com o simulador (`CONTROLLER_MODE=simulated`) e uma
 pasta local com arquivos de exemplo. Ninguém precisa do jogo para trabalhar no dia a dia. O
@@ -328,20 +329,20 @@ recusa gravações e o Painel mostra o motivo.
 
 Podem mudar o desenho e devem ser conferidos antes ou durante as primeiras tarefas:
 
-1. **Desligamento controlado.** *Praticamente confirmado.* O `entrypoint.sh` do servidor inicia o
+1. **Desligamento controlado.** _Praticamente confirmado._ O `entrypoint.sh` do servidor inicia o
    jogo com `exec`, então ele recebe o SIGTERM direto; o compose dá 120 s
    (`stop_grace_period`); e uma edição do `.ini` feita com o jogo parado já se manteve depois de
    religar. Falta só ver as linhas de salvamento no log numa próxima parada. Se não salvar, o
    controller precisa de uma operação a mais (enviar `quit`), o que muda o ADR-0006.
-2. **Dono dos arquivos.** *Respondido.* O jogo roda como o usuário `pz`, **UID 1000**
+2. **Dono dos arquivos.** _Respondido._ O jogo roda como o usuário `pz`, **UID 1000**
    (`Dockerfile` do servidor). A API roda com o mesmo UID/GID. A autoverificação na inicialização
    confere isso em produção sem tocar nos arquivos reais.
-3. **Rename atômico em bind mounts.** *Respondido.* O servidor monta `./game` e `./zomboid` como
+3. **Rename atômico em bind mounts.** _Respondido._ O servidor monta `./game` e `./zomboid` como
    pastas. A API monta subpastas, nunca arquivos isolados. Por isso a versão do jogo é lida
    montando `game/steamapps` inteira (só leitura), e não o `appmanifest_380870.acf` sozinho: o
    SteamCMD substitui esse arquivo ao atualizar, e uma montagem de arquivo isolado continuaria
    mostrando a versão antiga.
-4. **O que são as "métricas" (PAI-02).** *Respondido.* Do contêiner do jogo, como o `medir.sh`
+4. **O que são as "métricas" (PAI-02).** _Respondido._ Do contêiner do jogo, como o `medir.sh`
    já faz hoje (CPU e RAM via `docker stats`), mais rede pelo mesmo `docker stats` e disco pelo
    volume do jogo. Quando o dashboard passar a coletar, o cron do `medir.sh` pode ser desligado
    (§13, item 8).
@@ -356,21 +357,21 @@ Podem mudar o desenho e devem ser conferidos antes ou durante as primeiras taref
 
 ## 12. Índice de decisões
 
-| ADR | Decisão | Status |
-|---|---|---|
-| [0001](adr/0001-monorepo-yarn-workspaces.md) | Monorepo com workspaces do Yarn 4, sem Turbo/Nx, pacotes internos usados direto do código-fonte | Aceito |
-| [0002](adr/0002-api-modular-monolith.md) | API como monólito modular de instância única, com Clean Architecture enxuta | Aceito |
-| [0003](adr/0003-server-supervisor-and-operations.md) | Supervisor dentro da API + operações em fila e persistidas | Aceito |
-| [0004](adr/0004-pending-changes-as-intents.md) | Pendências salvas como intenções em grupos de mudanças | Aceito |
-| [0005](adr/0005-rest-zod-contracts-and-sse.md) | REST + contratos Zod compartilhados, SSE para tempo real | Aceito |
-| [0006](adr/0006-minimal-docker-controller.md) | Controller mínimo sobre a API do Docker, sem SDK | Aceito |
-| [0007](adr/0007-frontend-spa-architecture.md) | SPA organizada por funcionalidade, TanStack Query + SSE, sem store global | Aceito |
-| [0008](adr/0008-sqlite-access-library.md) | Drizzle ORM sobre SQLite | Aceito (a confirmar num teste rápido) |
-| [0009](adr/0009-fake-game-container.md) | Contêiner de jogo falso para desenvolvimento e E2E | Substituído pelo 0010 |
-| [0010](adr/0010-environments-and-simulation.md) | Ambientes (sem homologação na VPS), simulação por fronteira e janela de validação em produção | Aceito |
-| [0011](adr/0011-shadcn-ui-tailwind.md) | shadcn/ui + Tailwind CSS, com os tokens do design | Aceito |
-| [0012](adr/0012-branches-and-releases.md) | Fluxo de branches (`develop` → `main`), revisão por PR e releases | Aceito |
-| [0013](adr/0013-defer-e2e-tests.md) | Adiar os testes de ponta a ponta com Playwright para a F3 | Aceito |
+| ADR                                                  | Decisão                                                                                         | Status                                |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------- |
+| [0001](adr/0001-monorepo-yarn-workspaces.md)         | Monorepo com workspaces do Yarn 4, sem Turbo/Nx, pacotes internos usados direto do código-fonte | Aceito                                |
+| [0002](adr/0002-api-modular-monolith.md)             | API como monólito modular de instância única, com Clean Architecture enxuta                     | Aceito                                |
+| [0003](adr/0003-server-supervisor-and-operations.md) | Supervisor dentro da API + operações em fila e persistidas                                      | Aceito                                |
+| [0004](adr/0004-pending-changes-as-intents.md)       | Pendências salvas como intenções em grupos de mudanças                                          | Aceito                                |
+| [0005](adr/0005-rest-zod-contracts-and-sse.md)       | REST + contratos Zod compartilhados, SSE para tempo real                                        | Aceito                                |
+| [0006](adr/0006-minimal-docker-controller.md)        | Controller mínimo sobre a API do Docker, sem SDK                                                | Aceito                                |
+| [0007](adr/0007-frontend-spa-architecture.md)        | SPA organizada por funcionalidade, TanStack Query + SSE, sem store global                       | Aceito                                |
+| [0008](adr/0008-sqlite-access-library.md)            | Drizzle ORM sobre SQLite                                                                        | Aceito (a confirmar num teste rápido) |
+| [0009](adr/0009-fake-game-container.md)              | Contêiner de jogo falso para desenvolvimento e E2E                                              | Substituído pelo 0010                 |
+| [0010](adr/0010-environments-and-simulation.md)      | Ambientes (sem homologação na VPS), simulação por fronteira e janela de validação em produção   | Aceito                                |
+| [0011](adr/0011-shadcn-ui-tailwind.md)               | shadcn/ui + Tailwind CSS, com os tokens do design                                               | Aceito                                |
+| [0012](adr/0012-branches-and-releases.md)            | Fluxo de branches (`develop` → `main`), revisão por PR e releases                               | Aceito                                |
+| [0013](adr/0013-defer-e2e-tests.md)                  | Adiar os testes de ponta a ponta com Playwright para a F3                                       | Aceito                                |
 
 Continuam em aberto no PRD (§16) e não são decididos aqui: proxy reverso compartilhado com outros
 serviços da VPS (#1: o dashboard sobe com o próprio Caddy; se o home lab for público, os dois passam
