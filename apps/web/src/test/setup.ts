@@ -1,10 +1,12 @@
 import '@testing-library/jest-dom/vitest';
 
 import { cleanup } from '@testing-library/react';
-import { afterEach, beforeEach, expect } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, expect } from 'vitest';
 import * as axeMatchers from 'vitest-axe/matchers';
 
+import { installEventSource } from './event-source';
 import { installMatchMedia } from './match-media';
+import { assertNoUnhandledRequests, server, startServer } from './msw/server';
 
 expect.extend(axeMatchers);
 
@@ -45,4 +47,16 @@ beforeEach(() => {
   installMatchMedia(1280);
 });
 
-afterEach(cleanup);
+installEventSource();
+
+beforeAll(startServer);
+
+afterEach(() => {
+  cleanup();
+  server.resetHandlers();
+  assertNoUnhandledRequests();
+});
+
+afterAll(() => {
+  server.close();
+});

@@ -50,6 +50,9 @@ function findExternalUrls(content: string): string[] {
 // Text that only the gallery (src/app/dev/UiGallery.tsx) has.
 const GALLERY_MARKER = 'Página só de desenvolvimento';
 
+// What MSW leaves in a bundle (or in public/) when a test file leaks into production code.
+const MSW_MARKER = /@mswjs|setupServer|mockServiceWorker/;
+
 function filesIn(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
@@ -96,6 +99,18 @@ describe('production build', () => {
     const offenders = files
       .filter((path) => ['.html', '.js', '.css'].includes(extname(path)))
       .filter((path) => readFileSync(path, 'utf8').includes(GALLERY_MARKER))
+      .map((path) => relative(DIST_DIR, path));
+
+    expect(offenders).toEqual([]);
+  });
+
+  it('does not contain MSW or its service worker', () => {
+    const offenders = files
+      .filter(
+        (path) =>
+          MSW_MARKER.test(path) ||
+          (['.html', '.js'].includes(extname(path)) && MSW_MARKER.test(readFileSync(path, 'utf8'))),
+      )
       .map((path) => relative(DIST_DIR, path));
 
     expect(offenders).toEqual([]);

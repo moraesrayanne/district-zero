@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query';
+import type { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { render } from '@testing-library/react';
 
@@ -6,9 +6,7 @@ import { Providers } from '@/app/providers';
 import type { SessionSource } from '@/app/guards/session';
 import { createAppRouter } from '@/app/router';
 
-function createTestQueryClient() {
-  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
-}
+import { createTestQueryClient } from './render';
 
 interface RenderAppOptions {
   session?: SessionSource;
