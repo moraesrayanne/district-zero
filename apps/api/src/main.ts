@@ -1,15 +1,17 @@
 import { buildApp } from './app/http';
 import { loadConfigOrExit } from './platform/config';
+import { createLogger } from './platform/logger';
 
 const { config, warnings } = loadConfigOrExit();
 
-const app = buildApp({ logger: { level: config.logLevel } });
+const logger = createLogger(config);
+const app = buildApp({ logger });
 
-for (const warning of warnings) app.log.warn(warning);
+for (const warning of warnings) logger.warn(warning);
 
 try {
   await app.listen({ port: config.port, host: config.host });
 } catch (error) {
-  app.log.error(error);
+  logger.error(error);
   process.exit(1);
 }

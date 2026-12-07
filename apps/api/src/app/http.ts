@@ -1,8 +1,15 @@
 import { HealthResponse } from '@dz/shared';
-import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
+import Fastify from 'fastify';
+import { type Logger } from '../platform/logger';
+import { ApiLogController } from './request-logging';
 
-export function buildApp(options: FastifyServerOptions = {}): FastifyInstance {
-  const app = Fastify(options);
+interface AppOptions {
+  // Without a logger Fastify stays silent, which is what tests that do not look at logs want.
+  logger?: Logger;
+}
+
+export function buildApp({ logger }: AppOptions = {}) {
+  const app = Fastify({ loggerInstance: logger, logController: new ApiLogController() });
 
   app.get('/api/health', (): HealthResponse => HealthResponse.parse({ status: 'ok' }));
 
