@@ -248,10 +248,11 @@ Critérios de aceite 14, 15 e 16.
 
 ## 5. Fase 2 · Mundo (épicos, detalhar depois)
 
-| Épico                         | Conteúdo                                                                                                                                                                                                                                                                         |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| E12 · Mundo                   | `core/lua` (leitor, extração dos comentários, gravador); catálogo pt-BR das 330 opções; intenção `sandbox.set`; endpoints; tela Mundo (CategoryNav, SettingRow, ReviewDialog, conflito); regras `Zombies` → `PopulationMultiplier` e `VERSION` somente leitura; categoria "Mods" |
-| E13 · Desligamento automático | DES-01 a DES-05: contagem sem jogadores, só com certeza, fora da janela do backup, autor "Sistema"; AutoShutdownCard                                                                                                                                                             |
+| Épico                                 | Conteúdo                                                                                                                                                                                                                                                                               |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| E12 · Mundo                           | `core/lua` (leitor, extração dos comentários, gravador); catálogo pt-BR das 330 opções; intenção `sandbox.set`; endpoints; tela Mundo (CategoryNav, SettingRow, ReviewDialog, conflito); regras `Zombies` → `PopulationMultiplier` e `VERSION` somente leitura; categoria "Mods"       |
+| MOD-08 · Aviso de atualização de mods | Aba Instalados mostra "Atualização disponível, será baixada ao ligar", calculado sozinho (`time_updated` da Steam contra a data do download em `appworkshop_108600.acf`, formato a conferir); sem botão. Reaproveita o cliente da Steam do E8-01; sem épico ainda, a detalhar com a F2 |
+| E13 · Desligamento automático         | DES-01 a DES-05: contagem sem jogadores, só com certeza, fora da janela do backup, autor "Sistema"; AutoShutdownCard                                                                                                                                                                   |
 
 ## 6. Fase 3 · Extras (épicos, detalhar depois)
 
@@ -280,7 +281,7 @@ entram quando valer a pena (por exemplo, com uma segunda pessoa desenvolvendo).
 | ------------------------------------------------------------ | ----------------------------------------------------- |
 | Tempos limite de "Falhou ao ligar" (PRD §16 #3)              | E5-08                                                 |
 | Biblioteca de gráficos                                       | E6-04                                                 |
-| Fase do "Verificar atualizações" (MOD-08)                    | E8-09                                                 |
+| Fase do "Verificar atualizações" (MOD-08)                    | Decidido: F2, aviso automático (PRD §16 #6)           |
 | Detecção de nova versão do jogo (PRD §16 #4)                 | E9-04                                                 |
 | Domínio (PRD §16 #11)                                        | E11-04                                                |
 | Prazos de retenção (PRD §16 #9): 90 dias, 20 cópias, 30 dias | confirmar antes do E6-02 e do E10-02                  |
