@@ -232,6 +232,7 @@ não repete isso. É `features/mods/api.ts`, não `features/mods/api/mods.api.ts
 nome do que fazem (`InstallModDialog.tsx`, `useInstallMod.ts`).
 
 **Por que separar `api.ts` e `hooks/`:**
+
 - `api.ts` tem só funções que fazem a requisição. Não usam React, então são testadas sozinhas.
 - `keys.ts` tem as chaves do cache, usadas pelos hooks e pelo SSE para atualizar a tela.
 - `hooks/` tem o que usa React: as consultas e mutações do TanStack Query (que chamam as funções do
@@ -265,16 +266,16 @@ flowchart LR
   changes --> files
 ```
 
-| Passo | Onde fica | O que faz |
-|---|---|---|
-| 1 | `packages/shared/src/api/mods.ts` | Define o formato do pedido e da resposta (Zod) |
-| 2 | `apps/api/src/core/ini`, `core/mod-order` | Regras puras: como as linhas `Mods=`, `WorkshopItems=` e `Map=` mudam |
-| 3 | `apps/api/src/modules/mods` + `modules/changes` | Caso de uso: valida, decide entre gravar agora e virar pendência |
-| 4 | `apps/api/src/platform/files` | Copia o arquivo e grava de forma atômica |
-| 5 | `apps/web/src/features/mods/api.ts` | Função que chama a API com o mesmo contrato (sem React, fácil de testar) |
-| 5b | `apps/web/src/features/mods/hooks/useInstallMod.ts` | Hook do TanStack Query: chama a função, mostra carregando e erro, atualiza o cache |
-| 6 | `apps/web/src/features/mods/components` | A tela, montada com os componentes de `shared/ui` |
-| 7 | `apps/web/src/features/mods/components/*.test.tsx` | A tela com a API simulada (MSW); o E2E com Playwright fica para a F3 (ADR-0013) |
+| Passo | Onde fica                                           | O que faz                                                                          |
+| ----- | --------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| 1     | `packages/shared/src/api/mods.ts`                   | Define o formato do pedido e da resposta (Zod)                                     |
+| 2     | `apps/api/src/core/ini`, `core/mod-order`           | Regras puras: como as linhas `Mods=`, `WorkshopItems=` e `Map=` mudam              |
+| 3     | `apps/api/src/modules/mods` + `modules/changes`     | Caso de uso: valida, decide entre gravar agora e virar pendência                   |
+| 4     | `apps/api/src/platform/files`                       | Copia o arquivo e grava de forma atômica                                           |
+| 5     | `apps/web/src/features/mods/api.ts`                 | Função que chama a API com o mesmo contrato (sem React, fácil de testar)           |
+| 5b    | `apps/web/src/features/mods/hooks/useInstallMod.ts` | Hook do TanStack Query: chama a função, mostra carregando e erro, atualiza o cache |
+| 6     | `apps/web/src/features/mods/components`             | A tela, montada com os componentes de `shared/ui`                                  |
+| 7     | `apps/web/src/features/mods/components/*.test.tsx`  | A tela com a API simulada (MSW); o E2E com Playwright fica para a F3 (ADR-0013)    |
 
 As tarefas do [backlog](backlog.md) seguem essa mesma ordem: contrato → back → front, cada
 passo com os seus testes.

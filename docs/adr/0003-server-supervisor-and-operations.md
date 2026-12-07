@@ -5,6 +5,7 @@
 **Decisores:** Mantenedores do projeto
 
 ## Contexto
+
 O servidor tem sete estados (PRD §6.2.3). Alguns vêm das ações do próprio dashboard (Desligando),
 outros do log (Atualizando, Ligando, Ligado), outros de tempos limite (Falhou ao ligar) e outros de
 coisas que acontecem sem o dashboard (Com problema, um "ligar" feito na VPS, o `unless-stopped` do
@@ -18,6 +19,7 @@ reinício da API no meio de uma operação perderia o acompanhamento dela, e a t
 última requisição supôs.
 
 ## Decisão
+
 1. **Supervisor**: um componente de vida longa na API que observa e é dono do estado do servidor.
    - Consulta o estado do contêiner no controller (~2 s) e acompanha o log durante a inicialização.
    - Passa as observações por uma **função pura** `proximo(estado, evento) → estado` em
@@ -40,41 +42,47 @@ reinício da API no meio de uma operação perderia o acompanhamento dela, e a t
 ## Opções consideradas
 
 ### Opção A: handlers sem estado chamando o controller
-| Dimensão | Avaliação |
-|-----------|------------|
-| Complexidade | Baixa no começo, alta depois |
-| Correção | Fraca: condições de corrida, acompanhamento perdido no reinício |
+
+| Dimensão     | Avaliação                                                       |
+| ------------ | --------------------------------------------------------------- |
+| Complexidade | Baixa no começo, alta depois                                    |
+| Correção     | Fraca: condições de corrida, acompanhamento perdido no reinício |
 
 **Prós:** o mínimo de código para começar.
 **Contras:** nenhuma fonte única de verdade para o estado; corridas entre usuários; nada para
 retomar.
 
 ### Opção B: supervisor + trava interna + operações persistidas (escolhida)
-| Dimensão | Avaliação |
-|-----------|------------|
-| Complexidade | Média |
-| Custo | Nenhum |
-| Correção | Forte para uma instância |
+
+| Dimensão      | Avaliação                                                                             |
+| ------------- | ------------------------------------------------------------------------------------- |
+| Complexidade  | Média                                                                                 |
+| Custo         | Nenhum                                                                                |
+| Correção      | Forte para uma instância                                                              |
 | Testabilidade | Alta: a função de estado é pura; o executor é testado com controller e relógio falsos |
 
 ### Opção C: fila de tarefas externa (BullMQ + Redis ou similar)
+
 **Prós:** novas tentativas, visibilidade, várias instâncias.
 **Contras:** mais um contêiner e mais memória numa VPS compartilhada; o problema é uma tarefa por
 vez numa máquina, que uma trava interna já resolve.
 
 ### Opção D: `flock` para a trava do backup
+
 **Prós:** o kernel libera a trava quando o dono morre.
 **Contras:** o Node não tem `flock` nativo; exigiria um módulo nativo. O `mkdir` é atômico,
 funciona no bind mount dos dois lados e é trivial em bash. A trava abandonada é tratada por tempo
 limite.
 
 ## Análise dos trade-offs
+
 A opção B exige algum desenho de início (a função de estado, a tabela de operações), mas todos os
 critérios de aceite mais críticos (§15, itens 4, 6, 7, 10 e 11) dependem de saber o estado real e
 de nunca rodar duas alterações ao mesmo tempo. Deduzir o estado do que é observado, e não do que foi
 pedido, é o que faz funcionar os casos "ligado fora do dashboard" e "Com problema".
 
 ## Consequências
+
 - Fica mais fácil: um único lugar para garantir "nada de gravar com o jogo ligado" e "nada durante
   o backup"; estado consistente entre abas e usuários via SSE.
 - Fica mais difícil: a função de estado e os leitores de log precisam de bons exemplos de logs reais.
@@ -82,6 +90,7 @@ pedido, é o que faz funcionar os casos "ligado fora do dashboard" e "Com proble
   cara.
 
 ## Itens de ação
+
 1. [ ] Reunir logs reais, sem dados sensíveis, de: inicialização normal, com atualização do jogo,
        com download de mod, falha ao ligar e desligamento.
 2. [ ] Implementar `core/server-state` e `core/log-markers` com esses exemplos.

@@ -5,6 +5,7 @@
 **Decisores:** Mantenedores do projeto
 
 ## Contexto
+
 Com o servidor ligado, as mudanças esperam o jogo desligar (PRD §7.1). O jogo reescreve o
 `district.ini` ao encerrar, e os administradores podem editá-lo na VPS, então o que foi guardado
 antes pode estar desatualizado na hora de aplicar (§7.3: reler, trocar só três linhas, nunca
@@ -13,8 +14,9 @@ regravar uma cópia antiga). As pendências têm autor, podem ser descartadas um
 arquivos (§6.2.3).
 
 ## Decisão
+
 - Uma pendência é uma **intenção**, não conteúdo de arquivo: `mod.install {workshopId, modIds,
-  map?}`, `mod.remove {workshopId}`, `sandbox.set {key, value, expectedPrevious}`.
+map?}`, `mod.remove {workshopId}`, `sandbox.set {key, value, expectedPrevious}`.
 - As mudanças pertencem a um **grupo de mudanças** (change set): o grupo aberto reúne as
   pendências; aplicar fecha o grupo e registra, para cada chave tocada, o valor que estava no
   arquivo logo antes da gravação (`previous`).
@@ -35,29 +37,34 @@ arquivos (§6.2.3).
 ## Opções consideradas
 
 ### Opção A: intenções em grupos de mudanças (escolhida)
-| Dimensão | Avaliação |
-|-----------|------------|
-| Complexidade | Média |
-| Segurança | Alta: sempre calculado sobre o arquivo como ele está agora |
-| Desfazer | Natural (intenções inversas) |
+
+| Dimensão     | Avaliação                                                  |
+| ------------ | ---------------------------------------------------------- |
+| Complexidade | Média                                                      |
+| Segurança    | Alta: sempre calculado sobre o arquivo como ele está agora |
+| Desfazer     | Natural (intenções inversas)                               |
 
 ### Opção B: guardar o arquivo inteiro desejado
+
 **Prós:** aplicar é trivial.
 **Contras:** grava uma cópia antiga por cima de um arquivo que o jogo ou um administrador
 alterou, exatamente o que a §7.3 proíbe.
 
 ### Opção C: guardar um diff/patch de texto
+
 **Prós:** genérico.
 **Contras:** o patch falha ou se aplica errado quando o arquivo mudou por baixo; mais difícil
 mostrar "quem mudou o quê" e descartar uma mudança só.
 
 ## Análise dos trade-offs
+
 Intenções carregam significado ("instalar X"): é o que a interface lista, o que a Atividade
 registra e o que pode ser descartado ou invertido. Elas são recalculadas sobre o arquivo atual,
 então não atropelam edições externas. O custo é que cada tipo de intenção precisa da sua própria
 lógica de aplicação, mas são só três, e essa lógica fica no `core/`, puro e fácil de testar.
 
 ## Consequências
+
 - Fica mais fácil: o alerta "Alterações pendentes", o descarte por autor, o desfazer, a detecção
   de conflitos.
 - Fica mais difícil: a ordem de dependências precisa ser recalculada a partir do arquivo atual a
@@ -66,6 +73,7 @@ lógica de aplicação, mas são só três, e essa lógica fica no `core/`, puro
   edições grandes.
 
 ## Itens de ação
+
 1. [ ] Modelar as tabelas `change_sets` e `changes`.
 2. [ ] Implementar aplicar e inverter para `mod.install` e `mod.remove` no `core/` (F1);
        `sandbox.set` na F2.
