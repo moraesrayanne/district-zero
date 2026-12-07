@@ -179,7 +179,26 @@ describe('loadConfig controller modes', () => {
     const env = { ...without(productionEnv, 'DZ_CONTROLLER_URL', 'DZ_CONTROLLER_SECRET') };
     const { config } = configOf({ ...env, NODE_ENV: 'test', DZ_CONTROLLER_MODE: 'simulated' });
 
-    expect(config.controller).toEqual({ mode: 'simulated' });
+    expect(config.controller).toEqual({ mode: 'simulated', scenario: 'normal' });
+  });
+
+  it('reads the simulator scenario in simulated mode', () => {
+    const { config } = configOf({ DZ_SIMULATOR_SCENARIO: 'start_fail' });
+
+    expect(config.controller).toEqual({ mode: 'simulated', scenario: 'start_fail' });
+  });
+
+  it('refuses an unknown scenario, listing the valid ones', () => {
+    expect(problemsOf({ DZ_SIMULATOR_SCENARIO: 'explode' })).toEqual([
+      'DZ_SIMULATOR_SCENARIO: valor inválido; use um de: normal, update, mod_download, start_fail, hang, mod_fail, crash',
+    ]);
+  });
+
+  it('ignores the scenario in real mode, even an invalid one', () => {
+    const { config, warnings } = configOf({ ...productionEnv, DZ_SIMULATOR_SCENARIO: 'explode' });
+
+    expect(warnings).toEqual([]);
+    expect(config.controller.mode).toBe('real');
   });
 });
 
@@ -192,7 +211,7 @@ describe('loadConfig outside production', () => {
     expect(config.port).toBe(3000);
     expect(config.logLevel).toBe('debug');
     expect(config.serverName).toBe('district');
-    expect(config.controller).toEqual({ mode: 'simulated' });
+    expect(config.controller).toEqual({ mode: 'simulated', scenario: 'normal' });
     for (const dir of Object.values(config.dirs)) {
       expect(path.isAbsolute(dir)).toBe(true);
       expect(dir).toContain(`${path.sep}.dev-data${path.sep}`);

@@ -35,6 +35,10 @@ const testRoutes: FastifyPluginCallbackZod = (app, _options, done) => {
     throw new AppError('WRITES_BLOCKED');
   });
 
+  app.get('/api/test/controller-down', () => {
+    throw new AppError('CONTROLLER_UNAVAILABLE');
+  });
+
   app.get('/api/test/boom', () => {
     throw new Error('database password is hunter2');
   });
@@ -191,6 +195,18 @@ describe('AppError', () => {
 
     expect(response.statusCode).toBe(423);
     expect(response.json()).toEqual({ code: 'WRITES_BLOCKED', message: 'WRITES_BLOCKED' });
+    await app.close();
+  });
+});
+
+describe('CONTROLLER_UNAVAILABLE', () => {
+  it('answers 503 in the standard format', async () => {
+    const { app } = buildTestApp();
+
+    const response = await app.inject({ method: 'GET', url: '/api/test/controller-down' });
+
+    expect(response.statusCode).toBe(503);
+    expectErrorBody(response.json(), 'CONTROLLER_UNAVAILABLE');
     await app.close();
   });
 });
