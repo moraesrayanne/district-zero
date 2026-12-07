@@ -16,9 +16,7 @@ const POLL_INTERVAL_MS = 5_000;
 async function isApiAvailable(signal: AbortSignal): Promise<boolean> {
   try {
     const response = await fetch("/api/health", { signal });
-    if (!response.ok) {
-      return false;
-    }
+    if (!response.ok) return false;
     return HealthResponse.safeParse(await response.json()).success;
   } catch {
     return false;
@@ -33,9 +31,8 @@ export function App() {
 
     const check = async () => {
       const available = await isApiAvailable(controller.signal);
-      if (!controller.signal.aborted) {
-        setApiState(available ? "available" : "unavailable");
-      }
+      if (controller.signal.aborted) return;
+      setApiState(available ? "available" : "unavailable");
     };
 
     void check();
