@@ -319,7 +319,8 @@ recusa gravações e o Painel mostra o motivo.
 
 - `web`: build do Vite copiado para uma imagem do Caddy (build em estágios).
 - `api` e `controller`: empacotados com o esbuild (um `build.mjs` curto em cada app) em um
-  arquivo cada; os módulos nativos (SQLite, argon2) ficam de fora e são instalados com
+  arquivo cada; o SQLite é o `node:sqlite` do próprio Node ([ADR-0008](adr/0008-sqlite-access-library.md)),
+  então o único módulo nativo (argon2) fica de fora e é instalado com
   `yarn workspaces focus --production`. O tsup ficou de fora porque deixou de ser mantido
   ativamente.
   Imagem base `node:<lts>-slim` (glibc, para evitar surpresas com módulos nativos no musl).
@@ -359,21 +360,21 @@ Podem mudar o desenho e devem ser conferidos antes ou durante as primeiras taref
 
 ## 12. Índice de decisões
 
-| ADR                                                  | Decisão                                                                                         | Status                                |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------- |
-| [0001](adr/0001-monorepo-yarn-workspaces.md)         | Monorepo com workspaces do Yarn 4, sem Turbo/Nx, pacotes internos usados direto do código-fonte | Aceito                                |
-| [0002](adr/0002-api-modular-monolith.md)             | API como monólito modular de instância única, com Clean Architecture enxuta                     | Aceito                                |
-| [0003](adr/0003-server-supervisor-and-operations.md) | Supervisor dentro da API + operações em fila e persistidas                                      | Aceito                                |
-| [0004](adr/0004-pending-changes-as-intents.md)       | Pendências salvas como intenções em grupos de mudanças                                          | Aceito                                |
-| [0005](adr/0005-rest-zod-contracts-and-sse.md)       | REST + contratos Zod compartilhados, SSE para tempo real                                        | Aceito                                |
-| [0006](adr/0006-minimal-docker-controller.md)        | Controller mínimo sobre a API do Docker, sem SDK                                                | Aceito                                |
-| [0007](adr/0007-frontend-spa-architecture.md)        | SPA organizada por funcionalidade, TanStack Query + SSE, sem store global                       | Aceito                                |
-| [0008](adr/0008-sqlite-access-library.md)            | Drizzle ORM sobre SQLite                                                                        | Aceito (a confirmar num teste rápido) |
-| [0009](adr/0009-fake-game-container.md)              | Contêiner de jogo falso para desenvolvimento e E2E                                              | Substituído pelo 0010                 |
-| [0010](adr/0010-environments-and-simulation.md)      | Ambientes (sem homologação na VPS), simulação por fronteira e janela de validação em produção   | Aceito                                |
-| [0011](adr/0011-shadcn-ui-tailwind.md)               | shadcn/ui + Tailwind CSS, com os tokens do design                                               | Aceito                                |
-| [0012](adr/0012-branches-and-releases.md)            | Fluxo de branches (`develop` → `main`), revisão por PR e releases                               | Aceito                                |
-| [0013](adr/0013-defer-e2e-tests.md)                  | Adiar os testes de ponta a ponta com Playwright para a F3                                       | Aceito                                |
+| ADR                                                  | Decisão                                                                                         | Status                |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------- | --------------------- |
+| [0001](adr/0001-monorepo-yarn-workspaces.md)         | Monorepo com workspaces do Yarn 4, sem Turbo/Nx, pacotes internos usados direto do código-fonte | Aceito                |
+| [0002](adr/0002-api-modular-monolith.md)             | API como monólito modular de instância única, com Clean Architecture enxuta                     | Aceito                |
+| [0003](adr/0003-server-supervisor-and-operations.md) | Supervisor dentro da API + operações em fila e persistidas                                      | Aceito                |
+| [0004](adr/0004-pending-changes-as-intents.md)       | Pendências salvas como intenções em grupos de mudanças                                          | Aceito                |
+| [0005](adr/0005-rest-zod-contracts-and-sse.md)       | REST + contratos Zod compartilhados, SSE para tempo real                                        | Aceito                |
+| [0006](adr/0006-minimal-docker-controller.md)        | Controller mínimo sobre a API do Docker, sem SDK                                                | Aceito                |
+| [0007](adr/0007-frontend-spa-architecture.md)        | SPA organizada por funcionalidade, TanStack Query + SSE, sem store global                       | Aceito                |
+| [0008](adr/0008-sqlite-access-library.md)            | Drizzle ORM sobre SQLite                                                                        | Aceito                |
+| [0009](adr/0009-fake-game-container.md)              | Contêiner de jogo falso para desenvolvimento e E2E                                              | Substituído pelo 0010 |
+| [0010](adr/0010-environments-and-simulation.md)      | Ambientes (sem homologação na VPS), simulação por fronteira e janela de validação em produção   | Aceito                |
+| [0011](adr/0011-shadcn-ui-tailwind.md)               | shadcn/ui + Tailwind CSS, com os tokens do design                                               | Aceito                |
+| [0012](adr/0012-branches-and-releases.md)            | Fluxo de branches (`develop` → `main`), revisão por PR e releases                               | Aceito                |
+| [0013](adr/0013-defer-e2e-tests.md)                  | Adiar os testes de ponta a ponta com Playwright para a F3                                       | Aceito                |
 
 Continuam em aberto no PRD (§16) e não são decididos aqui: proxy reverso compartilhado com outros
 serviços da VPS (#1: o dashboard sobe com o próprio Caddy; se o home lab for público, os dois passam

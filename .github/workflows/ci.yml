@@ -136,6 +136,31 @@ jobs:
           tags: dz-api
           cache-from: type=gha,scope=api
           cache-to: type=gha,mode=max,scope=api
+      # The image must open a WAL database with the Node built into it (ADR-0008), under the same
+      # restrictions the compose file applies: default user, read-only root, writable /tmp only.
+      - name: Check node:sqlite inside the api image
+        env:
+          SMOKE_SCRIPT: |
+            let warning;
+            process.on('warning', (w) => { warning = w; });
+            const { DatabaseSync } = require('node:sqlite');
+            const assert = require('node:assert/strict');
+            const db = new DatabaseSync('/tmp/smoke.db');
+            assert.equal(db.prepare('PRAGMA journal_mode = WAL').get().journal_mode, 'wal');
+            db.exec('CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT NOT NULL)');
+            db.prepare('INSERT INTO t (v) VALUES (?)').run('ok');
+            assert.equal(db.prepare('SELECT v FROM t').get().v, 'ok');
+            db.exec("VACUUM INTO '/tmp/copy.db'");
+            db.close();
+            const copy = new DatabaseSync('/tmp/copy.db', { readOnly: true });
+            assert.equal(copy.prepare('SELECT v FROM t').get().v, 'ok');
+            assert.equal(copy.prepare('PRAGMA integrity_check').get().integrity_check, 'ok');
+            copy.close();
+            setImmediate(() => {
+              assert.equal(warning, undefined, String(warning));
+              console.log('node:sqlite ok on ' + process.version);
+            });
+        run: docker run --rm --read-only --tmpfs /tmp --entrypoint node dz-api -e "$SMOKE_SCRIPT"
       - name: Build the controller image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
