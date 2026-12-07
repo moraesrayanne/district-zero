@@ -7,6 +7,8 @@ ENV LEFTHOOK=0
 
 COPY package.json yarn.lock .yarnrc.yml tsconfig.base.json ./
 COPY .yarn/releases .yarn/releases
+# node:26-slim ships no yarn (and no corepack): run the Yarn release versioned in the repo.
+RUN chmod +x .yarn/releases/yarn-*.cjs && ln -s /app/.yarn/releases/yarn-*.cjs /usr/local/bin/yarn
 COPY apps/web/package.json apps/web/
 COPY apps/api/package.json apps/api/
 COPY apps/controller/package.json apps/controller/
