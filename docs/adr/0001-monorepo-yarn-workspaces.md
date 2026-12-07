@@ -19,7 +19,7 @@ internos são consumidos.
   `yarn workspaces foreach --all --topological --parallel`.
 - **Pacotes internos consumidos direto do código-fonte TypeScript** (`exports` apontando para
   `src/*.ts`). O `@dz/shared` não tem etapa de build: o Vite o compila no bundle do web e o
-  tsup/esbuild o empacota na API e no controller.
+  esbuild o empacota na API e no controller.
 - Um `tsconfig.base.json` na raiz, em modo estrito; cada workspace roda `tsc --noEmit`.
 - Uma configuração do ESLint (flat config) e uma do Prettier na raiz.
 
@@ -62,7 +62,7 @@ Cache só compensa quando o CI é lento. Com quatro workspaces pequenos, o tempo
 economizaria é menor que o custo de configurá-lo. Consumir o `shared` direto do código-fonte evita
 o atrito mais comum em monorepos (esquecer de recompilar um pacote, `dist/` desatualizado no modo
 watch). O preço é que cada consumidor precisa de um bundler ou de um executor que entenda
-TypeScript: o Vite no web, o tsup no build e o `tsx` no desenvolvimento da API e do controller,
+TypeScript: o Vite no web, o esbuild no build e o `tsx` no desenvolvimento da API e do controller,
 que usaríamos de qualquer forma.
 
 ## Consequências
