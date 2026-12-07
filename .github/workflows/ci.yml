@@ -97,6 +97,8 @@ jobs:
       - run: yarn typecheck
       - run: yarn test
       - run: yarn build
+      # Needs the dist/ from the build above, so it does not run inside `yarn test`.
+      - run: yarn workspace @dz/web test:dist
 
   docker:
     name: docker

@@ -1,0 +1,129 @@
+@import 'tailwindcss';
+
+/*
+ * Design tokens (dark theme). Names follow the "Specs React + TS" page; the VALUES below are
+ * provisional (high-contrast dark theme) and must be checked against the Specs.
+ * Colors live only here: the rest of the code uses semantic classes (bg-surface-1, text-state-on).
+ */
+:root {
+  color-scheme: dark;
+
+  --dz-surface-0: #0b0e13;
+  --dz-surface-1: #12161d;
+  --dz-surface-2: #1a2029;
+  --dz-surface-3: #232b36;
+
+  --dz-border: #6b7788;
+  --dz-focus-ring: #7db4ff;
+
+  --dz-text-1: #f4f6f9;
+  --dz-text-2: #c0c8d4;
+  --dz-text-3: #9aa4b2;
+
+  --dz-accent: #5b9dff;
+  --dz-accent-fg: #08101c;
+
+  --dz-state-on: #4ade80;
+  --dz-state-off: #9aa4b2;
+  --dz-state-busy: #f2c94c;
+  --dz-state-failed: #ff7b7b;
+  --dz-mark-changed: #ff9f5a;
+
+  --dz-radius: 0.5rem;
+  --dz-space-page: 1.5rem;
+  --dz-space-card: 1rem;
+
+  --dz-font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --dz-font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+
+  /* Variables the shadcn components expect, pointing at the tokens above. */
+  --background: var(--dz-surface-0);
+  --foreground: var(--dz-text-1);
+  --card: var(--dz-surface-1);
+  --card-foreground: var(--dz-text-1);
+  --popover: var(--dz-surface-2);
+  --popover-foreground: var(--dz-text-1);
+  --primary: var(--dz-accent);
+  --primary-foreground: var(--dz-accent-fg);
+  --secondary: var(--dz-surface-3);
+  --secondary-foreground: var(--dz-text-1);
+  --muted: var(--dz-surface-2);
+  --muted-foreground: var(--dz-text-2);
+  --accent: var(--dz-surface-3);
+  --accent-foreground: var(--dz-text-1);
+  --destructive: var(--dz-state-failed);
+  --border: var(--dz-border);
+  --input: var(--dz-border);
+  --ring: var(--dz-focus-ring);
+  --radius: var(--dz-radius);
+}
+
+[data-theme='light'] {
+  /* Reserved for the light theme. */
+}
+
+@theme inline {
+  --color-surface-0: var(--dz-surface-0);
+  --color-surface-1: var(--dz-surface-1);
+  --color-surface-2: var(--dz-surface-2);
+  --color-surface-3: var(--dz-surface-3);
+  --color-line: var(--dz-border);
+  --color-focus: var(--dz-focus-ring);
+  --color-text-1: var(--dz-text-1);
+  --color-text-2: var(--dz-text-2);
+  --color-text-3: var(--dz-text-3);
+  --color-accent-solid: var(--dz-accent);
+  --color-accent-solid-fg: var(--dz-accent-fg);
+  --color-state-on: var(--dz-state-on);
+  --color-state-off: var(--dz-state-off);
+  --color-state-busy: var(--dz-state-busy);
+  --color-state-failed: var(--dz-state-failed);
+  --color-mark-changed: var(--dz-mark-changed);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --spacing-page: var(--dz-space-page);
+  --spacing-card: var(--dz-space-card);
+
+  --font-sans: var(--dz-font-sans);
+  --font-mono: var(--dz-font-mono);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--dz-font-sans);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
