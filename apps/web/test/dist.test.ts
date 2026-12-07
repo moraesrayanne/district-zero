@@ -21,6 +21,14 @@ const ALLOWED_URLS: { prefix: string; reason: string; exact?: boolean }[] = [
     reason: 'JSON Schema draft identifiers bundled with zod, never fetched',
   },
   {
+    prefix: 'http://[${',
+    reason: 'zod builds a URL from an IPv6 string only to check its format, never fetched',
+  },
+  {
+    prefix: '//i.test(',
+    reason: 'tail of a regex literal that matches "https://" in zod URL checks, not an address',
+  },
+  {
     prefix: 'http://localhost',
     exact: true,
     reason: 'dummy base the router gives new URL() to parse relative paths, never fetched',
