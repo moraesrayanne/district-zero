@@ -7,8 +7,10 @@ Com ele, quem administra o jogo consegue ligar, desligar e acompanhar o servidor
 configurar o mundo **sem precisar de acesso SSH à VPS**. Toda ação fica registrada: quem fez, o quê
 e quando.
 
-> **Situação:** em planejamento. A documentação e o design estão prontos; o código começa na fase
-> F0 (configuração do repositório).
+> [!NOTE]
+> **Situação:** fase F0 (fundação do repositório). Hoje o front-end mostra uma página provisória
+> com o estado da API, e a API responde só a `GET /api/health`. As funcionalidades do painel
+> chegam nas fases seguintes, na ordem do [backlog](docs/backlog.md).
 
 ## O que o painel faz
 
@@ -31,6 +33,63 @@ e quando.
 | Contratos (`packages/shared`)  | esquemas Zod usados pelo front e pela API                     |
 | Infra                          | Docker Compose, Caddy (HTTPS)                                 |
 
+As tecnologias de front-end e de dados acima são as decididas na arquitetura. Algumas ainda
+entram no código ao longo da F0 e da F1.
+
+## Como rodar
+
+### Requisitos
+
+- **Node.js** na versão do arquivo [`.nvmrc`](.nvmrc) (hoje 26). Com `nvm` ou `fnm`, rode
+  `nvm use` ou `fnm use` na pasta do projeto.
+- **Git**.
+
+Não é preciso instalar o Yarn: a versão 4 vem dentro do repositório (`.yarn/releases`) e é usada
+pelo comando `yarn`. Se o seu `yarn` global for da versão 1, ele repassa para a versão do projeto.
+Se o comando `yarn` não existir, instale-o uma vez com `npm install --global yarn`.
+
+### Passo a passo
+
+```powershell
+git clone https://github.com/moraesrayanne/district-zero.git
+cd district-zero
+yarn install
+yarn dev
+```
+
+O `yarn install` também instala os [hooks locais](CONTRIBUTING.md#hooks-locais) do Git.
+
+O `yarn dev` sobe, juntos:
+
+- a **API** em `http://127.0.0.1:3000`;
+- o **front-end** em `http://localhost:5173`, que repassa `/api` para a API.
+
+Abra `http://localhost:5173`: você vê a página provisória, com a linha **API: disponível** quando
+a API responde. Para parar, use `Ctrl+C`.
+
+> [!NOTE]
+> O controller (`apps/controller`) não sobe no `yarn dev`: ele só fala com o Docker e ainda não
+> tem funcionalidade. O desenvolvimento local usa um jogo simulado
+> ([ADR-0010](docs/adr/0010-environments-and-simulation.md)), então nada aqui toca a VPS.
+
+## Scripts
+
+Todos rodam na raiz do repositório e passam por todos os workspaces (`apps/*` e `packages/*`),
+quando faz sentido.
+
+| Script               | O que faz                                                           |
+| -------------------- | ------------------------------------------------------------------- |
+| `yarn dev`           | Sobe a API e o front-end com recarga automática.                    |
+| `yarn lint`          | ESLint (inclui as fronteiras de arquitetura) e `prettier --check`.  |
+| `yarn typecheck`     | Confere os tipos (TypeScript estrito) em todos os workspaces.       |
+| `yarn test`          | Roda os testes (Vitest) em todos os workspaces.                     |
+| `yarn test:coverage` | Roda os testes com relatório de cobertura.                          |
+| `yarn build`         | Gera a versão de produção de cada workspace (`dist/`).              |
+| `yarn format`        | Formata os arquivos com o Prettier. `yarn format:check` só confere. |
+
+O CI roda `lint`, `typecheck`, `test` e `build` em todo pull request. Rodar os quatro antes de
+abrir o PR evita surpresa.
+
 ## Documentação
 
 - [PRD](docs/prd-dashboard.md): o que o produto faz e por quê.
@@ -41,9 +100,14 @@ e quando.
 ## Como contribuir
 
 Todo trabalho entra por **pull request para a branch `develop`**, revisado no GitHub. A `main` só
-recebe releases. Commits em inglês, no padrão Conventional Commits. Detalhes no
-[ADR-0012](docs/adr/0012-branches-and-releases.md).
+recebe releases. Commits em inglês, no padrão Conventional Commits. O passo a passo completo está no
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Segurança
+
+Encontrou uma vulnerabilidade? **Não abra uma issue pública.** Veja a
+[política de segurança](SECURITY.md).
 
 ## Licença
 
-MIT.
+[MIT](LICENSE).
