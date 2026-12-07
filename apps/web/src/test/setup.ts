@@ -17,4 +17,7 @@ declare module 'vitest' {
   interface AsymmetricMatchersContaining extends AxeMatchers {}
 }
 
+// jsdom does not implement it, and the router calls it after each navigation.
+window.scrollTo = () => undefined;
+
 afterEach(cleanup);

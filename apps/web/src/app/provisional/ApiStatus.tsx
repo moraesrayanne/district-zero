@@ -1,8 +1,6 @@
 import { HealthResponse } from '@dz/shared';
 import { useEffect, useState } from 'react';
 
-import { TokenPreview } from './TokenPreview';
-
 type ApiState = 'checking' | 'available' | 'unavailable';
 
 const LABELS: Record<ApiState, string> = {
@@ -29,7 +27,7 @@ async function isApiAvailable(signal: AbortSignal): Promise<boolean> {
   }
 }
 
-export function App() {
+export function ApiStatus() {
   const [apiState, setApiState] = useState<ApiState>('checking');
 
   useEffect(() => {
@@ -51,16 +49,12 @@ export function App() {
   }, []);
 
   return (
-    <main className="mx-auto max-w-3xl space-y-page p-page">
-      <h1 className="text-2xl font-semibold">District Zero</h1>
-      <p
-        role="status"
-        className={`flex w-fit items-center gap-2 rounded-md border bg-surface-1 p-card ${STATE_CLASSES[apiState]}`}
-      >
-        <span aria-hidden className="size-2 rounded-full bg-current" />
-        API: {LABELS[apiState]}
-      </p>
-      <TokenPreview />
-    </main>
+    <p
+      role="status"
+      className={`flex w-fit items-center gap-2 rounded-md border bg-surface-1 p-card ${STATE_CLASSES[apiState]}`}
+    >
+      <span aria-hidden className="size-2 rounded-full bg-current" />
+      API: {LABELS[apiState]}
+    </p>
   );
 }
