@@ -18,12 +18,15 @@ Docker numa VPS. Repositório **público**.
 O design está num projeto do Claude Design (link com a mantenedora). A página "Specs React + TS"
 define tokens, componentes, máquina de estados e rotas.
 
-## Estado atual (2026-12-06)
+## Estado atual (2026-12-07)
 - PRD, arquitetura e ADRs 0001 a 0012 aceitos (o 0009 foi substituído pelo 0010).
 - Design pronto.
 - **Backlog aprovado** (2026-12-06).
-- Próximo passo: criar labels, milestones e o Project → escrever e criar as issues, um épico por
-  vez, com o "ok" da mantenedora antes de cada um → começar a F0.
+- **Todas as issues do backlog existem no GitHub** (2026-12-07): F0 e E1 a E11 com épico e
+  tarefas (sub-issues); E12 a E15 só como épicos, a detalhar antes de cada fase. Várias issues
+  novas têm "Decisões em aberto" com recomendação, para a mantenedora confirmar.
+- F0-01, F0-02 e F0-03 concluídas.
+- Próximo passo: seguir a F0 a partir da F0-04 (#7).
 
 ## Idiomas
 - Interface e documentação (README, CONTRIBUTING, PRD, arquitetura, ADRs, backlog, issues) em
