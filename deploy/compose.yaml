@@ -57,6 +57,9 @@ services:
       DZ_CONTROLLER_URL: http://controller:3001
       DZ_CONTROLLER_SECRET: ${DZ_CONTROLLER_SECRET:?Set DZ_CONTROLLER_SECRET in deploy/.env (see deploy/.env.example)}
     networks: [edge, control]
+    # The database (and its -wal/-shm files and the pre-migration copies) lives only in this volume.
+    volumes:
+      - dz-data:/dz/data
     mem_limit: 256m
     cpus: 0.5
     tmpfs: [/tmp]
@@ -92,6 +95,9 @@ services:
       interval: 10s
       timeout: 3s
       retries: 5
+
+volumes:
+  dz-data: {}
 
 networks:
   edge: {}

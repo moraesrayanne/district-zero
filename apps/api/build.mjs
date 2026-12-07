@@ -1,3 +1,4 @@
+import { cp, rm } from 'node:fs/promises';
 import { build } from 'esbuild';
 
 await build({
@@ -14,3 +15,8 @@ await build({
   },
   logLevel: 'info',
 });
+
+// The bundle has no SQL files in it, so the migrations travel beside it (dist/migrations), where
+// platform/db looks for them relative to the running file.
+await rm('dist/migrations', { recursive: true, force: true });
+await cp('src/platform/db/migrations', 'dist/migrations', { recursive: true });
