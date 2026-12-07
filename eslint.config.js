@@ -101,6 +101,37 @@ const boundaryPolicies = [
   },
 ];
 
+const CONTROLLER_CONNECTION_MESSAGE =
+  'The controller opens no connection besides the Docker requests of docker-client.ts';
+
+const CONTROLLER_FORBIDDEN_MODULES = {
+  group: [
+    'child_process',
+    'fs',
+    'fs/*',
+    'net',
+    'dgram',
+    'worker_threads',
+    'https',
+    'http2',
+    'tls',
+    'cluster',
+  ].flatMap((name) => [name, `node:${name}`]),
+  message: 'The controller reads no files, runs no programs and opens no connections (ADR-0006)',
+};
+
+const CONTROLLER_HTTP_CLIENT = {
+  group: ['http', 'node:http'],
+  importNames: ['request', 'get', 'ClientRequest'],
+  message: CONTROLLER_CONNECTION_MESSAGE,
+};
+
+// `import * as http from 'node:http'` followed by `http.request(...)`.
+const CONTROLLER_HTTP_CLIENT_CALL = {
+  selector: "MemberExpression[object.name='http'][property.name=/^(request|get|ClientRequest)$/]",
+  message: CONTROLLER_CONNECTION_MESSAGE,
+};
+
 export default defineConfig(
   globalIgnores([
     '**/dist/',
@@ -146,6 +177,33 @@ export default defineConfig(
             'Read the configuration from platform/config/ (the only place that reads process.env)',
         },
       ],
+    },
+  },
+
+  {
+    // The controller holds the power of root over the Docker socket (ADR-0006): it reads no files
+    // and opens no connection besides the Docker requests of docker-client.ts. Tests are exempt.
+    files: ['apps/controller/src/**/*.ts'],
+    ignores: ['apps/controller/src/**/*.test.ts', 'apps/controller/src/test-support/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [CONTROLLER_FORBIDDEN_MODULES, CONTROLLER_HTTP_CLIENT] },
+      ],
+      'no-restricted-syntax': ['error', CONTROLLER_HTTP_CLIENT_CALL],
+      'no-restricted-globals': [
+        'error',
+        { name: 'fetch', message: CONTROLLER_CONNECTION_MESSAGE },
+        { name: 'WebSocket', message: CONTROLLER_CONNECTION_MESSAGE },
+      ],
+    },
+  },
+
+  {
+    files: ['apps/controller/src/docker-client.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [CONTROLLER_FORBIDDEN_MODULES] }],
+      'no-restricted-syntax': 'off',
     },
   },
 

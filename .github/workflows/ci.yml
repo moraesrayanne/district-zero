@@ -25,6 +25,7 @@ jobs:
       pull-requests: read
     outputs:
       code: ${{ steps.filter.outputs.code }}
+      controller: ${{ steps.controller.outputs.controller }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,6 +41,16 @@ jobs:
               - '!**/*.md'
               - '!LICENSE'
               - '!.github/ISSUE_TEMPLATE/**'
+      # Its own step: `every` above would ask a file to match all the patterns of a filter.
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: controller
+        with:
+          filters: |
+            controller:
+              - 'apps/controller/**'
+              - 'packages/shared/src/controller/**'
+              - 'yarn.lock'
+              - '.github/workflows/ci.yml'
 
   pr-title:
     name: pr-title
@@ -225,10 +236,37 @@ jobs:
         if: always()
         run: docker compose -f deploy/compose.yaml down --volumes
 
+  # Runs the controller against the Docker of the runner, with throwaway busybox containers
+  # (ADR-0010). It does not use the repository secrets.
+  controller-docker:
+    name: controller-docker
+    needs: changes
+    if: needs.changes.outputs.controller == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+      - run: yarn install --immutable
+      - run: yarn workspace @dz/controller test:docker
+      - name: Check that no test container is left
+        run: |
+          left="$(docker ps --all --quiet --filter 'name=dz-test-')"
+          if [ -n "$left" ]; then
+            docker ps --all --filter 'name=dz-test-'
+            echo "Test containers were left behind."
+            exit 1
+          fi
+
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, pr-title, gitleaks, quality, docker]
+    needs: [changes, pr-title, gitleaks, quality, docker, controller-docker]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
