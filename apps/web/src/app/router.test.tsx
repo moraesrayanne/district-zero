@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { configureAxe } from 'vitest-axe';
 
+import { installMatchMedia } from '@/test/match-media';
 import { renderApp } from '@/test/render-app';
 
 // jsdom computes no colors, so the contrast rule can only produce noise; theme.test.ts covers it.
@@ -54,16 +55,17 @@ describe('SideNav', () => {
     expect(within(nav).getByRole('link', { name: 'Conta' })).not.toHaveAttribute('aria-current');
   });
 
-  it('hides the desktop-only areas below 768 px with CSS only', async () => {
+  it('leaves the desktop-only areas out of the menu below 768 px', async () => {
+    installMatchMedia(375);
     await renderApp('/');
 
     const nav = screen.getByRole('navigation', { name: 'Principal' });
-    const hiddenOnPhone = within(nav)
-      .getAllByRole('listitem')
-      .filter((item) => item.classList.contains('max-md:hidden'))
-      .map((item) => item.textContent);
 
-    expect(hiddenOnPhone).toEqual(['Mods', 'Atividade', 'Conta']);
+    expect(
+      within(nav)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Painel']);
   });
 });
 

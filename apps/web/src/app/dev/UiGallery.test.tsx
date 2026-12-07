@@ -12,8 +12,13 @@ describe('UI gallery (/dev/ui)', () => {
   it('shows every primitive in development', async () => {
     await renderApp('/dev/ui');
 
+    // The gallery is a lazy chunk: under the load of the whole suite 1 s is not always enough.
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Galeria de primitivos' }),
+      await screen.findByRole(
+        'heading',
+        { level: 1, name: 'Galeria de primitivos' },
+        { timeout: 5_000 },
+      ),
     ).toBeInTheDocument();
     const sections = screen
       .getAllByRole('heading', { level: 2 })

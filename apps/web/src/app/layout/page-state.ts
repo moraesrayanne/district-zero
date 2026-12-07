@@ -12,6 +12,12 @@ export function useLayoutName(): LayoutName {
   });
 }
 
+export function useIsDesktopOnlyRoute(): boolean {
+  return useRouterState({
+    select: (state) => state.matches.some((match) => match.staticData.desktopOnly),
+  });
+}
+
 // The deepest match decides. An address no route matches leaves only the root match, and a failed
 // match has no title of its own.
 function usePageTitle(): string | undefined {

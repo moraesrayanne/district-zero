@@ -1,13 +1,16 @@
 import { createRouter, type RouterHistory } from '@tanstack/react-router';
 
+import { sessionStub } from './guards/session-stub';
+import type { SessionSource } from './guards/session';
 import { NotFoundPage } from './layout/NotFoundPage';
 import { RouteError } from './layout/RouteError';
 import { routeTree } from '../routeTree.gen';
 
-export function createAppRouter(history?: RouterHistory) {
+export function createAppRouter(history?: RouterHistory, session: SessionSource = sessionStub) {
   return createRouter({
     routeTree,
     history,
+    context: { session },
     defaultNotFoundComponent: NotFoundPage,
     defaultErrorComponent: RouteError,
   });
@@ -23,7 +26,8 @@ declare module '@tanstack/react-router' {
   interface StaticDataRouteOption {
     // Page title: heading, menu label and document.title (as "<title> · District Zero").
     title: string;
-    // Areas that are unavailable below 768 px: hidden from the menu there, and (E2-04) guarded.
+    // Areas that are unavailable below 768 px: left out of the menu there, and the shell shows
+    // DesktopOnlyNotice in place of the screen.
     desktopOnly: boolean;
     // "bare" is the layout without the menu, for login and first access.
     layout: 'app' | 'bare';

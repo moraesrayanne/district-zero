@@ -1,8 +1,10 @@
 import '@testing-library/jest-dom/vitest';
 
 import { cleanup } from '@testing-library/react';
-import { afterEach, expect } from 'vitest';
+import { afterEach, beforeEach, expect } from 'vitest';
 import * as axeMatchers from 'vitest-axe/matchers';
+
+import { installMatchMedia } from './match-media';
 
 expect.extend(axeMatchers);
 
@@ -37,5 +39,10 @@ addIfMissing(Element.prototype, 'setPointerCapture', () => undefined);
 addIfMissing(Element.prototype, 'releasePointerCapture', () => undefined);
 addIfMissing(Element.prototype, 'scrollIntoView', () => undefined);
 addIfMissing(document, 'elementFromPoint', () => null);
+
+// jsdom has no matchMedia. Every test starts on a computer-sized screen.
+beforeEach(() => {
+  installMatchMedia(1280);
+});
 
 afterEach(cleanup);

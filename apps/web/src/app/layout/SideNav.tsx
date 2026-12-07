@@ -1,6 +1,8 @@
 import { Link, useRouter } from '@tanstack/react-router';
 import { History, LayoutDashboard, Puzzle, UserRound } from 'lucide-react';
 
+import { useIsMobile } from '@/shared/hooks/useIsMobile';
+
 import { APP_NAME } from './page-titles';
 
 const NAV_ITEMS = [
@@ -11,8 +13,10 @@ const NAV_ITEMS = [
 ] as const;
 
 // Labels and the desktop-only flag come from each route's staticData, so they live in one place.
+// Below 768 px the desktop-only areas are left out of the menu (and of the accessibility tree).
 export function SideNav() {
   const router = useRouter();
+  const isMobile = useIsMobile();
 
   return (
     <nav
@@ -23,8 +27,9 @@ export function SideNav() {
       <ul className="flex gap-1 md:flex-col">
         {NAV_ITEMS.map(({ to, icon: Icon }) => {
           const data = router.routesByPath[to].options.staticData;
+          if (isMobile && data?.desktopOnly) return null;
           return (
-            <li key={to} className={data?.desktopOnly ? 'max-md:hidden' : undefined}>
+            <li key={to}>
               <Link
                 to={to}
                 activeOptions={{ exact: to === '/' }}
