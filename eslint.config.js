@@ -218,6 +218,29 @@ export default defineConfig(
   },
 
   {
+    // The simulated API belongs to the tests: it must never reach the production bundle (ADR-0010).
+    files: ['apps/web/src/**/*.{ts,tsx}'],
+    ignores: ['apps/web/src/**/*.test.{ts,tsx}', 'apps/web/src/test/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@/test', '@/test/**', '**/test', '**/test/**'],
+              message: 'Only test files may import src/test/ (it holds the MSW handlers)',
+            },
+            {
+              group: ['msw', 'msw/*', 'eventsource'],
+              message: 'msw and eventsource are for tests only',
+            },
+          ],
+        },
+      ],
+    },
+  },
+
+  {
     // A route file exports its `Route`, not a component; the router plugin splits the component
     // out of it, so Fast Refresh does not depend on this file's exports.
     files: ['apps/web/src/routes/**/*.tsx'],
