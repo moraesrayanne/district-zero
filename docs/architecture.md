@@ -315,8 +315,10 @@ recusa gravações e o Painel mostra o motivo.
 ## 10. Build e publicação
 
 - `web`: build do Vite copiado para uma imagem do Caddy (build em estágios).
-- `api` e `controller`: empacotados com tsup/esbuild em um arquivo cada; os módulos nativos
-  (SQLite, argon2) ficam de fora e são instalados com `yarn workspaces focus --production`.
+- `api` e `controller`: empacotados com o esbuild (um `build.mjs` curto em cada app) em um
+  arquivo cada; os módulos nativos (SQLite, argon2) ficam de fora e são instalados com
+  `yarn workspaces focus --production`. O tsup ficou de fora porque deixou de ser mantido
+  ativamente.
   Imagem base `node:<lts>-slim` (glibc, para evitar surpresas com módulos nativos no musl).
 - Publicação manual, sempre de uma tag da `main` (§12, [ADR-0012](adr/0012-branches-and-releases.md)):
   `git checkout vX.Y.Z && docker compose -f deploy/compose.yaml up -d --build`.

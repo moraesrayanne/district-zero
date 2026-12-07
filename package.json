@@ -14,7 +14,12 @@
     "typecheck": "yarn workspaces foreach --all --topological --parallel run typecheck",
     "test": "yarn workspaces foreach --all --topological --parallel run test",
     "build": "yarn workspaces foreach --all --topological --parallel run build",
-    "dev": "yarn workspaces foreach --all --parallel --interlaced --jobs unlimited run dev"
+    "dev": "yarn workspaces foreach --all --parallel --interlaced --jobs unlimited --include @dz/api --include @dz/web run dev"
   },
-  "packageManager": "yarn@4.19.0"
+  "packageManager": "yarn@4.19.0",
+  "dependenciesMeta": {
+    "esbuild": {
+      "built": false
+    }
+  }
 }
