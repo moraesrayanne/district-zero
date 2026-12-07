@@ -128,6 +128,22 @@ export default defineConfig(
   },
 
   {
+    files: ['apps/api/src/**/*.ts'],
+    ignores: ['apps/api/src/platform/config/**'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        {
+          object: 'process',
+          property: 'env',
+          message:
+            'Read the configuration from platform/config/ (the only place that reads process.env)',
+        },
+      ],
+    },
+  },
+
+  {
     files: ['apps/web/**/*.{ts,tsx}'],
     extends: [
       reactHooks.configs.flat['recommended-latest'],

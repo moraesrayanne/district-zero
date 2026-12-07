@@ -43,6 +43,19 @@ services:
     image: dz-api
     environment:
       PORT: '3000'
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Provisional paths: the volumes behind them come with E11-02.
+      DZ_DATA_DIR: /dz/data
+      DZ_SERVER_DIR: /dz/server
+      DZ_LOGS_DIR: /dz/logs
+      DZ_WORKSHOP_DIR: /dz/workshop
+      DZ_STEAMAPPS_DIR: /dz/steamapps
+      DZ_RUN_DIR: /dz/run
+      DZ_SERVER_NAME: ${DZ_SERVER_NAME:-district}
+      # The image sets NODE_ENV=production, which refuses the simulator.
+      DZ_CONTROLLER_MODE: real
+      DZ_CONTROLLER_URL: http://controller:3001
+      DZ_CONTROLLER_SECRET: ${DZ_CONTROLLER_SECRET:?Set DZ_CONTROLLER_SECRET in deploy/.env (see deploy/.env.example)}
     networks: [edge, control]
     mem_limit: 256m
     cpus: 0.5

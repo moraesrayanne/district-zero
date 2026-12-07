@@ -1,12 +1,14 @@
 import { buildApp } from './app/http';
+import { loadConfigOrExit } from './platform/config';
 
-const port = Number(process.env.PORT ?? 3000);
-const host = process.env.HOST ?? '0.0.0.0';
+const { config, warnings } = loadConfigOrExit();
 
-const app = buildApp({ logger: true });
+const app = buildApp({ logger: { level: config.logLevel } });
+
+for (const warning of warnings) app.log.warn(warning);
 
 try {
-  await app.listen({ port, host });
+  await app.listen({ port: config.port, host: config.host });
 } catch (error) {
   app.log.error(error);
   process.exit(1);

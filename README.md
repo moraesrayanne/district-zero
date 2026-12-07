@@ -67,6 +67,10 @@ O `yarn dev` sobe, juntos:
 Abra `http://localhost:5173`: você vê a página provisória, com a linha **API: disponível** quando
 a API responde. Para parar, use `Ctrl+C`.
 
+A API valida a configuração ao iniciar. Sem nenhum arquivo `.env`, o `yarn dev` usa os padrões de
+desenvolvimento: o simulador e pastas de exemplo em `apps/api/.dev-data/`. Para mudar algo, crie
+`apps/api/.env` (o Git ignora). Se faltar ou sobrar algo, a API lista todos os problemas e não sobe.
+
 > [!NOTE]
 > O controller (`apps/controller`) não sobe no `yarn dev`: ele só fala com o Docker e ainda não
 > tem funcionalidade. O desenvolvimento local usa um jogo simulado
@@ -80,10 +84,17 @@ sem domínio, e o controller ainda não tem acesso ao socket do Docker.
 
 ```powershell
 Copy-Item deploy/.env.example deploy/.env
+```
+
+Edite `deploy/.env` e troque `DZ_CONTROLLER_SECRET` por um segredo novo de pelo menos 32
+caracteres; o `.env.example` mostra como gerar. Enquanto o valor de exemplo continuar lá, a API
+recusa subir e o log diz o motivo. Depois, suba tudo:
+
+```powershell
 docker compose -f deploy/compose.yaml up --build
 ```
 
-Com o padrão do `.env.example`, abra `http://localhost:8080` (a página provisória) e confira
+Com a porta padrão do `.env.example`, abra `http://localhost:8080` (a página provisória) e confira
 `http://localhost:8080/api/health`, que responde `{"status":"ok"}`. Só o Caddy publica uma porta no
 seu computador; para mudá-la, edite `DZ_HTTP_PORT` em `deploy/.env`. Para parar, use `Ctrl+C` e
 depois `docker compose -f deploy/compose.yaml down`.

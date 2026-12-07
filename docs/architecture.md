@@ -264,18 +264,18 @@ apps/web/src/
 
 ## 8. Temas transversais
 
-| Tema                              | Abordagem                                                                                                                                                                        |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sessões                           | Token aleatório opaco em cookie `Secure; HttpOnly; SameSite=Strict`; só o hash é guardado. Expira após 30 dias sem uso (AUT-06).                                                 |
-| CSRF                              | `SameSite=Strict` mais conferência dos cabeçalhos `Origin`/`Sec-Fetch-Site` em toda requisição que não seja GET, só com corpo JSON.                                              |
-| Senha em ações sensíveis (AUT-07) | Os endpoints sensíveis recebem a senha no corpo da requisição. Não há estado de "sessão elevada" para gerenciar.                                                                 |
-| Força bruta                       | Contadores de bloqueio salvos por usuário (sobrevivem a reinícios), mais `@fastify/rate-limit` por IP.                                                                           |
-| TOTP                              | Segredo cifrado no banco com uma chave do ambiente, para que um vazamento do backup do banco não o exponha; o último passo de tempo aceito é guardado para recusar reuso.        |
-| Segurança dos arquivos            | Acesso restrito às pastas montadas, gravação atômica (arquivo temporário + fsync + rename na mesma pasta), cópia antes de gravar, validação antes de gravar.                     |
-| Trava do backup                   | Diretório de trava criado com `mkdir` (operação atômica) em `run/`, com dono e horário, usado do mesmo jeito pelo bash e pelo Node; considerado abandonado após um tempo limite. |
-| Horário                           | UTC no banco; `America/Sao_Paulo` na interface e no cálculo da janela das 03:00.                                                                                                 |
-| Logs da aplicação                 | JSON estruturado (pino, que o Fastify já usa), ocultando cookies, senhas e o conteúdo do `.ini`.                                                                                 |
-| Configuração                      | Um único objeto de configuração validado com Zod a partir das variáveis de ambiente; o processo não sobe se faltar alguma.                                                       |
+| Tema                              | Abordagem                                                                                                                                                                                                                                                                                         |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sessões                           | Token aleatório opaco em cookie `Secure; HttpOnly; SameSite=Strict`; só o hash é guardado. Expira após 30 dias sem uso (AUT-06).                                                                                                                                                                  |
+| CSRF                              | `SameSite=Strict` mais conferência dos cabeçalhos `Origin`/`Sec-Fetch-Site` em toda requisição que não seja GET, só com corpo JSON.                                                                                                                                                               |
+| Senha em ações sensíveis (AUT-07) | Os endpoints sensíveis recebem a senha no corpo da requisição. Não há estado de "sessão elevada" para gerenciar.                                                                                                                                                                                  |
+| Força bruta                       | Contadores de bloqueio salvos por usuário (sobrevivem a reinícios), mais `@fastify/rate-limit` por IP.                                                                                                                                                                                            |
+| TOTP                              | Segredo cifrado no banco com uma chave do ambiente, para que um vazamento do backup do banco não o exponha; o último passo de tempo aceito é guardado para recusar reuso.                                                                                                                         |
+| Segurança dos arquivos            | Acesso restrito às pastas montadas, gravação atômica (arquivo temporário + fsync + rename na mesma pasta), cópia antes de gravar, validação antes de gravar.                                                                                                                                      |
+| Trava do backup                   | Diretório de trava criado com `mkdir` (operação atômica) em `run/`, com dono e horário, usado do mesmo jeito pelo bash e pelo Node; considerado abandonado após um tempo limite.                                                                                                                  |
+| Horário                           | UTC no banco; `America/Sao_Paulo` na interface e no cálculo da janela das 03:00.                                                                                                                                                                                                                  |
+| Logs da aplicação                 | JSON estruturado (pino, que o Fastify já usa), ocultando cookies, senhas e o conteúdo do `.ini`.                                                                                                                                                                                                  |
+| Configuração                      | Um único objeto de configuração validado com Zod a partir das variáveis de ambiente; o processo não sobe se faltar alguma. As variáveis do projeto levam o prefixo `DZ_` (exceto `NODE_ENV`, `HOST`, `PORT` e `LOG_LEVEL`) e só `platform/config/` lê `process.env`, garantido por regra de lint. |
 
 ## 9. Ambientes, testes e desenvolvimento local
 
@@ -304,7 +304,7 @@ Não existe ambiente na VPS além da produção.
 | Acessibilidade  | axe nos testes de componente                                                                                                                            | Vitest + vitest-axe                                        |
 | Ponta a ponta   | navegador + API com o simulador                                                                                                                         | adiado para a F3 ([ADR-0013](adr/0013-defer-e2e-tests.md)) |
 
-`yarn dev` roda o Vite e a API em modo watch com o simulador (`CONTROLLER_MODE=simulated`) e uma
+`yarn dev` roda o Vite e a API em modo watch com o simulador (`DZ_CONTROLLER_MODE=simulated`) e uma
 pasta local com arquivos de exemplo. Ninguém precisa do jogo para trabalhar no dia a dia. O
 simulador é recusado pela configuração em produção, e o Painel mostra uma faixa "Simulação"
 sempre que ele está ativo.

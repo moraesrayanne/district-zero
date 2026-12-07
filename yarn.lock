@@ -478,6 +478,7 @@ __metadata:
     tsx: "npm:^4.23.15"
     typescript: "npm:~6.0.3"
     vitest: "npm:^5.1.2"
+    zod: "npm:^4.6.7"
   languageName: unknown
   linkType: soft
 
