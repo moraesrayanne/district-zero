@@ -82,6 +82,8 @@ services:
     environment:
       PORT: '3001'
       DZ_CONTROLLER_SECRET: ${DZ_CONTROLLER_SECRET:?Set DZ_CONTROLLER_SECRET in deploy/.env (see deploy/.env.example)}
+      # The only container the controller can act on. The socket mount comes with E4-05.
+      DZ_GAME_CONTAINER: district-zero
     networks: [control]
     mem_limit: 64m
     cpus: 0.25

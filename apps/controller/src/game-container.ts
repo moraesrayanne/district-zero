@@ -26,19 +26,3 @@ export class ContainerError extends Error {
     this.code = code;
   }
 }
-
-function unavailable(): ContainerError {
-  return new ContainerError('DOCKER_UNAVAILABLE', 'the Docker client is not wired yet');
-}
-
-// Placeholder until the Docker client lands (E4-03).
-export const unavailableContainer: GameContainer = {
-  inspect: () => Promise.reject(unavailable()),
-  stats: () => Promise.reject(unavailable()),
-  start: () => Promise.reject(unavailable()),
-  stop: () => Promise.reject(unavailable()),
-  restart: () => Promise.reject(unavailable()),
-  logs: () => {
-    throw unavailable();
-  },
-};
