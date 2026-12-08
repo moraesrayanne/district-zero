@@ -1,7 +1,7 @@
 import { and, eq, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import { type Db } from '../../platform/db';
 import { UsernameTakenError } from './errors';
-import { users } from './schema';
+import { sessions, users } from './schema';
 
 export type User = typeof users.$inferSelect;
 
@@ -47,6 +47,17 @@ export interface UserRepository {
     newHash: string,
     now: Date,
   ): Promise<boolean>;
+  // Takes the account back to the state of a new one, all in one transaction: the given
+  // temporary password, no 2FA (confirmed or pending), no failed attempts or lock, and every open
+  // session ended. Returns how many sessions it ended; undefined if no such user.
+  resetCredentials(userId: number, reset: CredentialsReset): Promise<number | undefined>;
+}
+
+export interface CredentialsReset {
+  passwordHash: string;
+  temporaryPasswordExpiresAt: Date;
+  sessionRevokedReason: string;
+  now: Date;
 }
 
 export interface LockoutPolicy {
@@ -169,6 +180,40 @@ export function createUserRepository(db: Db): UserRepository {
         .where(and(eq(users.id, userId), eq(users.passwordHash, previousHash)))
         .returning({ id: users.id });
       return rows.length > 0;
+    },
+
+    // The driver is synchronous, so the body is too: nothing of this process runs in between.
+    resetCredentials(userId, reset) {
+      return Promise.resolve(
+        db.transaction((tx) => {
+          const [user] = tx
+            .update(users)
+            .set({
+              passwordHash: reset.passwordHash,
+              mustChangePassword: true,
+              temporaryPasswordExpiresAt: reset.temporaryPasswordExpiresAt,
+              totpSecret: null,
+              totpPendingSecret: null,
+              totpPendingExpiresAt: null,
+              totpLastStep: null,
+              failedAttempts: 0,
+              lockedUntil: null,
+              passwordChangedAt: reset.now,
+              updatedAt: reset.now,
+            })
+            .where(eq(users.id, userId))
+            .returning({ id: users.id })
+            .all();
+          if (!user) return undefined;
+
+          return tx
+            .update(sessions)
+            .set({ revokedAt: reset.now, revokedReason: reset.sessionRevokedReason })
+            .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)))
+            .returning({ id: sessions.id })
+            .all().length;
+        }),
+      );
     },
   };
 }

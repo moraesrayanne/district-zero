@@ -276,8 +276,9 @@ jobs:
           echo "$out" | grep -q 'Última migração aplicada'
       # The password hash is the argon2 of the Node inside the image (node:crypto, no native module):
       # in the hardened container the CLI must create the account, and the temporary password it
-      # printed must match the stored hash when argon2 is computed again, apart from our code.
-      - name: Check create-user and argon2 inside the running api
+      # printed must match the stored hash when argon2 is computed again, apart from our code. The
+      # same goes for the temporary password that reset-user prints afterwards.
+      - name: Check create-user, reset-user and argon2 inside the running api
         env:
           VERIFY_SCRIPT: |
             const { DatabaseSync } = require('node:sqlite');
@@ -313,6 +314,19 @@ jobs:
           code=0
           docker compose -f deploy/compose.yaml exec -T api node dist/cli.js create-user ci-smoke > /dev/null 2>&1 || code=$?
           test "$code" = 1
+          # The recovery path: without a terminal the reset needs --yes, an unknown name is refused,
+          # and the new temporary password replaces the old hash (checked as above, on the new one).
+          old="$(docker compose -f deploy/compose.yaml exec -T api node dist/cli.js reset-user ci-smoke --yes | sed -n 's/^Senha temporária: //p')"
+          code=0
+          docker compose -f deploy/compose.yaml exec -T api node dist/cli.js reset-user ci-smoke > /dev/null 2>&1 || code=$?
+          test "$code" = 1
+          code=0
+          docker compose -f deploy/compose.yaml exec -T api node dist/cli.js reset-user ci-nobody --yes > /dev/null 2>&1 || code=$?
+          test "$code" = 1
+          new="$(docker compose -f deploy/compose.yaml exec -T api node dist/cli.js reset-user ci-smoke --yes | sed -n 's/^Senha temporária: //p')"
+          echo "$new" | grep -Eq '^[A-HJ-NP-Z2-9]{4}(-[A-HJ-NP-Z2-9]{4}){3}$'
+          test "$new" != "$old"
+          docker compose -f deploy/compose.yaml exec -T api node -e "$VERIFY_SCRIPT" "$new"
       # The API migrates its database at start, inside the data volume. A recreated container (not
       # only a restarted one) must find the same data again.
       - name: Check the database in the data volume

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { loadConfig } from '../platform/config';
 import { DATABASE_FILE } from '../platform/db';
 import { createCliContext } from './context';
+import { createScriptedPrompter } from './test-prompt';
 import { createMemoryOutput } from './test-output';
 
 let dataDir: string;
@@ -36,6 +37,7 @@ describe('createCliContext', () => {
 
     const session = createCliContext(configOf(), {
       output: createMemoryOutput(),
+      prompt: createScriptedPrompter(),
       version: '9.9.9',
       logDestination,
       warnings: ['DZ_X: variável desconhecida'],

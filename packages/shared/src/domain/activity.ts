@@ -10,6 +10,7 @@ export const ACTIVITY_ACTIONS = [
   'server.start',
   'mod.install',
   'user.created',
+  'user.reset',
 ] as const;
 
 export const ActivityAction = z.enum(ACTIVITY_ACTIONS);

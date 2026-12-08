@@ -16,7 +16,13 @@ export {
 export type { LoginService } from './login-service';
 export type { PasswordHasher, SecretCipher } from './ports';
 export { createAuthRoutes } from './routes';
-export type { AuthService, CreatedUser, TotpTarget, TotpVerification } from './service';
+export type {
+  AuthService,
+  CreatedUser,
+  ResetUserResult,
+  TotpTarget,
+  TotpVerification,
+} from './service';
 export {
   clearSessionCookie,
   readSessionToken,

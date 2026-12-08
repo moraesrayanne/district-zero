@@ -10,9 +10,11 @@ import { EventBus } from '../platform/events';
 import { createLogger } from '../platform/logger';
 import { type CliSession } from './command';
 import { type Output } from './output';
+import { type Prompter } from './prompt';
 
 export interface CliContextOptions {
   output: Output;
+  prompt: Prompter;
   version: string;
   // Where the technical log goes. The terminal's stderr: stdout carries only what the person reads.
   logDestination: DestinationStream;
@@ -46,6 +48,7 @@ export function createCliContext(config: Config, options: CliContextOptions): Cl
       db: database.db,
       auth,
       output: options.output,
+      prompt: options.prompt,
       version: options.version,
     },
     close: () => database.close(),
