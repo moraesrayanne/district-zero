@@ -6,3 +6,4 @@ export const DashboardPage = lazy(() =>
   import('./components/DashboardPage').then((module) => ({ default: module.DashboardPage })),
 );
 export { usePendingCount } from './hooks/useDashboard';
+export { DASHBOARD_MOCK } from './config';

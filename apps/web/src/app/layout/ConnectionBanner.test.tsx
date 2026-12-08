@@ -1,10 +1,13 @@
 import { QueryObserver, type QueryClient } from '@tanstack/react-query';
 import { screen, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { axe } from '@/test/axe';
 import { http, HttpResponse, makeHealthResponse, mockServerEvents, server } from '@/test/msw';
 import { renderApp } from '@/test/render-app';
+
+// These tests are about the real stream, which the sample mode of the Painel does not open.
+vi.mock('@/features/dashboard/config', () => ({ DASHBOARD_MOCK: false }));
 
 const OFFLINE_MESSAGE = 'Sem comunicação com o servidor';
 

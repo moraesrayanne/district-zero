@@ -31,17 +31,20 @@ export function useConnectionStatus(): ConnectionStatus {
 
 interface UseServerEventsOptions {
   EventSourceImpl?: EventSourceConstructor;
+  // False opens no connection at all (the sample mode has no server to listen to).
+  enabled?: boolean;
 }
 
 // Used once, by the app shell. Which cache entry each event touches is the shell's call (the
 // shared/ layer cannot import the features), so the handler comes in as a parameter.
 export function useServerEvents(
   onEvent: (event: DzEvent, queryClient: QueryClient) => void,
-  { EventSourceImpl }: UseServerEventsOptions = {},
+  { EventSourceImpl, enabled = true }: UseServerEventsOptions = {},
 ) {
   const queryClient = useQueryClient();
 
   useEffect(() => {
+    if (!enabled) return;
     let wasOffline = false;
 
     const stream = createEventStream({
@@ -61,5 +64,5 @@ export function useServerEvents(
       stream.close();
       setConnectionStatus('connecting');
     };
-  }, [queryClient, onEvent, EventSourceImpl]);
+  }, [queryClient, onEvent, EventSourceImpl, enabled]);
 }
