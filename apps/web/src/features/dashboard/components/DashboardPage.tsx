@@ -23,7 +23,7 @@ import {
   useDashboardActions,
   useDashboardSnapshot,
   useLiveSnapshot,
-  useStartFailureLines,
+  useStartFailure,
 } from '../hooks/useDashboard';
 import { useStatusToasts } from '../hooks/useStatusToasts';
 import type { DashboardSnapshot } from '../types';
@@ -33,6 +33,7 @@ import { DashboardSkeleton } from './DashboardSkeleton';
 import { DevScenarios } from './DevScenarios';
 import { HistoryCard } from './HistoryCard';
 import { LogCard } from './LogCard';
+import { StartFailurePanel } from './StartFailurePanel';
 import { MetricsGrid } from './MetricsGrid';
 import { ConnectionLostNotice, SimulationStrip, WritesBlockedNotice } from './PanelNotices';
 import { PAGE_TITLE } from './page-title';
@@ -134,7 +135,7 @@ export function DashboardPage() {
   // The status when the dialog opened: if it moves under the person's feet, the dialog says so.
   const [openedAt, setOpenedAt] = useState<ServerStatus | null>(null);
   const snapshot = useLiveSnapshot(query.data);
-  const failureLines = useStartFailureLines(snapshot?.status === 'failed');
+  const startFailure = useStartFailure(snapshot?.status === 'failed');
   useStatusToasts(snapshot);
 
   if (query.isError) {
@@ -237,7 +238,6 @@ export function DashboardPage() {
     });
   };
 
-  const logLines = failureLines ?? snapshot.recentLog;
   const disconnectedNotice = !DASHBOARD_MOCK && connection === 'offline' && (
     <ConnectionLostNotice />
   );
@@ -393,9 +393,12 @@ export function DashboardPage() {
         <PlayersCard snapshot={snapshot} layout="desktop" />
         {autoShutdown}
       </div>
-      {(status === 'failed' || status === 'problem') && logLines.length > 0 && (
-        <LogCard lines={logLines} />
+      {status === 'failed' && !DASHBOARD_MOCK && !startFailure.isPending && (
+        <StartFailurePanel failure={startFailure.data ?? undefined} />
       )}
+      {DASHBOARD_MOCK &&
+        (status === 'failed' || status === 'problem') &&
+        snapshot.recentLog.length > 0 && <LogCard lines={snapshot.recentLog} />}
       <MetricsGrid snapshot={snapshot} layout="desktop" selected={metric} onSelect={setMetric} />
       <HistoryCard snapshot={snapshot} metric={metric} onMetricChange={setMetric} />
       <Shortcuts snapshot={snapshot} />
