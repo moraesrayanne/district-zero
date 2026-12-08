@@ -12,6 +12,8 @@ interface PowerControlsProps {
   status: ServerStatus;
   // Why every button is unavailable right now; the screen decides, the controls only say it.
   blockedReason?: BlockedReason;
+  // The words for the reason, when the screen has better ones than the default of the reason.
+  blockedMessage?: string;
   layout: PowerLayout;
   onStart: () => void;
   onRestart: () => void;
@@ -50,6 +52,7 @@ function BarButton({ kind, available, onClick, className, children, ...props }: 
 function BarControls({
   status,
   blockedReason,
+  blockedMessage,
   onStart,
   onRestart,
   onStop,
@@ -91,7 +94,7 @@ function BarControls({
       {blockedReason && (
         <span id={reasonId} className="flex items-center gap-[7px] text-[12.5px] text-text-soft">
           <WaitSpinner />
-          {blockedText(blockedReason, status)}
+          {blockedText(blockedReason, status, blockedMessage)}
         </span>
       )}
     </>
@@ -103,6 +106,7 @@ function BarControls({
 function MobileControls({
   status,
   blockedReason,
+  blockedMessage,
   onStart,
   onStop,
 }: Omit<PowerControlsProps, 'layout' | 'onRestart'>) {
@@ -127,7 +131,7 @@ function MobileControls({
           className="flex items-center justify-center gap-2 text-[13px] text-text-soft"
         >
           <WaitSpinner size={11} />
-          {blockedText(blockedReason, status)}
+          {blockedText(blockedReason, status, blockedMessage)}
         </div>
       )}
       <button

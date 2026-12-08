@@ -34,6 +34,13 @@ export function formatUptime(startedAt: string | null, now: string): string {
   return elapsed < MINUTE_MS ? JUST_NOW : formatDuration(elapsed);
 }
 
+// "cerca de 2 h" when only the start of the container is known.
+function uptimeOf(snapshot: DashboardSnapshot): string {
+  const uptime = formatUptime(snapshot.startedAt, snapshot.now);
+  if (uptime === JUST_NOW || !snapshot.startedApprox) return uptime;
+  return `cerca de ${uptime}`;
+}
+
 const SAO_PAULO_DAY = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/Sao_Paulo',
   year: 'numeric',
@@ -85,9 +92,12 @@ export function statusSubtitle(snapshot: DashboardSnapshot, layout: PanelLayout)
   switch (status) {
     case 'off': {
       if (!snapshot.stoppedAt) return '';
+      const relative = formatRelative(snapshot.stoppedAt, new Date(now));
+      // The state does not tell why it stopped; only a stop the dashboard knows has a reason.
+      if (snapshot.stopReason === null) return relative;
       const reason =
         snapshot.stopReason === 'idle' ? 'desligou por inatividade' : 'desligado pelo painel';
-      return `${formatRelative(snapshot.stoppedAt, new Date(now))} · ${reason}`;
+      return `${relative} · ${reason}`;
     }
     case 'updating': {
       if (mobile) return wait;
@@ -101,7 +111,7 @@ export function statusSubtitle(snapshot: DashboardSnapshot, layout: PanelLayout)
       return wait;
     case 'on': {
       if (mobile) return 'Pronto para jogar';
-      const uptime = formatUptime(snapshot.startedAt, now);
+      const uptime = uptimeOf(snapshot);
       return uptime === JUST_NOW ? uptime : `há ${uptime}`;
     }
     case 'stopping':
@@ -123,7 +133,7 @@ export function statusSubtitle(snapshot: DashboardSnapshot, layout: PanelLayout)
 
 export function timeSummary(snapshot: DashboardSnapshot): { label: string; value: string } {
   if (isLive(snapshot.status)) {
-    return { label: 'Tempo ligado', value: formatUptime(snapshot.startedAt, snapshot.now) };
+    return { label: 'Tempo ligado', value: uptimeOf(snapshot) };
   }
   return {
     label: 'Última vez ligado',

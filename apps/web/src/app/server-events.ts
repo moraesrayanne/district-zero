@@ -1,6 +1,8 @@
 import type { DzEvent, DzEventType } from '@dz/shared/events';
 import type { QueryClient } from '@tanstack/react-query';
 
+import { applyPlayers, applyServerProgress, applyServerState } from '@/features/dashboard';
+
 type EventData<K extends DzEventType> = Extract<DzEvent, { type: K }>['data'];
 
 // One entry per event of the union: a new event in @dz/shared without one here fails the typecheck.
@@ -14,12 +16,10 @@ export const serverEventHandlers: ServerEventHandlers = {
   // The Activity timeline (E10-03) invalidates its query here; until it exists there is nothing
   // on screen to refresh.
   activity: () => undefined,
-  // The Painel (E5-10, E5-12) writes the server state into the query cache here; no screen reads
-  // it yet.
-  'server.state': () => undefined,
-  'server.progress': () => undefined,
-  // The Painel (E6-05) and the shutdown confirmation read the list here; no screen does yet.
-  players: () => undefined,
+  // The Painel keeps the server state in the query cache; in the sample mode no stream is open.
+  'server.state': applyServerState,
+  'server.progress': applyServerProgress,
+  players: applyPlayers,
 };
 
 export function handleServerEvent(
