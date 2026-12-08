@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ShellFooterContext } from '@/app/layout/shell-footer-context';
 import { axe } from '@/test/axe';
-import { installMatchMedia } from '@/test/match-media';
+import { installMatchMedia, setViewportWidth } from '@/test/match-media';
 import { renderWithProviders } from '@/test/render';
 
 import { createSampleSnapshot, samplePending, samplePlayers, sampleTime } from '../mock/data';
@@ -388,6 +388,73 @@ describe('Painel on a phone', () => {
 
   it('has no accessibility violations', async () => {
     const { container } = await renderPage({}, { phone: true });
+
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  const PHONE_STATES: [string, Partial<DashboardSnapshot>, string, string][] = [
+    ['off', { ...OFF, pending: [] }, 'Desligado', 'Ligar servidor'],
+    [
+      'updating',
+      { ...OFF, status: 'updating', step: 'update' },
+      'Atualizando jogo e mods',
+      'Ligando…',
+    ],
+    ['starting', { ...OFF, status: 'starting', step: 'loadWorld' }, 'Ligando', 'Ligando…'],
+    ['on', {}, 'Ligado', 'Desligar servidor'],
+    ['stopping', { status: 'stopping', players: [] }, 'Desligando', 'Desligando…'],
+    ['failed', { ...OFF, status: 'failed' }, 'Falhou ao ligar', 'Ligar servidor'],
+  ];
+
+  it.each(PHONE_STATES)(
+    'shows the state %s with its badge and its one button, and never Reiniciar',
+    async (_name, snapshot, label, button) => {
+      await renderPage(snapshot, { phone: true });
+
+      expect(badge()).toHaveTextContent(label);
+      const footer = screen.getByTestId('footer');
+      expect(within(footer).getAllByRole('button')).toHaveLength(1);
+      expect(within(footer).getByRole('button', { name: button })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Reiniciar/ })).not.toBeInTheDocument();
+    },
+  );
+
+  it('sends the person to the computer for the log when the start failed', async () => {
+    await renderPage({ ...OFF, status: 'failed' }, { phone: true });
+
+    expect(screen.getByText(/Veja o log no computador/)).toBeInTheDocument();
+  });
+
+  it('focuses Cancelar in the sheet of the players and closes it with Esc', async () => {
+    await renderPage({ players: samplePlayers(2) }, { phone: true });
+    const actions = user();
+
+    await actions.click(screen.getByRole('button', { name: 'Desligar servidor' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Desligar com 2 jogadores online?' });
+    expect(within(sheet).getByRole('button', { name: 'Cancelar' })).toHaveFocus();
+    await actions.keyboard('{Escape}');
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('swaps to the layout of the computer at 768 px without mounting the page again', async () => {
+    await renderPage({}, { phone: true });
+    const title = screen.getByRole('heading', { level: 1 });
+    expect(screen.getByTestId('footer')).toContainElement(
+      screen.getByRole('button', { name: 'Desligar servidor' }),
+    );
+
+    act(() => {
+      setViewportWidth(844);
+    });
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Reiniciar' })).toBeVisible());
+    expect(screen.getByTestId('footer')).toBeEmptyDOMElement();
+    expect(title.isConnected).toBe(true);
+  });
+
+  it('has no accessibility violations with the server off either', async () => {
+    const { container } = await renderPage({ ...OFF, pending: [] }, { phone: true });
 
     expect(await axe(container)).toHaveNoViolations();
   });

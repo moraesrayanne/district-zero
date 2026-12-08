@@ -13,6 +13,7 @@ import {
   mockServerEvents,
   server,
 } from '@/test/msw';
+import { installMatchMedia } from '@/test/match-media';
 import { renderApp } from '@/test/render-app';
 
 // The Painel reading the real API: the sample mode is off for the whole file.
@@ -289,5 +290,28 @@ describe('the Painel with the real server', () => {
 
     expect(await screen.findByText('Sem conexão, tentando reconectar')).toBeInTheDocument();
     expect(button('Desligar')).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  describe('on a phone', () => {
+    it('writes why Desligar is unavailable, and never offers Reiniciar', async () => {
+      installMatchMedia(390);
+      serve({ ...ON, backup: { running: true, since: '2026-12-08T11:55:00.000Z' } });
+      await openPainel();
+
+      expect(await screen.findByText(/Backup em andamento/)).toBeInTheDocument();
+      expect(button('Desligar servidor')).toHaveAttribute('aria-disabled', 'true');
+      expect(screen.queryByRole('button', { name: /Reiniciar/ })).not.toBeInTheDocument();
+    });
+
+    it('blocks the button and warns when the connection drops', async () => {
+      installMatchMedia(390);
+      serve(ON);
+      const { stream } = await openPainel();
+
+      stream.drop();
+
+      expect(await screen.findByText('Sem conexão, tentando reconectar')).toBeInTheDocument();
+      expect(button('Desligar servidor')).toHaveAttribute('aria-disabled', 'true');
+    });
   });
 });
