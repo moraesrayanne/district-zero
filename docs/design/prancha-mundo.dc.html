@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics><meta name="design_doc_mode" content="canvas"><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet"><style>body{margin:0;background:#050506;font-family:'Geist',system-ui,sans-serif;color:#ededef}a{color:#ededef}a:hover{color:#fff}.dv-turn{background:#050506;padding:48px 56px;border-bottom:1px solid #1b1b1f;width:max-content;min-width:100%;box-sizing:border-box}.dv-thd{display:flex;align-items:baseline;gap:12px;margin:0 0 8px}.dv-tid{font:600 11px 'Geist Mono',monospace;padding:3px 8px;background:#ededef;color:#0a0a0b;border-radius:4px;text-decoration:none}.dv-tname{font:600 20px 'Geist';letter-spacing:-.01em}.dv-desc{margin:0 0 28px;max-width:860px;font:400 14px/1.6 'Geist';color:#8f8f98}.dv-opts{display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start;max-width:2700px}.dv-opt{flex:none;display:flex;flex-direction:column;gap:10px}.dv-oid{font:600 11px 'Geist Mono',monospace;padding:3px 7px;background:#1b1b1f;color:#ededef;border-radius:5px;text-decoration:none}.dv-olabel{display:flex;align-items:baseline;gap:8px;font:400 13px/1.4 'Geist';color:#a1a1aa}.dv-card{border:1px solid #232327;border-radius:10px;overflow:hidden}</style></helmet>
+<section class="dv-turn" id="wf">
+<div class="dv-thd"><a class="dv-tid" href="#wf">F</a><span class="dv-tname">Fluxo (c): editar, revisar a diferença, salvar</span></div>
+<p class="dv-desc">Em Fc1, mude qualquer opção: o rodapé "Revisar e salvar" aparece. Troque População de zumbis para ver o campo ligado (Multiplicador) mudar junto. Digite 6000 em Limite de zumbis para ver o erro de validação. Use os nomes das categorias à esquerda para pular entre elas.</p>
+<div class="dv-opts">
+<div class="dv-opt" id="Fc1"><div class="dv-olabel"><a class="dv-oid" href="#Fc1">Fc1</a>Mundo · interativo</div><div class="dv-card"><dc-import name="DZ Mundo" hint-size="1280px,980px"></dc-import></div></div>
+<div class="dv-opt" id="Fc2"><div class="dv-olabel"><a class="dv-oid" href="#Fc2">Fc2</a>Com alterações não salvas · rodapé fixo</div><div class="dv-card"><dc-import name="DZ Mundo" edits="some" start-cat="2" hint-size="1280px,980px"></dc-import></div></div>
+<div class="dv-opt" id="Fc3"><div class="dv-olabel"><a class="dv-oid" href="#Fc3">Fc3</a>Revisar · antes → depois e quem alterou</div><div class="dv-card"><dc-import name="DZ Mundo" edits="some" review="{{ true }}" hint-size="1280px,980px"></dc-import></div></div>
+<div class="dv-opt" id="Fc4"><div class="dv-olabel"><a class="dv-oid" href="#Fc4">Fc4</a>(e) Conflito · Ray e Jack mexeram no mesmo campo; precisa escolher antes de sobrescrever</div><div class="dv-card"><dc-import name="DZ Mundo" edits="some" review="{{ true }}" conflict="{{ true }}" hint-size="1280px,980px"></dc-import></div></div>
+<div class="dv-opt" id="Fc5"><div class="dv-olabel"><a class="dv-oid" href="#Fc5">Fc5</a>Erro de validação · valor fora da faixa bloqueia o salvar</div><div class="dv-card"><dc-import name="DZ Mundo" edits="invalid" hint-size="1280px,980px"></dc-import></div></div>
+</div>
+</section>
+<section class="dv-turn" id="we">
+<div class="dv-thd"><a class="dv-tid" href="#we">E</a><span class="dv-tname">Seções, filtros e estados</span></div>
+<div class="dv-opts">
+<div class="dv-opt" id="We1"><div class="dv-olabel"><a class="dv-oid" href="#We1">We1</a>Seção Mods · opção sem ajuda, mod recém-instalado sem opções · Sistema em somente leitura</div><div class="dv-card"><dc-import name="DZ Mundo" start-cat="13" hint-size="1280px,980px"></dc-import></div></div>
+<div class="dv-opt" id="We2"><div class="dv-olabel"><a class="dv-oid" href="#We2">We2</a>Filtro "Só alteradas do padrão"</div><div class="dv-card"><dc-import name="DZ Mundo" only-changed="{{ true }}" hint-size="1280px,980px"></dc-import></div></div>
+<div class="dv-opt" id="We3"><div class="dv-olabel"><a class="dv-oid" href="#We3">We3</a>Busca sem resultado</div><div class="dv-card"><dc-import name="DZ Mundo" empty-search="{{ true }}" hint-size="1280px,980px"></dc-import></div></div>
+<div class="dv-opt" id="We4"><div class="dv-olabel"><a class="dv-oid" href="#We4">We4</a>Carregando</div><div class="dv-card"><dc-import name="DZ Mundo" loading="{{ true }}" hint-size="1280px,980px"></dc-import></div></div>
+<div class="dv-opt" id="We5"><div class="dv-olabel"><a class="dv-oid" href="#We5">We5</a>Erro ao ler configurações</div><div class="dv-card"><dc-import name="DZ Mundo" load-error="{{ true }}" hint-size="1280px,980px"></dc-import></div></div>
+<div class="dv-opt" id="We6"><div class="dv-olabel"><a class="dv-oid" href="#We6">We6</a>Densidade compacta</div><div class="dv-card"><dc-import name="DZ Mundo" density="compact" start-cat="4" hint-size="1280px,980px"></dc-import></div></div>
+</div>
+</section>
+</x-dc>
+</body>
+</html>

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet"><style>body{margin:0;background:#0a0a0b;-webkit-font-smoothing:antialiased}a{color:#ededef}a:hover{color:#fff}@keyframes dzspin{to{transform:rotate(360deg)}}@keyframes dzblink{50%{opacity:0}}</style></helmet>
+<div style="width:{{ outerW }};height:{{ outerH }};box-sizing:border-box;padding:{{ framePad }};border-radius:{{ frameR }};background:{{ frameBg }};font-family:'Geist',system-ui,sans-serif;color:#ededef">
+<div style="position:relative;width:100%;height:100%;border-radius:{{ innerR }};overflow:hidden;background:#0a0a0b;background-image:radial-gradient(ellipse 60% 50% at 50% 0%,rgba(237,237,239,.05),transparent 70%);display:flex;flex-direction:column">
+<sc-if value="{{ mobile }}" hint-placeholder-val="{{ false }}"><div style="height:46px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 28px 0 34px;font:600 15px 'Geist'"><span>20:41</span><span style="width:110px;height:30px;border-radius:15px;background:#000"></span><span style="width:40px"></span></div></sc-if>
+<div style="flex:none;display:flex;align-items:center;gap:9px;padding:{{ headPad }}"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" style="flex:none;display:block"><path d="M7.2 1h9.6L23 7.2v9.6L16.8 23H7.2L1 16.8V7.2z" fill="#ededef"></path><path d="M7.3 7.4h9.4L7.3 16.6h9.4" fill="none" stroke="#0a0a0b" stroke-width="2.6" stroke-linejoin="miter" stroke-linecap="square"></path><path d="M5.2 12h3.2M15.6 12h3.2" stroke="#0a0a0b" stroke-width="1.4" stroke-linecap="butt"></path></svg><span style="font:600 16px 'Geist';letter-spacing:-.01em">District Zero</span></div>
+<div style="flex:1;display:flex;align-items:{{ align }};justify-content:center;padding:{{ bodyPad }};overflow-y:auto;scrollbar-width:none">
+<div style="width:100%;max-width:{{ cardW }};display:flex;flex-direction:column;gap:20px">
+
+<sc-if value="{{ isFirst }}" hint-placeholder-val="{{ false }}">
+<div aria-label="Primeiro acesso" style="display:flex;gap:6px"><sc-for list="{{ firstSteps }}" as="f" hint-placeholder-count="4"><div style="flex:1"><div style="height:3px;border-radius:2px;background:{{ f.bar }}"></div><div style="font:500 11.5px 'Geist';color:{{ f.color }};margin-top:7px">{{ f.label }}</div></div></sc-for></div>
+</sc-if>
+
+<div style="display:flex;flex-direction:column;gap:6px">
+<sc-if value="{{ v.hasIcon }}" hint-placeholder-val="{{ false }}"><span style="width:44px;height:44px;border-radius:12px;background:{{ v.iconBg }};border:1px solid {{ v.iconBorder }};display:grid;place-items:center;margin-bottom:8px"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="{{ v.iconColor }}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="{{ v.icon }}"></path></svg></span></sc-if>
+<h1 style="margin:0;font:600 24px/1.2 'Geist';letter-spacing:-.02em">{{ v.title }}</h1>
+<p style="margin:0;font:400 14px/1.55 'Geist';color:#8f8f98">{{ v.sub }}</p>
+</div>
+
+<sc-if value="{{ show.login }}" hint-placeholder-val="{{ true }}">
+<form onSubmit="{{ submitLogin }}" style="display:flex;flex-direction:column;gap:14px">
+<label style="display:flex;flex-direction:column;gap:6px;font:500 13px 'Geist'">Usuário<input value="{{ username }}" onChange="{{ setUser }}" autocomplete="username" style="padding:11px 12px;border-radius:8px;background:#0f0f11;border:1px solid #2e2e33;color:#ededef;font:400 15px 'Geist';outline:none" style-focus="border-color:#ededef;box-shadow:0 0 0 3px rgba(237,237,239,.15)"></label>
+<label style="display:flex;flex-direction:column;gap:6px;font:500 13px 'Geist'">{{ passLabel }}<input type="password" value="{{ password }}" onChange="{{ setPass }}" autocomplete="current-password" style="padding:11px 12px;border-radius:8px;background:#0f0f11;border:1px solid #2e2e33;color:#ededef;font:400 15px 'Geist';outline:none;letter-spacing:.15em" style-focus="border-color:#ededef;box-shadow:0 0 0 3px rgba(237,237,239,.15)"></label>
+<button type="submit" style="height:44px;border-radius:9px;border:0;background:#ededef;color:#0a0a0b;font:600 14.5px 'Geist';cursor:pointer;margin-top:4px" style-focus="outline:none;box-shadow:0 0 0 2px #0a0a0b,0 0 0 4px #ededef">Entrar</button>
+<p style="margin:0;font:400 12.5px/1.5 'Geist';color:#8f8f98">Não há cadastro nem recuperação de senha por aqui. As contas são criadas e redefinidas por comando no servidor.</p>
+</form>
+</sc-if>
+
+<sc-if value="{{ show.code }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;flex-direction:column;gap:10px">
+<label style="font:500 13px 'Geist'" for="dz-otp">Código de 6 dígitos</label>
+<div style="position:relative;display:grid;grid-template-columns:repeat(6,1fr);gap:8px">
+<sc-for list="{{ boxes }}" as="b" hint-placeholder-count="6"><div style="height:54px;border-radius:9px;background:#0f0f11;border:1px solid {{ b.border }};box-shadow:{{ b.shadow }};display:grid;place-items:center;font:500 22px 'Geist Mono'">{{ b.ch }}<sc-if value="{{ b.caret }}" hint-placeholder-val="{{ false }}"><span style="width:1.5px;height:22px;background:#ededef;animation:dzblink 1s step-end infinite"></span></sc-if></div></sc-for>
+<input id="dz-otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" value="{{ code }}" onChange="{{ setCode }}" aria-invalid="{{ codeInvalid }}" style="position:absolute;inset:0;opacity:0;font-size:16px;cursor:text">
+</div>
+<sc-if value="{{ codeInvalid }}" hint-placeholder-val="{{ false }}"><span role="alert" style="display:flex;align-items:center;gap:7px;font:500 13px 'Geist';color:#f79595"><svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="6" fill="#f26464"></circle><path d="M7 3.8v3.6M7 9.6v.4" stroke="#0a0a0b" stroke-width="1.6" stroke-linecap="round"></path></svg>Código inválido. Confira se o horário do celular está certo. Restam 3 tentativas.</span></sc-if>
+<button type="button" onClick="{{ submitCode }}" style="height:44px;border-radius:9px;border:0;background:{{ codeBtnBg }};color:{{ codeBtnFg }};font:600 14.5px 'Geist';cursor:pointer;margin-top:6px">{{ codeCta }}</button>
+<sc-if value="{{ show.codeLinks }}" hint-placeholder-val="{{ false }}"><div style="display:flex;justify-content:space-between;font:500 13px 'Geist'"><span style="padding:4px 0;max-width:270px;color:#8f8f98;font:400 12.5px/1.5 'Geist'">Perdeu o celular? Peça a outro administrador para redefinir o seu 2FA pelo servidor.</span><button type="button" onClick="{{ goLogin }}" style="background:none;border:0;padding:4px 0;color:#8f8f98;font:inherit;cursor:pointer">Voltar</button></div></sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ show.locked }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;align-items:center;gap:14px;padding:16px;border-radius:10px;background:#141417;border:1px solid #2e2e33"><div style="font:600 30px 'Geist Mono';letter-spacing:-.02em">{{ lockClock }}</div><div style="font:400 13px/1.45 'Geist';color:#8f8f98">até poder tentar de novo</div></div>
+<span style="font:400 13px/1.55 'Geist';color:#8f8f98">Foram 5 tentativas erradas seguidas. Se não foi você, avise o outro administrador para trocar sua senha pelo servidor.</span>
+<button type="button" aria-disabled="true" style="height:44px;border-radius:9px;border:0;background:#232327;color:#5f5f68;font:600 14.5px 'Geist';cursor:not-allowed">Entrar</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ show.newPass }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;flex-direction:column;gap:14px">
+<label style="display:flex;flex-direction:column;gap:6px;font:500 13px 'Geist'">Nova senha<input type="password" value="{{ newPass }}" onChange="{{ setNewPass }}" style="padding:11px 12px;border-radius:8px;background:#0f0f11;border:1px solid #2e2e33;color:#ededef;font:400 15px 'Geist';letter-spacing:.15em;outline:none" style-focus="border-color:#ededef;box-shadow:0 0 0 3px rgba(237,237,239,.15)"></label>
+<div style="display:flex;flex-direction:column;gap:5px"><sc-for list="{{ rules }}" as="r" hint-placeholder-count="3"><span style="display:flex;align-items:center;gap:8px;font:400 13px 'Geist';color:{{ r.color }}"><svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="6" fill="{{ r.fill }}" stroke="{{ r.stroke }}" stroke-width="1.2"></circle><path d="{{ r.mark }}" fill="none" stroke="#0a0a0b" stroke-width="1.6"></path></svg>{{ r.label }}<span style="position:absolute;left:-9999px">{{ r.sr }}</span></span></sc-for></div>
+<label style="display:flex;flex-direction:column;gap:6px;font:500 13px 'Geist'">Repita a nova senha<input type="password" value="{{ newPass }}" style="padding:11px 12px;border-radius:8px;background:#0f0f11;border:1px solid #2e2e33;color:#ededef;font:400 15px 'Geist';letter-spacing:.15em;outline:none"></label>
+<button type="button" onClick="{{ goQr }}" style="height:44px;border-radius:9px;border:0;background:#ededef;color:#0a0a0b;font:600 14.5px 'Geist';cursor:pointer">Salvar e continuar</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ show.qr }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;flex-direction:{{ qrDir }};gap:18px;align-items:flex-start">
+<div aria-label="QR code para o app autenticador" role="img" style="flex:none;padding:12px;border-radius:10px;background:#ededef;display:grid;grid-template-columns:repeat(21,6px);grid-auto-rows:6px"><sc-for list="{{ qr }}" as="q" hint-placeholder-count="0"><span style="background:{{ q }}"></span></sc-for></div>
+<div style="display:flex;flex-direction:column;gap:10px;min-width:0">
+<ol style="margin:0;padding-left:18px;font:400 13.5px/1.6 'Geist';color:#c5c5cc"><li>Abra o app autenticador (Google Authenticator, por exemplo).</li><li>Toque em adicionar e leia o QR code.</li><li>Sem câmera? Digite o código abaixo.</li></ol>
+<div style="display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:8px;background:#141417;border:1px solid #232327"><span style="flex:1;font:500 13px 'Geist Mono';letter-spacing:.06em;word-break:break-all">JBSW Y3DP EHPK 3PXP 6R2T</span><button type="button" onClick="{{ copyManual }}" style="padding:5px 9px;border-radius:6px;border:1px solid #2e2e33;background:transparent;color:#ededef;font:500 12.5px 'Geist';cursor:pointer">{{ copyManualLabel }}</button></div>
+</div></div>
+<button type="button" onClick="{{ goConfirm }}" style="height:44px;border-radius:9px;border:0;background:#ededef;color:#0a0a0b;font:600 14.5px 'Geist';cursor:pointer">Já adicionei, continuar</button>
+</sc-if>
+
+<sc-if value="{{ show.done }}" hint-placeholder-val="{{ false }}"><div style="display:flex;align-items:center;gap:10px;font:500 14px 'Geist';color:#c5c5cc"><span style="width:14px;height:14px;border-radius:50%;border:2px solid #ededef;border-right-color:transparent;animation:dzspin .8s linear infinite"></span>Abrindo o Painel…</div></sc-if>
+
+</div></div>
+<sc-if value="{{ desktop }}" hint-placeholder-val="{{ true }}"><div style="flex:none;padding:18px 28px;display:flex;justify-content:space-between;font:400 12px 'Geist';color:#5f5f68;border-top:1px solid #141417"><span style="color:#8f8f98">Painel privado do servidor District Zero</span><span style="font-family:'Geist Mono';color:#8f8f98">v0.1</span></div></sc-if>
+</div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1280,&quot;height&quot;:800},&quot;step&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;login&quot;,&quot;code&quot;,&quot;invalid&quot;,&quot;locked&quot;,&quot;expired&quot;,&quot;first-password&quot;,&quot;first-qr&quot;,&quot;first-confirm&quot;],&quot;default&quot;:&quot;login&quot;,&quot;tsType&quot;:&quot;LoginStep&quot;},&quot;mobile&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;}}">
+class Component extends DCLogic {
+  state = {};
+  g(k, d) { return this.state[k] !== undefined ? this.state[k] : (this.props[k] ?? d); }
+  renderVals() {
+    const mobile = !!this.props.mobile;
+    const step = this.g('step', 'login');
+    const go = (s, extra) => () => this.setState({ step: s, code: '', ...(extra || {}) });
+    const code = this.state.code ?? (step === 'invalid' ? '482913' : '');
+    const codeInvalid = step === 'invalid';
+    const isFirst = step.startsWith('first');
+    const V = {
+      login: { title: 'Entrar', sub: 'Use o usuário e a senha que o administrador criou para você.' },
+      expired: { title: 'Sua sessão expirou', sub: 'Por segurança, saímos depois de 30 dias sem uso. Entre de novo para continuar de onde parou.', hasIcon: true, icon: 'M10 3.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM10 6.5V10l2.5 1.5' },
+      code: { title: 'Verificação em duas etapas', sub: 'Digite o código de 6 dígitos que aparece no seu app autenticador.' },
+      invalid: { title: 'Verificação em duas etapas', sub: 'Digite o código de 6 dígitos que aparece no seu app autenticador.' },
+      locked: { title: 'Conta bloqueada por enquanto', sub: 'Muitas tentativas erradas. O acesso volta sozinho.', hasIcon: true, icon: 'M5 9V7a5 5 0 0 1 10 0v2M4 9h12v8H4zM10 12.5v1.5', iconColor: '#f79595', iconBg: 'rgba(242,100,100,.1)', iconBorder: 'rgba(242,100,100,.3)' },
+      'first-password': { title: 'Crie sua senha', sub: 'A senha temporária funcionou. Agora escolha uma senha só sua.' },
+      'first-qr': { title: 'Conecte o app autenticador', sub: 'Ele gera o código de 6 dígitos que você vai usar sempre que entrar.' },
+      'first-confirm': { title: 'Confirme o código', sub: 'Digite o código que o app mostra agora para ter certeza de que funcionou.' },
+      done: { title: 'Tudo certo', sub: '' }
+    };
+    const v = { hasIcon: false, icon: '', iconColor: '#ededef', iconBg: '#141417', iconBorder: '#2e2e33', ...V[step] };
+    const show = {
+      login: step === 'login' || step === 'expired', code: ['code', 'invalid', 'first-confirm'].includes(step), codeLinks: step === 'code' || step === 'invalid',
+      locked: step === 'locked', newPass: step === 'first-password', qr: step === 'first-qr', done: step === 'done'
+    };
+    const boxes = Array.from({ length: 6 }, (_, i) => ({ ch: code[i] || '', caret: !codeInvalid && i === code.length && show.code, border: codeInvalid ? '#f26464' : i === code.length ? '#ededef' : '#2e2e33', shadow: !codeInvalid && i === code.length ? '0 0 0 3px rgba(237,237,239,.15)' : 'none' }));
+    const fs = ['first-password', 'first-qr', 'first-confirm'];
+    const fi = fs.indexOf(step);
+    const firstSteps = ['Senha', 'App autenticador', 'Confirmar'].map((label, i) => ({ label, bar: i <= fi ? '#ededef' : '#232327', color: i === fi ? '#ededef' : '#8f8f98' }));
+    const np = this.state.newPass ?? (step === 'first-password' ? 'sobrevivente42' : '');
+    const rule = (ok, label) => ({ label, color: ok ? '#ededef' : '#8f8f98', fill: ok ? '#45d483' : 'none', stroke: ok ? '#45d483' : '#5f5f68', mark: ok ? 'M4.3 7.2l1.8 1.8 3.6-3.8' : '', sr: ok ? '(ok)' : '(pendente)' });
+    const rules = [rule(np.length >= 12, 'Pelo menos 12 caracteres'), rule(/\d/.test(np), 'Pelo menos um número'), rule(np && np !== 'temporaria', 'Diferente da senha temporária')];
+    let s = 7; const rnd = () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
+    const finder = (r, c) => { for (const [R, C] of [[0, 0], [0, 14], [14, 0]]) { if (r >= R && r < R + 7 && c >= C && c < C + 7) { const y = r - R, x = c - C; return (y === 0 || y === 6 || x === 0 || x === 6 || (y >= 2 && y <= 4 && x >= 2 && x <= 4)) ? 1 : 0; } } return -1; };
+    const qr = []; for (let r = 0; r < 21; r++) for (let c = 0; c < 21; c++) { const f = finder(r, c); qr.push((f === -1 ? rnd() > 0.52 : f === 1) ? '#0a0a0b' : 'transparent'); }
+    const W = mobile ? '410px' : '1280px', H = mobile ? '864px' : '800px';
+    return {
+      mobile, desktop: !mobile,
+      outerW: W, outerH: H, framePad: mobile ? '10px' : '0', frameR: mobile ? '52px' : '0', frameBg: mobile ? '#1d1d21' : 'transparent', innerR: mobile ? '42px' : '0',
+      headPad: mobile ? '10px 20px' : '22px 28px', bodyPad: mobile ? '12px 22px 28px' : '24px', align: mobile ? 'flex-start' : 'center', cardW: mobile ? '100%' : '400px',
+      qrDir: mobile ? 'column' : 'row',
+      isFirst, firstSteps, v, show,
+      username: this.state.username ?? (step === 'expired' ? 'ray' : ''), setUser: e => this.setState({ username: e.target.value }),
+      password: this.state.password ?? '', setPass: e => this.setState({ password: e.target.value }),
+      passLabel: 'Senha',
+      submitLogin: e => { e.preventDefault(); this.setState({ step: this.state.password === 'temp' ? 'first-password' : 'code', code: '' }); },
+      boxes, code, setCode: e => this.setState({ code: e.target.value.replace(/\D/g, '').slice(0, 6), step: step === 'invalid' ? 'code' : step }), codeInvalid,
+      codeCta: step === 'first-confirm' ? 'Confirmar' : 'Verificar',
+      codeBtnBg: code.length === 6 ? '#ededef' : '#232327', codeBtnFg: code.length === 6 ? '#0a0a0b' : '#8f8f98',
+      submitCode: () => { if (code.length < 6) return; if (code === '000000') this.setState({ step: 'invalid', code }); else this.setState({ step: 'done' }); },
+      goLogin: go('login'),
+      lockClock: '14:32',
+      newPass: np, setNewPass: e => this.setState({ newPass: e.target.value }), rules, goQr: go('first-qr'),
+      qr, copyManualLabel: this.state.copiedManual ? 'Copiado' : 'Copiar', copyManual: () => this.setState({ copiedManual: true }), goConfirm: go('first-confirm')
+    };
+  }
+}
+</script>
+</body>
+</html>

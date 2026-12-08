@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet"><style>body{margin:0;background:#0a0a0b;font-family:'Geist',system-ui,sans-serif;color:#ededef;-webkit-font-smoothing:antialiased}a{color:#ededef;text-decoration:none}a:hover{color:#fff}</style></helmet>
+<div style="max-width:1080px;margin:0 auto;padding:64px 40px 96px;display:flex;flex-direction:column;gap:40px">
+<header style="display:flex;align-items:center;gap:14px"><svg aria-hidden="true" width="44" height="44" viewBox="0 0 24 24" style="flex:none;display:block"><path d="M7.2 1h9.6L23 7.2v9.6L16.8 23H7.2L1 16.8V7.2z" fill="#ededef"></path><path d="M7.3 7.4h9.4L7.3 16.6h9.4" fill="none" stroke="#0a0a0b" stroke-width="2.6" stroke-linejoin="miter" stroke-linecap="square"></path><path d="M5.2 12h3.2M15.6 12h3.2" stroke="#0a0a0b" stroke-width="1.4" stroke-linecap="butt"></path></svg><div><h1 style="margin:0;font:600 28px 'Geist';letter-spacing:-.02em">District Zero</h1><div style="font:400 14px 'Geist';color:#8f8f98">Painel do servidor de Project Zomboid · Build 42 · índice do projeto de design</div></div></header>
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px">
+<a href="design-system.dc.html" style="display:flex;flex-direction:column;gap:6px;padding:18px;border-radius:12px;background:#141417;border:1px solid #232327" style-hover="border-color:#3a3a40;background:#17171a"><span style="font:500 12px 'Geist Mono';color:#8f8f98">01</span><span style="font:600 16px 'Geist'">Design system</span><span style="font:400 13px/1.5 'Geist';color:#8f8f98">Tokens, botões, campos, estados, banners, gráficos, modal, toast, navegação.</span></a>
+<a href="prancha-painel.dc.html" style="display:flex;flex-direction:column;gap:6px;padding:18px;border-radius:12px;background:#141417;border:1px solid #232327" style-hover="border-color:#3a3a40;background:#17171a"><span style="font:500 12px 'Geist Mono';color:#8f8f98">02</span><span style="font:600 16px 'Geist'">Painel</span><span style="font:400 13px/1.5 'Geist';color:#8f8f98">12 estados no desktop, 6 no celular e os fluxos (a), (d) e (e) interativos.</span></a>
+<a href="prancha-login.dc.html" style="display:flex;flex-direction:column;gap:6px;padding:18px;border-radius:12px;background:#141417;border:1px solid #232327" style-hover="border-color:#3a3a40;background:#17171a"><span style="font:500 12px 'Geist Mono';color:#8f8f98">03</span><span style="font:600 16px 'Geist'">Login e 2FA</span><span style="font:400 13px/1.5 'Geist';color:#8f8f98">Primeiro acesso, login normal, erros, bloqueio, sessão expirada, celular.</span></a>
+<a href="prancha-mods.dc.html" style="display:flex;flex-direction:column;gap:6px;padding:18px;border-radius:12px;background:#141417;border:1px solid #232327" style-hover="border-color:#3a3a40;background:#17171a"><span style="font:500 12px 'Geist Mono';color:#8f8f98">04</span><span style="font:600 16px 'Geist'">Mods</span><span style="font:400 13px/1.5 'Geist';color:#8f8f98">Fluxo (b): Workshop, instalar, pendências, remover com senha, bloqueio por mapa.</span></a>
+<a href="prancha-mundo.dc.html" style="display:flex;flex-direction:column;gap:6px;padding:18px;border-radius:12px;background:#141417;border:1px solid #232327" style-hover="border-color:#3a3a40;background:#17171a"><span style="font:500 12px 'Geist Mono';color:#8f8f98">05</span><span style="font:600 16px 'Geist'">Mundo</span><span style="font:400 13px/1.5 'Geist';color:#8f8f98">Fluxo (c): 15 categorias, validação, campos ligados, revisar diferença, conflito.</span></a>
+<a href="prancha-outras-telas.dc.html" style="display:flex;flex-direction:column;gap:6px;padding:18px;border-radius:12px;background:#141417;border:1px solid #232327" style-hover="border-color:#3a3a40;background:#17171a"><span style="font:500 12px 'Geist Mono';color:#8f8f98">06</span><span style="font:600 16px 'Geist'">Atividade, Conta, Backups, Log</span><span style="font:400 13px/1.5 'Geist';color:#8f8f98">Linha do tempo com Sistema, senha e sessões, lista de backups, log ao vivo.</span></a>
+<a href="specs.dc.html" style="display:flex;flex-direction:column;gap:6px;padding:18px;border-radius:12px;background:#141417;border:1px solid #232327" style-hover="border-color:#3a3a40;background:#17171a"><span style="font:500 12px 'Geist Mono';color:#8f8f98">07</span><span style="font:600 16px 'Geist'">Specs React + TS</span><span style="font:400 13px/1.5 'Geist';color:#8f8f98">CSS variables, tokens tipados, máquina de estados, componentes, rotas, glossário.</span></a>
+</div>
+<p style="margin:0;font:400 13px/1.6 'Geist';color:#8f8f98;max-width:720px">Cada tela é um componente reutilizável (arquivos DZ *.dc.html) com props de estado; as pranchas só combinam essas props. Abra um DZ diretamente para mexer nos estados pelo painel de Tweaks.</p>
+</div>
+</x-dc>
+</body>
+</html>

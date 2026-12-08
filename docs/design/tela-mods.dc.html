@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet"><style>body{margin:0;background:#0a0a0b;-webkit-font-smoothing:antialiased}a{color:#ededef}a:hover{color:#fff}@keyframes dzspin{to{transform:rotate(360deg)}}@keyframes dzpulse{0%,100%{opacity:.45}50%{opacity:1}}@keyframes dzin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}</style></helmet>
+<div style="position:relative;display:flex;min-height:940px;width:1280px;background:#0a0a0b;font-family:'Geist',system-ui,sans-serif;color:#ededef">
+<dc-import name="DZ Sidebar" active="mods" world-badge="{{ pendingCount }}" style="align-self:stretch;flex:none;display:flex" hint-size="212px,940px"></dc-import>
+<main style="flex:1;min-width:0;padding:22px 26px 32px;display:flex;flex-direction:column;gap:16px">
+<div style="display:flex;align-items:flex-end;gap:14px">
+<div><div style="font:400 13px 'Geist';color:#8f8f98">Steam Workshop</div><h1 style="margin:2px 0 0;font:600 22px 'Geist';letter-spacing:-.02em">Mods</h1></div>
+<button type="button" onClick="{{ openById }}" style="margin-left:auto;display:flex;align-items:center;gap:7px;padding:8px 13px;border-radius:8px;border:1px solid #2e2e33;background:transparent;color:#ededef;font:500 13px 'Geist';cursor:pointer"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 3v10M3 8h10"></path></svg>Instalar por ID</button>
+</div>
+
+<sc-if value="{{ hasPending }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:10px;background:#111726;border:1px solid #23314d"><span style="width:8px;height:8px;border-radius:50%;background:#6aa8ff"></span><div style="flex:1"><div style="font:600 13.5px 'Geist'">{{ pendingTitle }}</div><div style="font:400 12.5px 'Geist';color:#a3b4d1">{{ pendingText }} As mudanças valem na próxima vez que o jogo ligar. Um único ligar ou reiniciar aplica tudo.</div></div><span style="font:500 13px 'Geist';color:#c9d6ee">Ver no Painel</span></div>
+</sc-if>
+
+<div role="tablist" style="display:flex;gap:22px;border-bottom:1px solid #232327;font:500 14px 'Geist'">
+<sc-for list="{{ tabs }}" as="t" hint-placeholder-count="2"><button type="button" role="tab" aria-selected="{{ t.on }}" onClick="{{ t.select }}" style="background:none;border:0;padding:0 0 10px;color:{{ t.color }};box-shadow:{{ t.line }};font:500 14px 'Geist';cursor:pointer">{{ t.label }} <span style="font:400 12px 'Geist Mono';color:#8f8f98">{{ t.count }}</span></button></sc-for>
+</div>
+
+<sc-if value="{{ isWorkshop }}" hint-placeholder-val="{{ true }}">
+<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+<label style="flex:1;min-width:260px;display:flex;align-items:center;gap:8px;padding:0 12px;border-radius:8px;background:#0f0f11;border:1px solid #2e2e33"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="#8f8f98" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"></circle><path d="M10.5 10.5L14 14"></path></svg><input aria-label="Buscar mods por nome" placeholder="Buscar por nome" value="{{ query }}" onChange="{{ setQuery }}" disabled="{{ steamDown }}" style="flex:1;padding:9px 0;background:transparent;border:0;outline:none;color:#ededef;font:400 14px 'Geist'"></label>
+<div style="display:flex;gap:2px;padding:2px;border-radius:7px;background:#0f0f11;border:1px solid #232327">
+<sc-for list="{{ sorts }}" as="s" hint-placeholder-count="4"><button type="button" aria-pressed="{{ s.on }}" onClick="{{ s.select }}" style="padding:6px 11px;border-radius:5px;border:0;background:{{ s.bg }};color:{{ s.color }};font:500 12.5px 'Geist';cursor:pointer">{{ s.label }}</button></sc-for>
+</div>
+<label style="display:flex;align-items:center;gap:8px;font:400 12.5px 'Geist';color:#8f8f98">Por página<span style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:7px;background:#0f0f11;border:1px solid #2e2e33;color:#ededef;font:500 13px 'Geist Mono'">12<svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="#8f8f98" stroke-width="1.5"><path d="M3 4.5l3 3 3-3"></path></svg></span></label>
+</div>
+
+<sc-if value="{{ steamDown }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:40px;border-radius:12px;border:1px dashed #2e2e33">
+<span style="width:44px;height:44px;border-radius:12px;background:#141417;border:1px solid #2e2e33;display:grid;place-items:center"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#c5c5cc" stroke-width="1.6" stroke-linecap="round"><path d="M2 2l16 16M6 15h8a3.5 3.5 0 0 0 1.4-6.7M11.5 5.2A5 5 0 0 0 5.1 8.6 3.3 3.3 0 0 0 6 15"></path></svg></span>
+<div style="font:600 17px 'Geist'">A Steam Workshop não está respondendo</div>
+<div style="font:400 14px/1.55 'Geist';color:#8f8f98;max-width:560px">A busca de mods volta quando a Steam responder. Enquanto isso, dá para instalar por ID e gerenciar os mods instalados normalmente.</div>
+<div style="display:flex;gap:8px"><span style="padding:8px 14px;border-radius:8px;background:#ededef;color:#0a0a0b;font:600 13px 'Geist'">Tentar de novo</span><span style="padding:8px 14px;border-radius:8px;border:1px solid #2e2e33;font:500 13px 'Geist'">Ver instalados</span></div>
+<span style="font:400 12px 'Geist Mono';color:#8f8f98">Última tentativa às 20:39 · tempo esgotado após 10 s</span>
+</div>
+</sc-if>
+
+<sc-if value="{{ isEmpty }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:40px;border-radius:12px;border:1px dashed #2e2e33">
+<div style="font:600 17px 'Geist'">Nenhum mod encontrado para "{{ query }}"</div>
+<div style="font:400 14px/1.55 'Geist';color:#8f8f98;max-width:560px">Tente um nome mais curto ou em inglês, como aparece na Steam. Se você já tem o link do mod, use Instalar por ID.</div>
+<div style="display:flex;gap:8px;margin-top:4px"><button type="button" onClick="{{ clearQuery }}" style="padding:8px 14px;border-radius:8px;border:1px solid #2e2e33;background:transparent;color:#ededef;font:500 13px 'Geist';cursor:pointer">Limpar busca</button><button type="button" onClick="{{ openById }}" style="padding:8px 14px;border-radius:8px;border:0;background:#ededef;color:#0a0a0b;font:600 13px 'Geist';cursor:pointer">Instalar por ID</button></div>
+</div>
+</sc-if>
+
+<sc-if value="{{ showGrid }}" hint-placeholder-val="{{ true }}">
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px">
+<sc-for list="{{ results }}" as="m" hint-placeholder-count="8">
+<article style="display:flex;flex-direction:column;background:#141417;border:1px solid #232327;border-radius:12px;overflow:hidden">
+<div style="aspect-ratio:16/9;background:repeating-linear-gradient(-45deg,#18181b 0 8px,#1c1c20 8px 16px);display:grid;place-items:center;font:600 20px 'Geist Mono';color:#5f5f68;border-bottom:1px solid #232327">{{ m.abbr }}</div>
+<div style="padding:12px 14px;display:flex;flex-direction:column;gap:6px;flex:1">
+<div style="font:600 14px/1.3 'Geist'">{{ m.name }}</div>
+<div style="font:400 12px 'Geist';color:#8f8f98">{{ m.subs }} inscritos · atualizado {{ m.updated }}</div>
+<div style="font:400 12.5px/1.45 'Geist';color:#a1a1aa;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{ m.desc }}</div>
+<div style="display:flex;align-items:center;gap:8px;margin-top:auto;padding-top:8px">
+<sc-if value="{{ m.installed }}" hint-placeholder-val="{{ false }}"><span style="display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:7px;background:#1b1b1f;font:500 12.5px 'Geist';color:#c5c5cc"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#c5c5cc" stroke-width="1.6"><path d="M2.5 6.2l2.3 2.3 4.7-5"></path></svg>Instalado</span></sc-if>
+<sc-if value="{{ m.notInstalled }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ m.install }}" style="padding:6px 12px;border-radius:7px;border:0;background:#ededef;color:#0a0a0b;font:600 12.5px 'Geist';cursor:pointer" style-focus="outline:none;box-shadow:0 0 0 2px #141417,0 0 0 4px #ededef">Instalar</button></sc-if>
+<a href="#" aria-label="Abrir na Steam" style="margin-left:auto;display:flex;align-items:center;gap:5px;font:500 12.5px 'Geist';color:#8f8f98;text-decoration:none">Steam<svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M5 2H2v8h8V7M7 2h3v3M10 2L5.5 6.5"></path></svg></a>
+</div></div>
+</article>
+</sc-for>
+</div>
+<div style="display:flex;align-items:center;justify-content:space-between;font:400 12.5px 'Geist';color:#8f8f98"><span>Mostrando 1–12 de 4.218</span><div style="display:flex;align-items:center;gap:4px;font:500 13px 'Geist'"><span style="width:32px;height:32px;border-radius:7px;display:grid;place-items:center;color:#5f5f68">‹</span><span style="width:32px;height:32px;border-radius:7px;display:grid;place-items:center;background:#1b1b1f;border:1px solid #2e2e33;color:#ededef">1</span><span style="width:32px;height:32px;display:grid;place-items:center">2</span><span style="width:32px;height:32px;display:grid;place-items:center">3</span><span style="padding:0 4px">…</span><span style="width:32px;height:32px;display:grid;place-items:center">352</span><span style="width:32px;height:32px;display:grid;place-items:center;color:#ededef">›</span></div></div>
+</sc-if>
+
+<sc-if value="{{ loading }}" hint-placeholder-val="{{ false }}">
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px"><sc-for list="{{ skel }}" as="k" hint-placeholder-count="8"><div style="background:#141417;border:1px solid #232327;border-radius:12px;overflow:hidden"><div style="aspect-ratio:16/9;background:#1a1a1d;animation:dzpulse 1.4s infinite"></div><div style="padding:12px 14px;display:flex;flex-direction:column;gap:8px"><div style="width:70%;height:14px;border-radius:4px;background:#1f1f23;animation:dzpulse 1.4s infinite"></div><div style="width:50%;height:10px;border-radius:4px;background:#1f1f23;animation:dzpulse 1.4s infinite"></div><div style="height:28px;border-radius:4px;background:#1f1f23;animation:dzpulse 1.4s infinite"></div></div></div></sc-for></div>
+</sc-if>
+</sc-if>
+
+<sc-if value="{{ isInstalled }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;align-items:center;gap:12px"><span style="font:400 13px 'Geist';color:#8f8f98">{{ installedSummary }}</span><button type="button" onClick="{{ checkUpdates }}" style="margin-left:auto;display:flex;align-items:center;gap:7px;padding:7px 12px;border-radius:8px;border:1px solid #2e2e33;background:transparent;color:#ededef;font:500 13px 'Geist';cursor:pointer"><sc-if value="{{ checking }}" hint-placeholder-val="{{ false }}"><span style="width:12px;height:12px;box-sizing:border-box;border-radius:50%;border:2px solid #ededef;border-right-color:transparent;animation:dzspin .8s linear infinite"></span></sc-if>{{ checkLabel }}</button></div>
+<div style="background:#141417;border:1px solid #232327;border-radius:12px;overflow:hidden">
+<div style="display:grid;grid-template-columns:44px minmax(0,1.5fr) minmax(0,1.5fr) minmax(0,1fr) 150px;gap:16px;padding:10px 16px;border-bottom:1px solid #232327;font:500 12px 'Geist';color:#8f8f98"><span></span><span>Mod</span><span>Mod IDs</span><span>Situação</span><span></span></div>
+<sc-for list="{{ installed }}" as="m" hint-placeholder-count="12">
+<div style="display:grid;grid-template-columns:44px minmax(0,1.5fr) minmax(0,1.5fr) minmax(0,1fr) 150px;gap:16px;align-items:center;padding:{{ rowPad }};border-bottom:1px solid #1d1d21">
+<span style="width:40px;height:40px;border-radius:7px;background:repeating-linear-gradient(-45deg,#1b1b1f 0 5px,#202025 5px 10px);display:grid;place-items:center;font:600 11px 'Geist Mono';color:#8f8f98">{{ m.abbr }}</span>
+<div style="min-width:0"><div style="font:500 14px 'Geist'">{{ m.name }}</div><div style="display:flex;gap:8px;font:400 12px 'Geist Mono';color:#8f8f98"><span>{{ m.wid }}</span><sc-if value="{{ m.hasNote }}" hint-placeholder-val="{{ false }}"><span style="font-family:'Geist';color:#a1a1aa">{{ m.note }}</span></sc-if></div></div>
+<div style="display:flex;flex-wrap:wrap;gap:4px;font:400 12px 'Geist Mono'"><sc-for list="{{ m.ids }}" as="id" hint-placeholder-count="1"><span style="padding:2px 7px;border-radius:5px;background:#1b1b1f">{{ id }}</span></sc-for></div>
+<span style="display:inline-flex;align-items:center;gap:7px;font:500 13px 'Geist';color:{{ m.sColor }}"><svg width="12" height="12" viewBox="0 0 12 12"><circle cx="6" cy="6" r="{{ m.sR }}" fill="{{ m.sFill }}"></circle><path d="{{ m.sPath }}" fill="{{ m.sPFill }}" stroke="{{ m.sPStroke }}" stroke-width="1.4"></path></svg>{{ m.status }}</span>
+<div style="justify-self:end">
+<sc-if value="{{ m.locked }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ m.remove }}" style="display:flex;align-items:center;gap:6px;background:none;border:0;padding:6px 8px;border-radius:7px;font:500 12.5px 'Geist';color:#8f8f98;cursor:pointer"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="7" width="10" height="7" rx="1.5"></rect><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"></path></svg>Mapa em uso</button></sc-if>
+<sc-if value="{{ m.removable }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ m.remove }}" style="background:none;border:0;padding:6px 10px;border-radius:7px;font:500 13px 'Geist';color:#f79595;cursor:pointer" style-hover="background:rgba(242,100,100,.1)">Remover</button></sc-if>
+</div></div>
+</sc-for>
+</div>
+</sc-if>
+</main>
+
+<sc-if value="{{ hasModal }}" hint-placeholder-val="{{ false }}">
+<div style="position:absolute;inset:0;background:rgba(5,5,6,.72);display:flex;align-items:flex-start;justify-content:center;padding-top:110px;z-index:10">
+<div role="dialog" aria-modal="true" aria-labelledby="dz-mm-title" style="width:520px;background:#141417;border:1px solid #2e2e33;border-radius:14px;box-shadow:0 24px 48px rgba(0,0,0,.6);overflow:hidden;animation:dzin .2s ease-out">
+
+<sc-if value="{{ modal.install }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;gap:14px;padding:20px 22px 0"><span style="width:96px;height:54px;flex:none;border-radius:8px;background:repeating-linear-gradient(-45deg,#1b1b1f 0 6px,#202025 6px 12px);display:grid;place-items:center;font:600 14px 'Geist Mono';color:#8f8f98">{{ target.abbr }}</span><div><div id="dz-mm-title" style="font:600 17px 'Geist';letter-spacing:-.01em">Instalar {{ target.name }}</div><div style="font:400 12.5px 'Geist Mono';color:#8f8f98;margin-top:3px">Workshop ID {{ target.wid }}</div></div></div>
+<div style="padding:16px 22px 0;display:flex;flex-direction:column;gap:6px">
+<label style="font:500 13px 'Geist'">Mod IDs</label>
+<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:7px 8px;border-radius:8px;background:#0f0f11;border:1px solid #2e2e33;font:400 13px 'Geist Mono'"><sc-for list="{{ target.ids }}" as="id" hint-placeholder-count="2"><span style="display:flex;align-items:center;gap:6px;padding:3px 8px;border-radius:5px;background:#232327">{{ id }}<span style="color:#8f8f98" aria-label="Remover">×</span></span></sc-for><span style="color:#5f5f68;font-family:'Geist'">Adicionar</span></div>
+<span style="display:flex;align-items:center;gap:6px;font:400 12.5px 'Geist';color:#8f8f98"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#8f8f98" stroke-width="1.5"><path d="M2.5 6.2l2.3 2.3 4.7-5"></path></svg>{{ target.detected }}</span>
+<sc-if value="{{ target.hasDepOk }}" hint-placeholder-val="{{ false }}"><div style="display:flex;gap:10px;margin-top:8px;padding:10px 12px;border-radius:9px;background:#0f0f11;border:1px solid #232327;font:400 13px/1.5 'Geist';color:#c5c5cc"><svg width="14" height="14" viewBox="0 0 12 12" style="flex:none;margin-top:3px"><circle cx="6" cy="6" r="5" fill="#45d483"></circle><path d="M3.6 6.1l1.6 1.6 3-3.2" fill="none" stroke="#0a0a0b" stroke-width="1.4"></path></svg><span>Depende de <b style="font-weight:600">that DAMN Library</b> (<span style="font-family:'Geist Mono'">damnlib</span>), que já está instalado.</span></div></sc-if>
+<sc-if value="{{ target.hasDepMissing }}" hint-placeholder-val="{{ false }}"><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;padding:10px 12px;border-radius:9px;background:#0f0f11;border:1px solid #3a3a40;font:400 13px/1.5 'Geist';color:#c5c5cc"><div style="display:flex;gap:10px"><svg width="14" height="14" viewBox="0 0 12 12" style="flex:none;margin-top:3px"><path d="M3.5 1h5L11 3.5v5L8.5 11h-5L1 8.5v-5z" fill="none" stroke="#c5c5cc" stroke-width="1.1"></path><path d="M6 3.5v3M6 8.3v.2" stroke="#c5c5cc" stroke-width="1.3" stroke-linecap="round"></path></svg><span>Falta uma dependência: <b style="font-weight:600">Tsar's Common Library</b> (<span style="font-family:'Geist Mono'">tsarslib</span>). Sem ela, este mod não carrega.</span></div><label style="display:flex;align-items:center;gap:8px;padding-left:24px;font:500 13px 'Geist';color:#ededef"><input type="checkbox" checked="{{ true }}" style="accent-color:#ededef">Instalar Tsar's Common Library junto</label></div></sc-if>
+</div>
+<div style="display:flex;align-items:center;gap:8px;padding:14px 22px;margin-top:18px;border-top:1px solid #232327;background:#111114"><span style="font:400 12.5px 'Geist';color:#8f8f98">É baixado na próxima vez que o jogo ligar.</span><button type="button" onClick="{{ closeModal }}" style="margin-left:auto;padding:8px 14px;border-radius:8px;border:1px solid #2e2e33;background:transparent;color:#ededef;font:500 13px 'Geist';cursor:pointer">Cancelar</button><button type="button" onClick="{{ confirmInstall }}" style="padding:8px 14px;border-radius:8px;border:0;background:#ededef;color:#0a0a0b;font:600 13px 'Geist';cursor:pointer">Instalar</button></div>
+</sc-if>
+
+<sc-if value="{{ modal.remove }}" hint-placeholder-val="{{ false }}">
+<div style="padding:20px 22px 0"><div id="dz-mm-title" style="font:600 17px 'Geist';letter-spacing:-.01em">Remover {{ target.name }}?</div><div style="font:400 13.5px/1.55 'Geist';color:#8f8f98;margin-top:6px">Remover um mod de um mundo em andamento pode apagar coisas que já existem nele.</div></div>
+<ul style="margin:14px 22px 0;padding:12px 14px 12px 32px;border-radius:10px;background:#2a1214;border:1px solid #6b2629;font:400 13px/1.6 'Geist';color:#f2d0d0"><li>Itens, veículos e construções deste mod podem sumir do mundo salvo.</li><li>Personagens que carregam itens dele podem perdê-los.</li><li>Não dá para desfazer depois que o jogo ligar.</li></ul>
+<sc-if value="{{ target.hasDependents }}" hint-placeholder-val="{{ false }}"><div style="margin:12px 22px 0"><div style="font:500 13px 'Geist';margin-bottom:6px">{{ target.dependentsTitle }}</div><div style="border-radius:10px;border:1px solid #232327"><sc-for list="{{ target.dependents }}" as="d" hint-placeholder-count="2"><div style="display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid #232327;margin-bottom:-1px;font:400 13px 'Geist'"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M6 1l5 9H1z" fill="#f26464"></path></svg>{{ d }}<span style="margin-left:auto;font:400 12px 'Geist';color:#8f8f98">vai parar de carregar</span></div></sc-for></div></div></sc-if>
+<label style="display:flex;flex-direction:column;gap:6px;margin:14px 22px 0;font:500 13px 'Geist'">Confirme com sua senha<input type="password" value="{{ pw }}" onChange="{{ setPw }}" style="padding:9px 12px;border-radius:8px;background:#0f0f11;border:1px solid #2e2e33;color:#ededef;font:400 14px 'Geist';letter-spacing:.15em;outline:none" style-focus="border-color:#ededef;box-shadow:0 0 0 3px rgba(237,237,239,.15)"></label>
+<div style="display:flex;justify-content:flex-end;gap:8px;padding:14px 22px;margin-top:18px;border-top:1px solid #232327;background:#111114"><button type="button" autofocus onClick="{{ closeModal }}" style="padding:8px 14px;border-radius:8px;border:1px solid #2e2e33;background:transparent;color:#ededef;font:500 13px 'Geist';cursor:pointer" style-focus="outline:none;box-shadow:0 0 0 2px #111114,0 0 0 4px #ededef">Cancelar</button><button type="button" aria-disabled="{{ pwEmpty }}" onClick="{{ confirmRemove }}" style="padding:8px 14px;border-radius:8px;border:0;background:{{ rmBg }};color:{{ rmFg }};font:600 13px 'Geist';cursor:pointer">Remover mod</button></div>
+</sc-if>
+
+<sc-if value="{{ modal.blocked }}" hint-placeholder-val="{{ false }}">
+<div style="padding:20px 22px 0;display:flex;flex-direction:column;gap:8px"><span style="width:40px;height:40px;border-radius:10px;background:#1b1b1f;border:1px solid #2e2e33;display:grid;place-items:center"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="#ededef" stroke-width="1.5"><rect x="3" y="7" width="10" height="7" rx="1.5"></rect><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"></path></svg></span><div id="dz-mm-title" style="font:600 17px 'Geist';letter-spacing:-.01em">Project RV Interior não pode ser removido</div><div style="font:400 13.5px/1.55 'Geist';color:#8f8f98">Ele traz o mapa <span style="font-family:'Geist Mono';color:#ededef">map_distanciado</span>, que está em uso pelo mundo atual. Sem ele, partes do mundo salvo deixariam de existir.</div></div>
+<div style="margin:14px 22px 0;padding:12px 14px;border-radius:10px;background:#0f0f11;border:1px solid #232327;font:400 13px/1.6 'Geist';color:#c5c5cc"><b style="font-weight:600;color:#ededef">Para remover:</b> primeiro tire <span style="font-family:'Geist Mono'">map_distanciado</span> da lista de mapas em Mundo › Mundo e mapa. Isso também exige recomeçar o mundo.</div>
+<div style="display:flex;justify-content:flex-end;gap:8px;padding:14px 22px;margin-top:18px;border-top:1px solid #232327;background:#111114"><span style="padding:8px 14px;border-radius:8px;border:1px solid #2e2e33;font:500 13px 'Geist'">Ir para Mundo e mapa</span><button type="button" autofocus onClick="{{ closeModal }}" style="padding:8px 14px;border-radius:8px;border:0;background:#ededef;color:#0a0a0b;font:600 13px 'Geist';cursor:pointer">Entendi</button></div>
+</sc-if>
+</div></div>
+</sc-if>
+
+<sc-if value="{{ hasToast }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position:absolute;right:24px;bottom:24px;display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:10px;background:#1b1b1f;border:1px solid #2e2e33;box-shadow:0 4px 12px rgba(0,0,0,.4);min-width:320px;animation:dzin .2s ease-out;z-index:11"><svg width="16" height="16" viewBox="0 0 16 16" style="margin-top:1px"><circle cx="8" cy="8" r="7" fill="#45d483"></circle><path d="M4.8 8.2l2 2 4-4.3" fill="none" stroke="#0a0a0b" stroke-width="1.7"></path></svg><div style="flex:1"><div style="font:600 13.5px 'Geist'">{{ toast }}</div><div style="font:400 12.5px 'Geist';color:#8f8f98;margin-top:1px">Vale na próxima vez que o jogo ligar.</div></div><button type="button" aria-label="Fechar" onClick="{{ closeToast }}" style="background:none;border:0;color:#8f8f98;font:400 15px 'Geist';cursor:pointer">×</button></div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1280,&quot;height&quot;:940},&quot;tab&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;workshop&quot;,&quot;installed&quot;],&quot;default&quot;:&quot;workshop&quot;,&quot;tsType&quot;:&quot;'workshop'|'installed'&quot;},&quot;modal&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;none&quot;,&quot;install&quot;,&quot;remove&quot;,&quot;blocked&quot;],&quot;default&quot;:&quot;none&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;installTarget&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;mustang&quot;,&quot;missing&quot;],&quot;default&quot;:&quot;mustang&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;removeTarget&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;oshkosh&quot;,&quot;damnlib&quot;],&quot;default&quot;:&quot;oshkosh&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;pending&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;none&quot;,&quot;install&quot;,&quot;remove&quot;],&quot;default&quot;:&quot;none&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;steamDown&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;},&quot;emptySearch&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;},&quot;loading&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;},&quot;density&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;comfortable&quot;,&quot;compact&quot;],&quot;default&quot;:&quot;comfortable&quot;,&quot;tsType&quot;:&quot;string&quot;}}">
+class Component extends DCLogic {
+  state = {};
+  timers = [];
+  componentWillUnmount() { this.timers.forEach(clearTimeout); }
+  g(k, d) { return this.state[k] !== undefined ? this.state[k] : (this.props[k] ?? d); }
+  static INSTALLED = [
+    { name: 'Item Condition Overlay', abbr: 'IC', wid: '3000143120', ids: ['ItemConditionOverlay'], st: 'ok' },
+    { name: 'Fast Reading', abbr: 'FR', wid: '2850935956', ids: ['FastReading'], st: 'ok' },
+    { name: 'Skill Recovery Journal', abbr: 'SR', wid: '2503622437', ids: ['SkillRecoveryJournal'], st: 'ok' },
+    { name: 'that DAMN Library', abbr: 'DL', wid: '3171167894', ids: ['damnlib'], st: 'ok', note: 'usado por 2 mods', dependents: ["'69 Ford Mustang", "'86 Oshkosh P19A"] },
+    { name: 'Campers!', abbr: 'CA', wid: '3392374652', ids: ['Campers'], st: 'ok' },
+    { name: 'Propane Refuelling at Gas Pumps', abbr: 'PR', wid: '2909035179', ids: ['PropaneRefuel'], st: 'ok' },
+    { name: 'Project RV Interior', abbr: 'RV', wid: '2822286426', ids: ['PROJECTRVInterior42'], st: 'ok', note: 'traz o mapa map_distanciado', map: true },
+    { name: "'69 Ford Mustang", abbr: '69', wid: '3402211123', ids: ['69fordMustang', '69fordMustangExtra'], st: 'pending', note: 'precisa de damnlib' },
+    { name: "'86 Oshkosh P19A", abbr: '86', wid: '2478768005', ids: ['86oshkoshP19A'], st: 'ok', note: 'precisa de damnlib' },
+    { name: 'Improvised Silencers', abbr: 'IS', wid: '3389876012', ids: ['ImprovisedSilencers'], st: 'fail' },
+    { name: 'errorMagnifier', abbr: 'eM', wid: '2896041179', ids: ['errorMagnifier'], st: 'ok' },
+    { name: 'Mod Update and Alert System', abbr: 'MU', wid: '3000456789', ids: ['ModUpdateAlert'], st: 'ok' }
+  ];
+  static WORKSHOP = [
+    { name: "'69 Ford Mustang", abbr: '69', wid: '3402211123', subs: '61,4 mil', updated: '28 nov', desc: 'Mustang 1969 com interior, tuning e peças próprias. Faz parte da coleção KI5.', ids: ['69fordMustang', '69fordMustangExtra'], dep: 'ok' },
+    { name: 'Autotsar Trailers', abbr: 'AT', wid: '2282429356', subs: '212 mil', updated: '30 nov', desc: 'Reboques de carga, de cavalos e de barco que podem ser engatados em veículos.', ids: ['autotsartrailers'], dep: 'missing' },
+    { name: 'Fast Reading', abbr: 'FR', wid: '2850935956', subs: '98,7 mil', updated: '12 nov', desc: 'Deixa a leitura de livros mais rápida, com multiplicador configurável.', ids: ['FastReading'] },
+    { name: 'Better Sorting', abbr: 'BS', wid: '2313387159', subs: '540 mil', updated: '03 dez', desc: 'Reorganiza as categorias de itens para facilitar a busca no inventário.', ids: ['BetterSorting'] },
+    { name: 'Common Sense', abbr: 'CS', wid: '2875848298', subs: '402 mil', updated: '01 dez', desc: 'Ações que fazem sentido, como abrir latas com faca e portas trancadas com pé de cabra.', ids: ['CommonSense'] },
+    { name: 'True Music', abbr: 'TM', wid: '2613146550', subs: '330 mil', updated: '25 nov', desc: 'Toca-fitas e vitrolas com músicas que você pode encontrar pelo mundo.', ids: ['truemusic'] },
+    { name: 'Skill Recovery Journal', abbr: 'SR', wid: '2503622437', subs: '377 mil', updated: '19 nov', desc: 'Escreva um diário para recuperar parte das habilidades depois de morrer.', ids: ['SkillRecoveryJournal'] },
+    { name: 'Water Goes Bad', abbr: 'WG', wid: '2650940121', subs: '84,1 mil', updated: '22 nov', desc: 'A água parada estraga com o tempo e precisa ser fervida.', ids: ['WaterGoesBad'] },
+    { name: 'Lifestyle: Hobbies', abbr: 'LH', wid: '2919342910', subs: '156 mil', updated: '02 dez', desc: 'Dança, meditação e música para cuidar do humor dos personagens.', ids: ['Lifestyle'] },
+    { name: 'Brita Weapon Pack', abbr: 'BW', wid: '2200148440', subs: '610 mil', updated: '27 nov', desc: 'Centenas de armas e acessórios novos, com sistema próprio de miras.', ids: ['Brita', 'Brita_2'] },
+    { name: 'Immersive Solar Arrays', abbr: 'IS', wid: '2857548524', subs: '120 mil', updated: '18 nov', desc: 'Painéis solares e baterias para manter a casa com luz depois do apagão.', ids: ['ISA'] },
+    { name: 'Improvised Silencers', abbr: 'IS', wid: '3389876012', subs: '22,3 mil', updated: '09 nov', desc: 'Silenciadores feitos com garrafas, filtros e o que estiver à mão.', ids: ['ImprovisedSilencers'] }
+  ];
+  later(ms, fn) { this.timers.push(setTimeout(fn, ms)); }
+  toastMsg(t) { this.setState({ toast: t }); this.later(4500, () => this.setState({ toast: null })); }
+  renderVals() {
+    const tab = this.g('tab', 'workshop');
+    const installedList = this.state.installed ?? Component.INSTALLED;
+    const pendingInit = this.props.pending ?? 'none';
+    const pending = this.state.pendingList ?? (pendingInit === 'install' ? ["Você instalou '69 Ford Mustang."] : pendingInit === 'remove' ? ['Você removeu Improvised Silencers.'] : []);
+    const query = this.state.query ?? (this.props.emptySearch ? 'mustang conversível 1969 vermelho' : '');
+    const steamDown = !!this.props.steamDown;
+    const loading = !!this.props.loading;
+    const sort = this.g('sort', 'hot');
+    const instNames = new Set(installedList.map(m => m.name));
+    let results = Component.WORKSHOP.filter(m => !query || m.name.toLowerCase().includes(query.toLowerCase()));
+    const isEmpty = !steamDown && !loading && tab === 'workshop' && results.length === 0;
+    const modalType = this.state.modal !== undefined ? this.state.modal : (this.props.modal && this.props.modal !== 'none' ? this.props.modal : null);
+    const defaultTarget = modalType === 'install' ? Component.WORKSHOP[this.props.installTarget === 'missing' ? 1 : 0] : modalType === 'blocked' ? Component.INSTALLED[6] : modalType === 'remove' ? Component.INSTALLED[this.props.removeTarget === 'damnlib' ? 3 : 8] : null;
+    const t = this.state.target ?? defaultTarget;
+    const target = t ? {
+      ...t, detected: `${t.ids.length} ${t.ids.length > 1 ? 'Mod IDs detectados' : 'Mod ID detectado'} na página da Workshop. Edite se precisar.`,
+      hasDepOk: t.dep === 'ok', hasDepMissing: t.dep === 'missing',
+      hasDependents: !!t.dependents, dependents: t.dependents || [], dependentsTitle: t.dependents ? `${t.dependents.length} mods dependem dele` : ''
+    } : { ids: [], dependents: [] };
+    const pw = this.state.pw ?? '';
+    const S = {
+      ok: { status: 'Carregou', sColor: '#6fe3a1', sR: 5, sFill: '#45d483', sPath: 'M3.6 6.1l1.6 1.6 3-3.2', sPFill: 'none', sPStroke: '#0a0a0b' },
+      pending: { status: 'Será baixado ao ligar', sColor: '#c5c5cc', sR: 0, sFill: 'none', sPath: 'M6 1.5v6M3.3 5l2.7 2.7L8.7 5M2 10.5h8', sPFill: 'none', sPStroke: '#8f8f98' },
+      fail: { status: 'Não carregou', sColor: '#f79595', sR: 0, sFill: 'none', sPath: 'M6 1l5 9H1z', sPFill: '#f26464', sPStroke: 'none' }
+    };
+    const compact = (this.props.density ?? 'comfortable') === 'compact';
+    const openModal = (type, tg) => this.setState({ modal: type, target: tg, pw: '' });
+    return {
+      pendingCount: 0,
+      hasPending: pending.length > 0, pendingTitle: `${pending.length} ${pending.length > 1 ? 'mudanças pendentes' : 'mudança pendente'}`, pendingText: pending.join(' '),
+      tabs: [['workshop', 'Workshop', ''], ['installed', 'Instalados', String(installedList.length)]].map(([id, label, count]) => ({ label, count, on: tab === id, color: tab === id ? '#ededef' : '#8f8f98', line: tab === id ? 'inset 0 -2px #ededef' : 'none', select: () => this.setState({ tab: id }) })),
+      isWorkshop: tab === 'workshop', isInstalled: tab === 'installed',
+      query, setQuery: e => this.setState({ query: e.target.value }), clearQuery: () => this.setState({ query: '' }),
+      steamDown, loading, isEmpty, showGrid: !steamDown && !loading && !isEmpty,
+      sorts: [['hot', 'Em alta'], ['subs', 'Mais inscritos'], ['new', 'Mais recentes'], ['upd', 'Atualizados']].map(([id, label]) => ({ label, on: sort === id, bg: sort === id ? '#232327' : 'transparent', color: sort === id ? '#ededef' : '#8f8f98', select: () => this.setState({ sort: id }) })),
+      results: results.map(m => ({ ...m, installed: instNames.has(m.name), notInstalled: !instNames.has(m.name), install: () => openModal('install', m) })),
+      skel: Array.from({ length: 8 }, (_, i) => i),
+      openById: () => openModal('install', Component.WORKSHOP[0]),
+      installedSummary: `${installedList.length} mods · ${installedList.filter(m => m.st === 'ok').length} carregaram na última vez que o jogo ligou`,
+      checking: !!this.state.checking, checkLabel: this.state.checking ? 'Verificando…' : this.state.checked ? 'Tudo atualizado' : 'Verificar atualizações',
+      checkUpdates: () => { this.setState({ checking: true }); this.later(1600, () => this.setState({ checking: false, checked: true })); },
+      rowPad: compact ? '8px 16px' : '12px 16px',
+      installed: installedList.map(m => ({ ...m, ...S[m.st], hasNote: !!m.note, locked: !!m.map, removable: !m.map, remove: () => openModal(m.map ? 'blocked' : 'remove', m) })),
+      hasModal: !!modalType, modal: { install: modalType === 'install', remove: modalType === 'remove', blocked: modalType === 'blocked' }, target,
+      closeModal: () => this.setState({ modal: null }),
+      confirmInstall: () => {
+        const exists = installedList.some(m => m.name === t.name);
+        this.setState({ modal: null, installed: exists ? installedList : [...installedList, { ...t, st: 'pending' }], pendingList: [...pending, `Você instalou ${t.name}.`] });
+        this.toastMsg(`${t.name} instalado`);
+      },
+      pw, setPw: e => this.setState({ pw: e.target.value }), pwEmpty: !pw, rmBg: pw ? '#f26464' : '#232327', rmFg: pw ? '#1a0a0b' : '#5f5f68',
+      confirmRemove: () => { if (!pw) return; this.setState({ modal: null, installed: installedList.filter(m => m.name !== t.name), pendingList: [...pending, `Você removeu ${t.name}.`] }); this.toastMsg(`${t.name} removido`); },
+      hasToast: !!this.state.toast, toast: this.state.toast, closeToast: () => this.setState({ toast: null })
+    };
+  }
+}
+</script>
+</body>
+</html>

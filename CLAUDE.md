@@ -15,8 +15,11 @@ Docker numa VPS. Repositório **público**.
 3. [`docs/folder-structure.md`](docs/folder-structure.md): onde cada coisa fica.
 4. [`docs/prd-dashboard.md`](docs/prd-dashboard.md): o que o produto faz e por quê.
 
-O design está num projeto do Claude Design (link com a mantenedora). A página "Specs React + TS"
-define tokens, componentes, máquina de estados e rotas.
+O design está num projeto do Claude Design (link com a mantenedora) e, desde a issue #164, também
+em [`docs/design/`](docs/design/README.md): **leitura obrigatória antes de qualquer trabalho de
+tela**. O Specs (`specs.dc.html`) define tokens, componentes, máquina de estados e rotas; as telas
+(`tela-*.dc.html`) definem o layout. Em caso de divergência entre uma tela e o Specs, perguntar à
+mantenedora.
 
 ## Estado atual (2026-12-07)
 - PRD, arquitetura e ADRs 0001 a 0013 aceitos (o 0009 foi substituído pelo 0010).

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics><meta name="design_doc_mode" content="canvas"><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet"><style>body{margin:0;background:#050506;font-family:'Geist',system-ui,sans-serif;color:#ededef}a{color:#ededef}a:hover{color:#fff}.dv-turn{background:#050506;padding:48px 56px;border-bottom:1px solid #1b1b1f;width:max-content;min-width:100%;box-sizing:border-box}.dv-thd{display:flex;align-items:baseline;gap:12px;margin:0 0 8px}.dv-tid{font:600 11px 'Geist Mono',monospace;padding:3px 8px;background:#ededef;color:#0a0a0b;border-radius:4px;text-decoration:none}.dv-tname{font:600 20px 'Geist';letter-spacing:-.01em}.dv-desc{margin:0 0 28px;max-width:820px;font:400 14px/1.6 'Geist';color:#8f8f98}.dv-opts{display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start;max-width:2700px}.dv-opt{flex:none;display:flex;flex-direction:column;gap:10px}.dv-oid{font:600 11px 'Geist Mono',monospace;padding:3px 7px;background:#1b1b1f;color:#ededef;border-radius:5px;text-decoration:none}.dv-olabel{display:flex;align-items:baseline;gap:8px;font:400 13px/1.4 'Geist';color:#a1a1aa}.dv-card{border:1px solid #232327;border-radius:10px;overflow:hidden}</style></helmet>
+<section class="dv-turn" id="primeiro">
+<div class="dv-thd"><a class="dv-tid" href="#primeiro">P</a><span class="dv-tname">Primeiro acesso</span></div>
+<p class="dv-desc">Senha temporária → nova senha → QR code do app autenticador → confirmar código. Sem códigos de recuperação: quem perder o celular tem o 2FA redefinido por comando no servidor. Na prancha L1, digite qualquer usuário e a senha "temp" para percorrer o fluxo inteiro.</p>
+<div class="dv-opts">
+<div class="dv-opt" id="P1"><div class="dv-olabel"><a class="dv-oid" href="#P1">P1</a>Trocar a senha</div><div class="dv-card"><dc-import name="DZ Login" step="first-password" hint-size="1280px,800px"></dc-import></div></div>
+<div class="dv-opt" id="P2"><div class="dv-olabel"><a class="dv-oid" href="#P2">P2</a>QR code + código manual</div><div class="dv-card"><dc-import name="DZ Login" step="first-qr" hint-size="1280px,800px"></dc-import></div></div>
+<div class="dv-opt" id="P3"><div class="dv-olabel"><a class="dv-oid" href="#P3">P3</a>Confirmar 6 dígitos</div><div class="dv-card"><dc-import name="DZ Login" step="first-confirm" hint-size="1280px,800px"></dc-import></div></div>
+</div>
+</section>
+<section class="dv-turn" id="login">
+<div class="dv-thd"><a class="dv-tid" href="#login">L</a><span class="dv-tname">Login normal e erros</span></div>
+<p class="dv-desc">Sem cadastro e sem "esqueci a senha". Em L2, digite 000000 para ver o erro.</p>
+<div class="dv-opts">
+<div class="dv-opt" id="L1"><div class="dv-olabel"><a class="dv-oid" href="#L1">L1</a>Usuário e senha (interativo)</div><div class="dv-card"><dc-import name="DZ Login" step="login" hint-size="1280px,800px"></dc-import></div></div>
+<div class="dv-opt" id="L2"><div class="dv-olabel"><a class="dv-oid" href="#L2">L2</a>Código do app autenticador</div><div class="dv-card"><dc-import name="DZ Login" step="code" hint-size="1280px,800px"></dc-import></div></div>
+<div class="dv-opt" id="L3"><div class="dv-olabel"><a class="dv-oid" href="#L3">L3</a>Código inválido</div><div class="dv-card"><dc-import name="DZ Login" step="invalid" hint-size="1280px,800px"></dc-import></div></div>
+<div class="dv-opt" id="L5"><div class="dv-olabel"><a class="dv-oid" href="#L5">L5</a>Conta bloqueada por excesso de tentativas</div><div class="dv-card"><dc-import name="DZ Login" step="locked" hint-size="1280px,800px"></dc-import></div></div>
+<div class="dv-opt" id="L6"><div class="dv-olabel"><a class="dv-oid" href="#L6">L6</a>Sessão expirada</div><div class="dv-card"><dc-import name="DZ Login" step="expired" hint-size="1280px,800px"></dc-import></div></div>
+</div>
+</section>
+<section class="dv-turn" id="loginm">
+<div class="dv-thd"><a class="dv-tid" href="#loginm">LM</a><span class="dv-tname">Login e 2FA no celular</span></div>
+<div class="dv-opts">
+<div class="dv-opt" id="LM1"><div class="dv-olabel"><a class="dv-oid" href="#LM1">LM1</a>Entrar</div><dc-import name="DZ Login" step="login" mobile="{{ true }}" hint-size="410px,864px"></dc-import></div>
+<div class="dv-opt" id="LM2"><div class="dv-olabel"><a class="dv-oid" href="#LM2">LM2</a>Código</div><dc-import name="DZ Login" step="code" mobile="{{ true }}" hint-size="410px,864px"></dc-import></div>
+<div class="dv-opt" id="LM3"><div class="dv-olabel"><a class="dv-oid" href="#LM3">LM3</a>Bloqueada</div><dc-import name="DZ Login" step="locked" mobile="{{ true }}" hint-size="410px,864px"></dc-import></div>
+<div class="dv-opt" id="LM4"><div class="dv-olabel"><a class="dv-oid" href="#LM4">LM4</a>Primeiro acesso · QR</div><dc-import name="DZ Login" step="first-qr" mobile="{{ true }}" hint-size="410px,864px"></dc-import></div>
+<div class="dv-opt" id="LM5"><div class="dv-olabel"><a class="dv-oid" href="#LM5">LM5</a>Primeiro acesso · confirmar</div><dc-import name="DZ Login" step="first-confirm" mobile="{{ true }}" hint-size="410px,864px"></dc-import></div>
+</div>
+</section>
+</x-dc>
+</body>
+</html>
