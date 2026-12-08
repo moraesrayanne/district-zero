@@ -89,8 +89,9 @@ Copy-Item deploy/.env.example deploy/.env
 ```
 
 Edite `deploy/.env` e troque `DZ_CONTROLLER_SECRET` por um segredo novo de pelo menos 32
-caracteres; o `.env.example` mostra como gerar. Enquanto o valor de exemplo continuar lá, a API
-e o controller recusam subir e o log diz o motivo. Confira também `DZ_DOCKER_GID`, o número do
+caracteres e `DZ_TOTP_KEY` por uma chave nova de 32 bytes em Base64; o `.env.example` mostra como
+gerar os dois. Enquanto os valores de exemplo continuarem lá, a API (e o controller, no caso do
+segredo) recusam subir e o log diz o motivo. Confira também `DZ_DOCKER_GID`, o número do
 grupo dono do socket do Docker: o `.env.example` traz o comando para descobri-lo, e sem o valor
 certo o controller não alcança o Docker. Depois, suba tudo:
 

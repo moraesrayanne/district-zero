@@ -56,6 +56,8 @@ services:
       DZ_CONTROLLER_MODE: real
       DZ_CONTROLLER_URL: http://controller:3001
       DZ_CONTROLLER_SECRET: ${DZ_CONTROLLER_SECRET:?Set DZ_CONTROLLER_SECRET in deploy/.env (see deploy/.env.example)}
+      # Encrypts the TOTP secrets in the database. The API refuses to start without a valid key.
+      DZ_TOTP_KEY: ${DZ_TOTP_KEY:?Set DZ_TOTP_KEY in deploy/.env (see deploy/.env.example)}
     networks: [edge, control]
     # The database (and its -wal/-shm files and the pre-migration copies) lives only in this volume.
     volumes:

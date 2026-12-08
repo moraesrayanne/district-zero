@@ -7,3 +7,11 @@ export interface PasswordHasher {
   // after a correct login, the only moment the password is at hand.
   needsRehash(hash: string): boolean;
 }
+
+// Encrypts what must not be readable in a copy of the database alone, such as the TOTP secret.
+export interface SecretCipher {
+  // A text that carries its own version, IV and tag; the same input gives a different text each time.
+  encrypt(plaintext: string): string;
+  // Throws SecretDecryptionError for a wrong key, a damaged text or one of an unknown version.
+  decrypt(stored: string): string;
+}

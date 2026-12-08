@@ -53,6 +53,9 @@ describe('redaction', () => {
     'content',
     'ini',
     'DZ_CONTROLLER_SECRET',
+    'DZ_TOTP_KEY',
+    'totpKey',
+    'otpauthUri',
   ])('hides %s at the top level and at every nesting depth', (key) => {
     const { logger, text } = capture();
 

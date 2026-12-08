@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { loadConfig, type EnvSource } from './load-config';
 
 const SECRET = 'segredo-de-teste-com-mais-de-trinta-e-dois-caracteres';
+// Made by code, like every key in the tests: 32 bytes of a repeated value.
+const TOTP_KEY = Buffer.alloc(32, 7).toString('base64');
 
 const productionEnv = {
   NODE_ENV: 'production',
@@ -16,6 +18,7 @@ const productionEnv = {
   DZ_CONTROLLER_MODE: 'real',
   DZ_CONTROLLER_URL: 'http://controller:3001',
   DZ_CONTROLLER_SECRET: SECRET,
+  DZ_TOTP_KEY: TOTP_KEY,
 } satisfies EnvSource;
 
 const without = (env: EnvSource, ...keys: string[]): EnvSource =>
@@ -44,6 +47,7 @@ describe('loadConfig in production', () => {
       port: 3000,
       logLevel: 'info',
       serverName: 'district',
+      totpKey: TOTP_KEY,
       controller: { mode: 'real', url: 'http://controller:3001', secret: SECRET },
     });
     expect(config.dirs.data).toBe(path.resolve('/dz/data'));
@@ -243,7 +247,12 @@ describe('loadConfig outside production', () => {
 
 describe('loadConfig warnings and immutability', () => {
   it('warns about unknown DZ_ variables without refusing to start', () => {
-    const { warnings } = configOf({ DZ_SERVER_DRI: '/typo', DZ_OTHER: 'x', UNRELATED: 'y' });
+    const { warnings } = configOf({
+      DZ_SERVER_DRI: '/typo',
+      DZ_OTHER: 'x',
+      UNRELATED: 'y',
+      DZ_TOTP_KEY: TOTP_KEY,
+    });
 
     expect(warnings).toEqual([
       expect.stringMatching(/^DZ_OTHER: variável desconhecida/),
@@ -261,6 +270,63 @@ describe('loadConfig warnings and immutability', () => {
     expect(() => {
       (config.dirs as { data: string }).data = '/other';
     }).toThrow(TypeError);
+  });
+});
+
+describe('loadConfig TOTP key', () => {
+  it('is required in production', () => {
+    expect(problemsOf(without(productionEnv, 'DZ_TOTP_KEY'))).toEqual([
+      'DZ_TOTP_KEY: obrigatória em produção',
+    ]);
+    expect(problemsOf({ ...productionEnv, DZ_TOTP_KEY: '  ' })).toEqual([
+      'DZ_TOTP_KEY: obrigatória em produção',
+    ]);
+  });
+
+  it.each([
+    ['too short', Buffer.alloc(16, 7).toString('base64')],
+    ['too long', Buffer.alloc(33, 7).toString('base64')],
+    ['not Base64', 'x'.repeat(44)],
+    ['the example placeholder', 'troque-este-valor'],
+    ['Base64 with spaces inside', `${TOTP_KEY.slice(0, 10)} ${TOTP_KEY.slice(11)}`],
+  ])('refuses a key that is %s, without showing it', (_name, value) => {
+    const problems = problemsOf({ ...productionEnv, DZ_TOTP_KEY: value });
+
+    expect(problems).toEqual([
+      'DZ_TOTP_KEY: deve ser uma chave Base64 de 32 bytes (veja o .env.example)',
+    ]);
+    expect(problems.join(' ')).not.toContain(value);
+  });
+
+  it('accepts the key with and without the final padding', () => {
+    expect(configOf(productionEnv).config.totpKey).toBe(TOTP_KEY);
+    const unpadded = TOTP_KEY.replace(/=+$/, '');
+
+    expect(
+      Buffer.from(configOf({ ...productionEnv, DZ_TOTP_KEY: unpadded }).config.totpKey, 'base64'),
+    ).toHaveLength(32);
+  });
+
+  it.each(['development', 'test'])('falls back to a fixed key in %s and warns', (nodeEnv) => {
+    const { config, warnings } = configOf({ NODE_ENV: nodeEnv });
+
+    expect(Buffer.from(config.totpKey, 'base64')).toHaveLength(32);
+    expect(config.totpKey).not.toBe(TOTP_KEY);
+    expect(warnings).toEqual([expect.stringMatching(/^DZ_TOTP_KEY: não definida/)]);
+    expect(warnings.join(' ')).not.toContain(config.totpKey);
+  });
+
+  it('uses the given key outside production and does not warn', () => {
+    const { config, warnings } = configOf({ NODE_ENV: 'development', DZ_TOTP_KEY: TOTP_KEY });
+
+    expect(config.totpKey).toBe(TOTP_KEY);
+    expect(warnings).toEqual([]);
+  });
+
+  it('refuses an invalid key outside production too, instead of falling back', () => {
+    expect(problemsOf({ NODE_ENV: 'development', DZ_TOTP_KEY: 'curta' })).toEqual([
+      'DZ_TOTP_KEY: deve ser uma chave Base64 de 32 bytes (veja o .env.example)',
+    ]);
   });
 });
 
