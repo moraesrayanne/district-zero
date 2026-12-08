@@ -1,0 +1,123 @@
+# Amostras para os testes
+
+Arquivos usados pelos testes da API. Os das pastas `logs/`, `players/` e `ini/` são **amostras
+reais** do servidor de produção (Build 42.22.2), coletadas em 2026-12-08 na issue #19 (F0-16),
+limpas de dados sensíveis e revisadas pela mantenedora. O `.gitattributes` marca esta pasta com
+`-text`: o Git guarda os bytes como estão, sem trocar o fim de linha.
+
+> [!NOTE]
+> O `district.ini` da raiz desta pasta **não** é real: é o exemplo sintético que o
+> `yarn dev:prepare` copia para `apps/api/.dev-data`. A amostra real e reduzida fica em
+> `ini/district.ini`.
+
+## Arquivos
+
+| Arquivo                                     | Origem                                                                                                                  | Situação                                      |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `logs/startup.stdout.txt`                   | `docker logs --since 2026-12-05T20:25:00Z --until 2026-12-05T20:27:00Z district-zero`, só o stdout (sem `--timestamps`) | (a) inicialização normal                      |
+| `logs/startup.stderr.txt`                   | o mesmo comando, só o stderr                                                                                            | (a) inicialização normal                      |
+| `logs/2026-12-05_18-43_DebugLog-server.txt` | `zomboid/Logs/logs_2026-12-05_20-15/2026-12-05_18-43_DebugLog-server.txt`, o arquivo inteiro                            | (c) download de mod e (e) desligamento        |
+| `players/2026-12-05_18-43_user.txt`         | `zomboid/Logs/logs_2026-12-05_20-15/2026-12-05_18-43_user.txt`, o arquivo inteiro                                       | entradas e saídas de jogadores                |
+| `players/2026-12-05_20-26_user.txt`         | `zomboid/Logs/2026-12-05_20-26_user.txt`, o arquivo inteiro na hora da coleta                                           | entradas e saídas de jogadores                |
+| `ini/district.ini`                          | `zomboid/Server/district.ini`, reduzido (ver abaixo)                                                                    | estrutura, `Mods=`, `WorkshopItems=` e `Map=` |
+
+Todos os arquivos estão em ASCII ou UTF-8 sem BOM, com fim de linha LF, como no servidor.
+
+### `logs/startup.stdout.txt` e `logs/startup.stderr.txt`
+
+Inicialização do contêiner recriado em 2026-12-05 às 20:25:47 (UTC), separada em stdout e stderr
+como a E4-03 faz. O recorte termina às 20:27:00, oito segundos depois do `SERVER STARTED`.
+
+- Linhas 1 a 89 do stdout: o SteamCMD baixa a si mesmo (`Downloading update`) e confere o jogo,
+  que já estava atualizado (linha 89: `Success! App '380870' already up to date.`). Isso **não**
+  é uma atualização do jogo.
+- Linha 113: `version=42.22.2 3d39148846`.
+- Linha 203 em diante: os 12 itens da Workshop já instalados (`GetItemState()=Installed`,
+  `CheckItemState -> Ready`).
+- Linha 2520: `*** SERVER STARTED ****`.
+- O stdout tem sequências de escape ANSI (cores do SteamCMD), mantidas como vieram.
+- O stderr tem as linhas do `steamcmd.sh`, os avisos `WARNING:` do Java e quase todos os erros:
+  107 das 113 linhas com `ERROR`, e todas as pilhas de exceção (linhas que começam com tab). No
+  arquivo do jogo, as duas saídas aparecem misturadas.
+
+### `logs/2026-12-05_18-43_DebugLog-server.txt`
+
+O arquivo de log do próprio jogo na execução anterior (de 2026-12-05 18:43 a 20:25). Ele tem o
+mesmo conteúdo do stdout do contêiner, com duas diferenças de formato que os leitores precisam
+tratar:
+
+- cada linha começa com a data e a hora: `[05-12-26 20:25:38.328] LOG  : General ...`;
+- o jogo acrescenta um ponto no fim da mensagem: `*** SERVER STARTED ****.` no arquivo, contra
+  `*** SERVER STARTED ****` no stdout.
+
+Trechos:
+
+| Linhas      | Conteúdo                                                                                                       |
+| ----------- | -------------------------------------------------------------------------------------------------------------- |
+| 1 a 92      | início do jogo, `version=42.22.2`                                                                              |
+| 93 a 851    | **download dos 12 mods**: `GetItemState()=None`, `DownloadPending`, `Downloading`, `onItemDownloaded`, `Ready` |
+| 852 a 4076  | carga dos mods, avisos e erros não fatais, `SERVER STARTED` (4073)                                             |
+| 4077 a 4463 | servidor no ar: pilhas de exceção de mods, entradas de jogador, salvamentos automáticos a cada 15 min          |
+| 4464 a 4481 | **desligamento**: `Shutdown handling started.` até `Shutdown handling finished.`                               |
+
+### `players/*_user.txt`
+
+Os dois arquivos completos: três sessões do `Jogador1` em 05/12 e uma do `Jogador1` e uma do
+`Jogador2` no arquivo atual. Cada sessão tem `Connection add`, `attempting to join`,
+`allowed to join`, `loading time`, `fully connected (x,y,z)`, `Connection disconnect`,
+`Connection remove` e `disconnected player (x,y,z)`.
+
+### `ini/district.ini`
+
+Reduzido a 16 blocos inteiros do arquivo real (as linhas de comentário, a linha da chave e a
+linha vazia que separa os blocos), na ordem original: `PVP`, `PauseEmpty`, `Open`, `DefaultPort`,
+`UDPPort`, `Mods`, `Map`, `MaxPlayers`, `SaveWorldEveryMinutes`, `RCONPort`, `RCONPassword`,
+`Password`, `WorkshopItems`, `BackupsCount`, `BackupsOnStart` e `ChatMessageSlowModeTime` (o
+último bloco do arquivo). Como no original, o arquivo **não** termina com quebra de linha.
+
+## O que foi substituído
+
+| Dado                   | No bruto                       | Na amostra                                                                                                                        |
+| ---------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| Nomes de jogadores     | dois nomes reais               | `Jogador1` e `Jogador2`, na ordem da primeira aparição, sempre o mesmo nome para a mesma pessoa                                   |
+| SteamIDs dos jogadores | dois SteamIDs reais            | `76561190000000001` e `76561190000000002`, consistentes com os nomes. Ficam abaixo da base `76561197960265728`, então não existem |
+| `Password=`            | a senha de entrada do servidor | valor removido                                                                                                                    |
+
+Só mudaram as linhas que tinham esses dados: 3 no `DebugLog-server.txt` (`Steam client ... is
+initiating a connection`), 24 e 16 nos dois `user.txt`. O `startup.stdout.txt` e o
+`startup.stderr.txt` são idênticos aos brutos.
+
+## O que ficou como está, e por quê
+
+- **Workshop IDs e Mod IDs:** são públicos e os testes precisam deles.
+- **`76561197960265728`** (linha 19 do `startup.stderr.txt`): é a base dos SteamIDs, uma constante
+  pública da Steam, e não uma pessoa.
+- **`guid=` das conexões:** números aleatórios que o RakNet cria a cada conexão; não identificam
+  ninguém.
+- **Caminhos `/home/pz/...` e `/data/...`:** são caminhos de dentro do contêiner (`pz` é o usuário
+  do jogo na imagem), não da VPS.
+- **Coordenadas `(x,y,z)`:** posições dentro do mapa do jogo.
+- Os logs não têm IPv4 nem IPv6, por isso nada foi trocado por `203.0.113.x` ou `2001:db8::x`.
+
+## O que foi cortado
+
+- **`ini/district.ini`:** os demais blocos do arquivo real. Entre eles, os que tinham dados que
+  não podem ir para o repositório: `ServerWelcomeMessage`, `PublicName`, `PublicDescription`,
+  `ResetID`, `ServerPlayerID`, `Seed`, `server_browser_announced_ip` e todas as chaves do
+  Discord (`DiscordToken`, canais) e do `WebhookAddress`. O `RCONPassword` já estava vazio no
+  servidor.
+- **Logs:** nenhum corte dentro dos arquivos. O recorte do `docker logs` é só pelo intervalo de
+  tempo (`--since` e `--until`).
+- Os arquivos `*_connections.txt` não entraram: trazem o IP dos jogadores e nenhuma tarefa do
+  backlog os lê (a E6-01 usa o `*_user.txt`).
+
+## O que ainda falta
+
+Não existia no histórico do servidor na hora da coleta, e não foi provocado na produção:
+
+| Situação                                       | Por que falta                                                                                                                                                             | Quando coletar                                                                         |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| (b) inicialização com atualização do jogo      | o jogo estava atualizado em todas as inicializações guardadas                                                                                                             | na próxima atualização natural do jogo, numa issue de continuação                      |
+| (c) download de mod **no stdout do contêiner** | só existe no `DebugLog-server.txt`: o contêiner que fez o download foi recriado e o `docker logs` dele se perdeu                                                          | na próxima atualização natural de um mod, na mesma issue de continuação                |
+| (d) uma falha                                  | não houve queda nem falha de inicialização. Há só erros não fatais (`ERROR:`, `NoSuchFileException`, `PZXmlParserException` de mods), que já estão nas amostras (a) e (c) | no ambiente local com jogo real (ADR-0010), quando a E5-08 precisar; nunca na produção |
+| (e) desligamento **no stdout do contêiner**    | o mesmo motivo do item (c): só existe no `DebugLog-server.txt`                                                                                                            | na próxima parada da produção, na mesma issue de continuação                           |

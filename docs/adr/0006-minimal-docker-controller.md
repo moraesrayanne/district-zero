@@ -78,6 +78,10 @@ que auditar uma biblioteca, e deixa a lista de operações visível num único a
 
 ## Itens de ação
 
-1. [ ] Confirmar como a imagem do jogo trata o SIGTERM (salva dentro de 120 s?).
+1. [x] Confirmar como a imagem do jogo trata o SIGTERM (salva dentro de 120 s?). Sim: no log real
+       da parada de 2026-12-05, o mundo foi salvo 48 ms depois de `Shutdown handling started.` e o
+       jogo encerrou em 8,3 s (amostra em
+       `apps/api/test/fixtures/logs/2026-12-05_18-43_DebugLog-server.txt`, linhas 4464 a 4481; ver o
+       risco 1 da arquitetura). Não é preciso acrescentar a operação `quit`.
 2. [ ] Implementar o cliente, o servidor e o teste da lista de operações.
 3. [ ] Fixar a versão da API do Docker no caminho das requisições.
