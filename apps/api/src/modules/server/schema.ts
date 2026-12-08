@@ -1,4 +1,4 @@
-import { OPERATION_KINDS, SERVER_STATUSES } from '@dz/shared';
+import { OPERATION_KINDS, SERVER_STATUSES, START_FAILURE_REASONS } from '@dz/shared';
 import { sql } from 'drizzle-orm';
 import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
@@ -41,6 +41,14 @@ export const operations = sqliteTable(
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
     updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
     finishedAt: integer('finished_at', { mode: 'timestamp_ms' }),
+    // When the controller was told to start the game, and whether the log showed a download since:
+    // the time limit of "Falhou ao ligar" is worked out from both, also after a restart of the API.
+    startAttemptAt: integer('start_attempt_at', { mode: 'timestamp_ms' }),
+    sawDownload: integer('saw_download', { mode: 'boolean' }).notNull().default(false),
+    // The failure of the attempt and the sanitized last lines, as JSON `{ lines, truncated }`.
+    failureReason: text('failure_reason', { enum: START_FAILURE_REASONS }),
+    failureAt: integer('failure_at', { mode: 'timestamp_ms' }),
+    failureLines: text('failure_lines'),
   },
   (table) => [
     index('operations_running_idx').on(table.status).where(sql.raw(`status = 'running'`)),

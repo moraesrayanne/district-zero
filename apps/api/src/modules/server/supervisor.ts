@@ -1,14 +1,19 @@
 import {
+  START_FAILURE_LINES_MAX,
   type SelfCheckResult,
   type ServerState,
   type ServerStatus,
+  type StartFailureReason,
   type StartStep,
 } from '@dz/shared';
 import { LOGS_TAIL_MAX, type LogLine } from '@dz/shared/controller';
-import { readLine, type LogMarker } from '../../core/log-markers';
+import { readLine, sanitizeLogLine, type LogMarker } from '../../core/log-markers';
 import {
   createInitialState,
   nextState,
+  startDeadline,
+  startsTheServer,
+  startTimeoutMinutes,
   toPublic,
   type InternalState,
   type ServerEvent,
@@ -21,6 +26,7 @@ import { type ActivityService } from '../activity';
 import { noGameVersion, type GameVersionSource } from './game-version';
 import { type GameRun } from './players/ports';
 import { type BackupStatusPort, type ControllerPort, type OperationPort } from './ports';
+import { type OperationsRepository } from './operations-repository';
 import { type ObservationsRepository, type SavedObservation } from './repository';
 
 export const POLL_INTERVAL_MS = 2_000;
@@ -61,9 +67,43 @@ const repeatWithTimer: Repeater = (task, ms) => {
   };
 };
 
+// What the supervisor writes on the row of the operation about the attempt to start the game.
+export type AttemptStore = Pick<
+  OperationsRepository,
+  'markAttempt' | 'markDownload' | 'attemptOf' | 'saveFailure' | 'latestFailure'
+>;
+
+export const noAttemptStore: AttemptStore = {
+  markAttempt: () => Promise.resolve(),
+  markDownload: () => Promise.resolve(),
+  attemptOf: () => Promise.resolve(null),
+  saveFailure: () => Promise.resolve(),
+  latestFailure: () => Promise.resolve(null),
+};
+
+// The attempt of the dashboard to start the game: from the moment the controller is told to start
+// until SERVER STARTED, the end of the operation or a failure.
+interface Attempt {
+  operationId: number;
+  startedAt: Date;
+  sawDownload: boolean;
+}
+
+const ATTEMPT_STATUSES: readonly ServerStatus[] = ['starting', 'updating', 'offline'];
+
+function isDownload(marker: LogMarker): boolean {
+  return (
+    marker.kind === 'steam.update_started' ||
+    marker.kind === 'steam.progress' ||
+    marker.kind === 'workshop.download_started'
+  );
+}
+
 export interface SupervisorDeps {
   controller: Pick<ControllerPort, 'getState' | 'logs'>;
   clock: Clock;
+  // Where the attempt and its failure are kept; without it they live in memory only.
+  attempts?: AttemptStore;
   events: Pick<EventBus, 'publish'>;
   activity: Pick<ActivityService, 'record'>;
   observations: ObservationsRepository;
@@ -92,6 +132,8 @@ export interface Supervisor {
   gameRun(): GameRun;
   // The last lines of the current startup. Memory only: they can hold player names and IPs.
   recentLines(): readonly string[];
+  // Ends when the failure of the last attempt is saved (at once when there is nothing to save).
+  failureSaved(): Promise<void>;
 }
 
 interface OpenStream {
@@ -103,6 +145,7 @@ export function createSupervisor(deps: SupervisorDeps): Supervisor {
   const { controller, clock, events, activity, observations, operations, backup, logger } = deps;
   const repeat = deps.repeat ?? repeatWithTimer;
   const gameVersion = deps.gameVersion ?? noGameVersion;
+  const attempts = deps.attempts ?? noAttemptStore;
 
   let state = createInitialState(clock.now(), deps.simulated);
   let stopPolling: (() => void) | null = null;
@@ -125,14 +168,21 @@ export function createSupervisor(deps: SupervisorDeps): Supervisor {
   let writesKey = '';
   let backupKey = '';
   let saving: Promise<void> = Promise.resolve();
+  let attempt: Attempt | null = null;
+  let capturing: Promise<void> = Promise.resolve();
   const markerListeners = new Set<(marker: LogMarker) => void>();
 
   const nowMs = () => clock.now().getTime();
 
-  function recordActivity(action: Parameters<ActivityService['record']>[0]['action']) {
-    activity.record({ actor: 'system', action }).catch((error: unknown) => {
-      logger.error({ err: error, action }, 'could not record the activity of the server');
-    });
+  function recordActivity(
+    action: Parameters<ActivityService['record']>[0]['action'],
+    details?: Record<string, string | number | null>,
+  ) {
+    activity
+      .record({ actor: 'system', action, ...(details ? { details } : {}) })
+      .catch((error: unknown) => {
+        logger.error({ err: error, action }, 'could not record the activity of the server');
+      });
   }
 
   function recordWhatHappened(before: InternalState, after: InternalState) {
@@ -145,6 +195,7 @@ export function createSupervisor(deps: SupervisorDeps): Supervisor {
       );
     }
     if (after.externalStart && !before.externalStart) recordActivity('server.external_start');
+    if (before.status === 'failed' && after.status === 'on') recordActivity('server.started_late');
   }
 
   // The public state without the instants and the percent: those change on every event and have
@@ -247,6 +298,123 @@ export function createSupervisor(deps: SupervisorDeps): Supervisor {
     }
   }
 
+  function logAttemptError(what: string) {
+    return (error: unknown) => {
+      logger.warn({ err: error }, what);
+    };
+  }
+
+  // The lines of the attempt, from the controller; if it does not answer, the last ones the
+  // supervisor already had in memory. Sanitized either way.
+  async function snapshotLines(from: Date): Promise<{ lines: string[]; truncated: boolean }> {
+    let texts: string[];
+    let truncated: boolean;
+    try {
+      const collected: LogLine[] = [];
+      const query = { since: from.toISOString(), tail: START_FAILURE_LINES_MAX, follow: false };
+      for await (const line of controller.logs(query)) collected.push(line);
+      // stdout and stderr come as two streams: the instant of each line puts them in order.
+      collected.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+      texts = collected.map((line) => line.text);
+      truncated = collected.length >= START_FAILURE_LINES_MAX;
+    } catch (error) {
+      logger.warn({ err: error }, 'could not read the log of the failed start; using the memory');
+      texts = lines.slice(-START_FAILURE_LINES_MAX);
+      truncated = lines.length > START_FAILURE_LINES_MAX;
+    }
+    return { lines: texts.slice(-START_FAILURE_LINES_MAX).map(sanitizeLogLine), truncated };
+  }
+
+  async function captureFailure(failed: Attempt, reason: StartFailureReason, failedAt: Date) {
+    const snapshot = await snapshotLines(failed.startedAt);
+    await attempts.saveFailure({
+      operationId: failed.operationId,
+      reason,
+      failedAt,
+      lines: snapshot.lines,
+      truncated: snapshot.truncated,
+    });
+  }
+
+  function failAttempt(failed: Attempt, reason: StartFailureReason) {
+    const failedAt = clock.now();
+    recordActivity('server.start_failed', {
+      reason,
+      timeoutMinutes: reason === 'timeout' ? startTimeoutMinutes(failed.sawDownload) : null,
+    });
+    capturing = capturing
+      .then(() => captureFailure(failed, reason, failedAt))
+      .catch(logAttemptError('could not save the failure of the start'));
+  }
+
+  // The attempt starts when the executor tells the controller to start the game (a start, or the
+  // second half of a restart). A download in the log gives it the longer limit.
+  function watchAttempt(before: InternalState, after: InternalState, event: ServerEvent) {
+    const operation = after.operation;
+    if (
+      event.type === 'operation.step' &&
+      event.step === 'controller_start' &&
+      operation !== null &&
+      startsTheServer(operation.kind)
+    ) {
+      attempt = { operationId: operation.id, startedAt: clock.now(), sawDownload: false };
+      attempts
+        .markAttempt(operation.id, attempt.startedAt)
+        .catch(logAttemptError('could not save the start of the attempt'));
+      return;
+    }
+    if (attempt === null) return;
+
+    if (
+      event.type === 'log.marker' &&
+      isDownload(event.marker) &&
+      !attempt.sawDownload &&
+      (after.status === 'starting' || after.status === 'updating')
+    ) {
+      attempt.sawDownload = true;
+      attempts
+        .markDownload(attempt.operationId, clock.now())
+        .catch(logAttemptError('could not save the download of the attempt'));
+    }
+    if (before.status !== 'failed' && after.status === 'failed') {
+      failAttempt(attempt, event.type === 'start.timed_out' ? 'timeout' : 'exited');
+      attempt = null;
+      return;
+    }
+    if (!ATTEMPT_STATUSES.includes(after.status)) attempt = null;
+  }
+
+  // The attempt is over time when the limit passed with the game still loading. Checked on every
+  // reading, against the injected clock; no timer is left behind when the attempt ends.
+  function checkDeadline() {
+    if (attempt === null) return;
+    if (state.status !== 'starting' && state.status !== 'updating') return;
+    const deadline = startDeadline({
+      attemptStartedAt: attempt.startedAt,
+      sawDownload: attempt.sawDownload,
+    });
+    if (clock.now() < deadline) return;
+    apply({ type: 'start.timed_out' });
+  }
+
+  async function resumeAttempt(operation: {
+    id: number;
+    kind: Parameters<typeof startsTheServer>[0];
+  }) {
+    if (!startsTheServer(operation.kind)) return;
+    try {
+      const saved = await attempts.attemptOf(operation.id);
+      if (saved === null) return;
+      attempt = {
+        operationId: operation.id,
+        startedAt: saved.startedAt,
+        sawDownload: saved.sawDownload,
+      };
+    } catch (error) {
+      logger.warn({ err: error }, 'could not read the attempt that was running');
+    }
+  }
+
   function apply(event: ServerEvent) {
     const before = state;
     const after = nextState(before, event, clock.now());
@@ -257,6 +425,7 @@ export function createSupervisor(deps: SupervisorDeps): Supervisor {
     if (after.status === 'on' && before.status !== 'on')
       followUntilMs = nowMs() + FOLLOW_AFTER_ON_MS;
     recordWhatHappened(before, after);
+    watchAttempt(before, after, event);
     persist(before, after);
     publish();
     if (changedTheGameFiles(before.status, after.status)) void refreshGame();
@@ -396,12 +565,25 @@ export function createSupervisor(deps: SupervisorDeps): Supervisor {
     polling = true;
     try {
       await observeContainer();
+      checkDeadline();
       await observeBackup();
       observeWrites();
       manageLogStream();
       publish();
     } finally {
       polling = false;
+    }
+  }
+
+  // "Falhou ao ligar" by the time limit leaves the container running; by the game stopping it does
+  // not. Without this, a restart of the API would take the running game for a new start.
+  async function ranOutOfTime(saved: SavedObservation): Promise<boolean> {
+    if (saved.lastStatus !== 'failed') return false;
+    try {
+      return (await attempts.latestFailure())?.reason === 'timeout';
+    } catch (error) {
+      logger.warn({ err: error }, 'could not read the last failure of the start');
+      return false;
     }
   }
 
@@ -417,12 +599,13 @@ export function createSupervisor(deps: SupervisorDeps): Supervisor {
     }
     if (saved === null) return;
     const resume = saved.lastStatus === 'offline' ? 'off' : saved.lastStatus;
+    const running = RUNNING_STATUSES.includes(saved.lastStatus) || (await ranOutOfTime(saved));
     state = {
       ...state,
       resume,
       step: SEEDED_STEPS[resume] ?? null,
       container: {
-        running: RUNNING_STATUSES.includes(saved.lastStatus),
+        running,
         startedAt: saved.startedAt?.toISOString() ?? null,
         restartCount: saved.restartCount,
       },
@@ -474,6 +657,7 @@ export function createSupervisor(deps: SupervisorDeps): Supervisor {
           requestedBy: running.requestedBy,
           adopted: true,
         });
+        await resumeAttempt(running);
       }
       await tick();
       stopPolling = repeat(tick, POLL_INTERVAL_MS);
@@ -504,5 +688,6 @@ export function createSupervisor(deps: SupervisorDeps): Supervisor {
       };
     },
     recentLines: () => [...lines],
+    failureSaved: () => capturing,
   };
 }

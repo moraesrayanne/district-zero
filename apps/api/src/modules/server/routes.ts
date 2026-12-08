@@ -1,5 +1,6 @@
 import {
   PowerOperationResponse,
+  StartFailureResponse,
   RestartServerBody,
   ServerState,
   StartServerBody,
@@ -10,12 +11,14 @@ import { type FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { AppError } from '../../core/errors/app-error';
 import { type Executor, type Requester } from './executor';
 import { type PlayersService } from './players';
+import { type StartFailureService } from './start-failure';
 import { type Supervisor } from './supervisor';
 
 export interface ServerRoutesDeps {
   supervisor: Pick<Supervisor, 'state'>;
   executor: Pick<Executor, 'run'>;
   players: Pick<PlayersService, 'refresh'>;
+  startFailure: StartFailureService;
 }
 
 function requesterOf(request: FastifyRequest): Requester {
@@ -32,6 +35,7 @@ export function createServerRoutes({
   supervisor,
   executor,
   players,
+  startFailure,
 }: ServerRoutesDeps): FastifyPluginCallbackZod {
   // Stopping and restarting with someone playing needs the person to have seen who. The list is
   // read now, so it is the one at the moment of the request and not of the open dialog. A list
@@ -52,6 +56,23 @@ export function createServerRoutes({
     app.get('/api/server', { schema: { response: { 200: ServerState } } }, () =>
       supervisor.state(),
     );
+
+    // The lines are not in `server.state`, to keep it small: the screen asks for them on entering
+    // "Falhou ao ligar".
+    app.get(
+      '/api/server/start-failure',
+      { schema: { response: { 200: StartFailureResponse } } },
+      async () => ({ failure: await startFailure.current() }),
+    );
+
+    // A text to open in a new tab: for whoever has no SSH to read the log of the game.
+    app.get('/api/server/start-failure/log', async (_request, reply) => {
+      const { text, filename } = await startFailure.fullLog();
+      return reply
+        .header('content-type', 'text/plain; charset=utf-8')
+        .header('content-disposition', `inline; filename="${filename}"`)
+        .send(text);
+    });
 
     // The three answer as soon as the operation is saved; they never wait for the server.
     app.post(

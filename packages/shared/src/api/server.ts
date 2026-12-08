@@ -89,3 +89,31 @@ export const ServerState = z.strictObject({
   observedAt: IsoUtc,
 });
 export type ServerState = z.infer<typeof ServerState>;
+
+// Why the attempt of the dashboard to start the server failed: the time limit ended, or the game
+// stopped on its own before SERVER STARTED.
+export const START_FAILURE_REASONS = ['timeout', 'exited'] as const;
+export const StartFailureReason = z.enum(START_FAILURE_REASONS);
+export type StartFailureReason = z.infer<typeof StartFailureReason>;
+
+export const START_FAILURE_LINES_MAX = 100;
+
+// The last lines are fetched when the screen enters "Falhou ao ligar", so they are not part of the
+// `server.state` event. They went through the sanitizer: no secret value, no control character.
+export const StartFailure = z.strictObject({
+  reason: StartFailureReason,
+  attemptStartedAt: IsoUtc,
+  failedAt: IsoUtc,
+  // The limit that applied; null when the game stopped before it ended.
+  timeoutMinutes: z.number().int().positive().nullable(),
+  lines: z.array(z.string()).max(START_FAILURE_LINES_MAX),
+  // There were more lines in the attempt than the ones shown.
+  truncated: z.boolean(),
+});
+export type StartFailure = z.infer<typeof StartFailure>;
+
+// Response of GET /api/server/start-failure: null outside "Falhou ao ligar".
+export const StartFailureResponse = z.strictObject({
+  failure: StartFailure.nullable(),
+});
+export type StartFailureResponse = z.infer<typeof StartFailureResponse>;

@@ -1,5 +1,5 @@
-import { type Author, type OperationKind } from '@dz/shared';
-import { eq } from 'drizzle-orm';
+import { type Author, type OperationKind, type StartFailureReason } from '@dz/shared';
+import { and, desc, eq, isNotNull } from 'drizzle-orm';
 import { type Db } from '../../platform/db';
 import { operations, type OperationStatus } from './schema';
 
@@ -22,6 +22,22 @@ export interface NewOperation {
   now: Date;
 }
 
+export interface StartAttempt {
+  startedAt: Date;
+  sawDownload: boolean;
+}
+
+// What the supervisor keeps of an attempt that failed. The lines are already sanitized.
+export interface SavedStartFailure {
+  operationId: number;
+  reason: StartFailureReason;
+  attemptStartedAt: Date;
+  sawDownload: boolean;
+  failedAt: Date;
+  lines: string[];
+  truncated: boolean;
+}
+
 export interface OperationsRepository {
   create(input: NewOperation): Promise<number>;
   setStep(id: number, step: string, now: Date): Promise<void>;
@@ -31,6 +47,30 @@ export interface OperationsRepository {
     now: Date,
   ): Promise<void>;
   running(): Promise<OperationRecord[]>;
+  markAttempt(id: number, at: Date): Promise<void>;
+  markDownload(id: number, now: Date): Promise<void>;
+  attemptOf(id: number): Promise<StartAttempt | null>;
+  saveFailure(failure: Omit<SavedStartFailure, 'attemptStartedAt' | 'sawDownload'>): Promise<void>;
+  // The failure of the last attempt that has one.
+  latestFailure(): Promise<SavedStartFailure | null>;
+}
+
+interface StoredLines {
+  lines: string[];
+  truncated: boolean;
+}
+
+function readStoredLines(text: string | null): StoredLines {
+  if (text === null) return { lines: [], truncated: false };
+  try {
+    const parsed = JSON.parse(text) as Partial<StoredLines>;
+    const lines = Array.isArray(parsed.lines)
+      ? parsed.lines.filter((line): line is string => typeof line === 'string')
+      : [];
+    return { lines, truncated: parsed.truncated === true };
+  } catch {
+    return { lines: [], truncated: false };
+  }
 }
 
 function toAuthor(userId: number | null, name: string | null): Author {
@@ -81,6 +121,57 @@ export function createOperationsRepository(db: Db): OperationsRepository {
         lockToken: row.lockToken,
         createdAt: row.createdAt,
       }));
+    },
+
+    async markAttempt(id, at) {
+      await db
+        .update(operations)
+        .set({ startAttemptAt: at, sawDownload: false, updatedAt: at })
+        .where(eq(operations.id, id));
+    },
+
+    async markDownload(id, now) {
+      await db
+        .update(operations)
+        .set({ sawDownload: true, updatedAt: now })
+        .where(eq(operations.id, id));
+    },
+
+    async attemptOf(id) {
+      const [row] = await db.select().from(operations).where(eq(operations.id, id));
+      if (!row || row.startAttemptAt === null) return null;
+      return { startedAt: row.startAttemptAt, sawDownload: row.sawDownload };
+    },
+
+    async saveFailure({ operationId, reason, failedAt, lines, truncated }) {
+      await db
+        .update(operations)
+        .set({
+          failureReason: reason,
+          failureAt: failedAt,
+          failureLines: JSON.stringify({ lines, truncated }),
+        })
+        .where(eq(operations.id, operationId));
+    },
+
+    async latestFailure() {
+      const [row] = await db
+        .select()
+        .from(operations)
+        .where(and(isNotNull(operations.failureReason), isNotNull(operations.startAttemptAt)))
+        .orderBy(desc(operations.id))
+        .limit(1);
+      if (!row?.failureReason || !row.failureAt || !row.startAttemptAt) return null;
+      const stored = readStoredLines(row.failureLines);
+      return {
+        operationId: row.id,
+        reason: row.failureReason,
+        attemptStartedAt: row.startAttemptAt,
+        sawDownload: row.sawDownload,
+        failedAt: row.failureAt,
+        lines: stored.lines,
+        truncated: stored.truncated,
+      };
     },
   };
 }

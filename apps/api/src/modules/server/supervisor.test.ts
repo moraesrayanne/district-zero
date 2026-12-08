@@ -640,6 +640,10 @@ describe('GET /api/server', () => {
           supervisor: rig.supervisor,
           executor: { run: () => Promise.reject(new Error('not used here')) },
           players: { refresh: () => Promise.reject(new Error('not used here')) },
+          startFailure: {
+            current: () => Promise.resolve(null),
+            fullLog: () => Promise.reject(new Error('not used here')),
+          },
         }),
       ],
     });
