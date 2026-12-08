@@ -4,7 +4,7 @@ import { type Clock } from '../../platform/clock';
 import { type ActivityService } from '../activity';
 import { InvalidUsernameError, UserNotFoundError, UsernameTakenError } from './errors';
 import { type PasswordHasher, type SecretCipher } from './ports';
-import { type UserRepository } from './repository';
+import { type User, type UserRepository } from './repository';
 import { generateTemporaryPassword } from './temporary-password';
 import { TOTP_SECRET_BYTES, base32Decode, base32Encode, buildOtpauthUri, verifyTotp } from './totp';
 
@@ -13,7 +13,7 @@ import { TOTP_SECRET_BYTES, base32Decode, base32Encode, buildOtpauthUri, verifyT
 export const TEMPORARY_PASSWORD_TTL_MS = 72 * 60 * 60 * 1000;
 
 // How long a new secret may wait for its first valid code before it is thrown away.
-export const PENDING_TOTP_TTL_MS = 15 * 60 * 1000;
+export const PENDING_TOTP_TTL_MS = 30 * 60 * 1000;
 
 export interface CreatedUser {
   id: number;
@@ -45,15 +45,23 @@ export interface AuthService {
   // new temporary password, no 2FA, no lock and no sessions, so the next login is a first access.
   // Safe to repeat: the newest temporary password replaces the one before.
   resetUser(userId: number): Promise<ResetUserResult>;
-  // Makes a new secret for the account, stores it encrypted as the pending one (replacing any
-  // earlier pending secret) and returns what the person needs to add it to an authenticator.
+  // What the person needs to add the account to an authenticator. A pending secret that has not
+  // expired is returned again (the page was reloaded); otherwise a new one is made and stored
+  // encrypted as the pending one.
   startTotpEnrollment(userId: number): Promise<TotpEnrollment>;
+  // Checks a code against the pending secret and, if it is right, makes that secret the confirmed
+  // one in a single step (the code is spent, the pending secret is cleared, the failures are
+  // zeroed). It does not touch sessions or the activity: the caller decides what the new 2FA means.
+  confirmTotpEnrollment(userId: number, code: string): Promise<TotpConfirmation>;
   // Checks a code against the confirmed secret (login) or the pending one (first access, 2FA
   // reconfiguration). A valid code is spent: it is refused if it comes again.
   verifyTotpCode(userId: number, code: string, target: TotpTarget): Promise<TotpVerification>;
 }
 
 export type TotpTarget = 'confirmed' | 'pending';
+
+// 'no_secret' means there is no pending secret, or it expired: the person asks for a new one.
+export type TotpConfirmation = 'confirmed' | 'invalid' | 'no_secret';
 
 // 'no_secret' sends the person to the first access; 'invalid' covers a wrong code, a reused one
 // and one outside the window (the caller counts all of them as a failed attempt).
@@ -67,6 +75,17 @@ export interface AuthServiceDeps {
   activity: Pick<ActivityService, 'record'>;
   generatePassword?: () => string;
   generateTotpSecret?: () => Buffer;
+}
+
+function hasLivePendingSecret(
+  user: User,
+  now: Date,
+): user is User & { totpPendingSecret: string; totpPendingExpiresAt: Date } {
+  return (
+    user.totpPendingSecret !== null &&
+    user.totpPendingExpiresAt !== null &&
+    user.totpPendingExpiresAt.getTime() > now.getTime()
+  );
 }
 
 export function createAuthService({
@@ -152,8 +171,13 @@ export function createAuthService({
       const user = await repository.findById(userId);
       if (!user) throw new UserNotFoundError(userId);
 
-      const secret = base32Encode(generateTotpSecret());
       const now = clock.now();
+      if (hasLivePendingSecret(user, now)) {
+        const secret = cipher.decrypt(user.totpPendingSecret);
+        return { otpauthUri: buildOtpauthUri({ username: user.username, secret }), secret };
+      }
+
+      const secret = base32Encode(generateTotpSecret());
       const expiresAt = new Date(now.getTime() + PENDING_TOTP_TTL_MS);
       // The Base32 text is what gets encrypted: it is also what the person sees and types.
       await repository.setPendingTotpSecret(user.id, cipher.encrypt(secret), expiresAt, now);
@@ -161,15 +185,39 @@ export function createAuthService({
       return { otpauthUri: buildOtpauthUri({ username: user.username, secret }), secret };
     },
 
+    async confirmTotpEnrollment(userId, code) {
+      const user = await repository.findById(userId);
+      if (!user) throw new UserNotFoundError(userId);
+
+      const now = clock.now();
+      if (!hasLivePendingSecret(user, now)) return 'no_secret';
+
+      const step = verifyTotp({
+        secret: base32Decode(cipher.decrypt(user.totpPendingSecret)),
+        code,
+        now,
+        lastStep: user.totpLastStep,
+      });
+      if (step === undefined) return 'invalid';
+
+      // False when the secret was replaced or expired since the read above: same as a wrong code.
+      const confirmed = await repository.confirmPendingTotp(user.id, {
+        pendingSecret: user.totpPendingSecret,
+        step,
+        now,
+      });
+      return confirmed ? 'confirmed' : 'invalid';
+    },
+
     async verifyTotpCode(userId, code, target) {
       const user = await repository.findById(userId);
       if (!user) throw new UserNotFoundError(userId);
 
       const now = clock.now();
-      const pendingIsLive =
-        user.totpPendingExpiresAt !== null && user.totpPendingExpiresAt.getTime() > now.getTime();
       const stored =
-        target === 'pending' ? pendingIsLive && user.totpPendingSecret : user.totpSecret;
+        target === 'pending'
+          ? hasLivePendingSecret(user, now) && user.totpPendingSecret
+          : user.totpSecret;
       if (!stored) return 'no_secret';
 
       const step = verifyTotp({

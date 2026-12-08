@@ -4,8 +4,9 @@ import { AppError } from '../../core/errors/app-error';
 import { type Clock } from '../../platform/clock';
 import { type Logger } from '../../platform/logger';
 import { type ActivityService } from '../activity';
+import { createFailureRecorder, isLocked, lockedError } from './lockout';
 import { type PasswordHasher } from './ports';
-import { type User, type UserRepository } from './repository';
+import { type UserRepository } from './repository';
 import { type AuthService } from './service';
 import {
   type IssuedSession,
@@ -14,9 +15,7 @@ import {
   type SessionsService,
 } from './sessions';
 
-// Failures of the password and of the code count together, and only a complete login zeroes them.
-export const MAX_FAILED_ATTEMPTS = 5;
-export const LOCKOUT_MS = 15 * 60 * 1000;
+export { LOCKOUT_MS, MAX_FAILED_ATTEMPTS } from './lockout';
 
 export interface LoginResult {
   next: 'totp' | 'first_access';
@@ -56,16 +55,6 @@ export interface LoginServiceDeps {
   logger: Pick<Logger, 'info'>;
 }
 
-type FailureReason = 'password' | 'code';
-
-const isLocked = (user: Pick<User, 'lockedUntil'>, now: Date): user is { lockedUntil: Date } =>
-  user.lockedUntil !== null && user.lockedUntil.getTime() > now.getTime();
-
-const lockedError = (until: Date) =>
-  new AppError('ACCOUNT_LOCKED', 'The account is locked for a while', {
-    details: { lockedUntil: until.toISOString() },
-  });
-
 // The same answer for an unknown user and a wrong password.
 const invalidCredentials = () => new AppError('INVALID_CREDENTIALS', 'Wrong username or password');
 
@@ -83,44 +72,7 @@ export function createLoginService({
   let decoyHash: Promise<string> | undefined;
   const decoy = () => (decoyHash ??= hasher.hash(randomBytes(16).toString('hex')));
 
-  // Counts the failure, records it and refuses. The attempt that starts the lock is answered as
-  // locked, so the person sees the lock at once instead of one more "wrong".
-  async function fail(
-    user: User,
-    reason: FailureReason,
-    origin: SessionOrigin,
-    wrong: AppError,
-    session?: SessionInfo,
-  ): Promise<never> {
-    const now = clock.now();
-    const result = await repository.registerFailedAttempt(user.id, now, {
-      maxFailures: MAX_FAILED_ATTEMPTS,
-      lockMs: LOCKOUT_MS,
-    });
-
-    // Already locked by a request that came in parallel: it recorded the lock, this one only counts.
-    if (result?.lockedUntil && !result.lockStarted) {
-      if (session) await sessions.revoke(session.id, 'locked');
-      throw lockedError(result.lockedUntil);
-    }
-
-    await activity.record({
-      actor: user.id,
-      action: 'auth.login_failed',
-      details: { reason },
-      ip: origin.ip,
-    });
-    if (!result?.lockedUntil) throw wrong;
-
-    await activity.record({
-      actor: user.id,
-      action: 'auth.locked',
-      details: { until: result.lockedUntil.toISOString() },
-      ip: origin.ip,
-    });
-    if (session) await sessions.revoke(session.id, 'locked');
-    throw lockedError(result.lockedUntil);
-  }
+  const fail = createFailureRecorder({ repository, sessions, clock, activity });
 
   return {
     async login({ username, password }, { origin, replaces }) {

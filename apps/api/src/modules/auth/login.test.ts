@@ -9,7 +9,13 @@ import { EventBus } from '../../platform/events';
 import { createCapturedLogger } from '../../platform/logger';
 import { createActivity } from '../activity';
 import { LOCKOUT_MS, MAX_FAILED_ATTEMPTS } from './login-service';
-import { createAuth, createAuthRoutes, createLogin, createSessions } from './index';
+import {
+  createAuth,
+  createAuthRoutes,
+  createFirstAccess,
+  createLogin,
+  createSessions,
+} from './index';
 import { createUserRepository } from './repository';
 import { base32Encode, generateTotp, timeStep } from './totp';
 
@@ -56,9 +62,16 @@ function startApp(database: Db) {
     activity,
     logger: logs.logger,
   });
+  const firstAccess = createFirstAccess(database, {
+    auth,
+    sessions,
+    hasher,
+    clock: fixture.clock,
+    activity,
+  });
   return buildApp({
     logger: logs.logger,
-    routes: [createAuthRoutes({ sessions, login, activity })],
+    routes: [createAuthRoutes({ sessions, login, firstAccess, activity })],
     protection: { sessions, publicOrigin: TEST_ORIGIN },
   });
 }

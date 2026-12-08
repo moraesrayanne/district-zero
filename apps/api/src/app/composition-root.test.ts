@@ -198,14 +198,22 @@ describe('createApp', () => {
     ];
 
     // Every route of the real app, from its own routing table: a route of a new module shows up
-    // here without anyone remembering to list it.
+    // here without anyone remembering to list it. The table is a tree, and a child line holds
+    // only the rest of its parent's path, so the indentation says which line is the parent.
     function registeredRoutes(app: Awaited<ReturnType<typeof createApp>>) {
       const routes: { method: 'GET' | 'POST'; url: string }[] = [];
+      const parents: { column: number; path: string }[] = [];
       for (const line of app.printRoutes({ commonPrefix: false }).split('\n')) {
-        const found = /(\/\S*) \(([A-Z, ]+)\)$/.exec(line);
-        if (!found?.[1] || !found[2]) continue;
-        const url = found[1].replace(/:\w+/g, 'x');
-        for (const method of found[2].split(', ')) routes.push({ method: method as 'GET', url });
+        const found = /^([^/]*)(\/\S*)(?: \(([A-Z, ]+)\))?$/.exec(line);
+        if (!found?.[2]) continue;
+        const column = found[1]?.length ?? 0;
+        while ((parents.at(-1)?.column ?? -1) >= column) parents.pop();
+        const path = (parents.at(-1)?.path ?? '') + found[2];
+        parents.push({ column, path });
+
+        if (!found[3]) continue;
+        const url = path.replace(/:\w+/g, 'x');
+        for (const method of found[3].split(', ')) routes.push({ method: method as 'GET', url });
       }
       return routes;
     }

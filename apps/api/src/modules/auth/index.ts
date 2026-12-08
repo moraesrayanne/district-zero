@@ -1,5 +1,10 @@
 import { type Db } from '../../platform/db';
 import { createUserRepository } from './repository';
+import {
+  createFirstAccessService,
+  type FirstAccessService,
+  type FirstAccessServiceDeps,
+} from './first-access-service';
 import { createLoginService, type LoginService, type LoginServiceDeps } from './login-service';
 import { createAuthService, type AuthService, type AuthServiceDeps } from './service';
 import { createSessionRepository } from './session-repository';
@@ -13,6 +18,7 @@ export {
   UserNotFoundError,
   UsernameTakenError,
 } from './errors';
+export type { FirstAccessService } from './first-access-service';
 export type { LoginService } from './login-service';
 export type { PasswordHasher, SecretCipher } from './ports';
 export { createAuthRoutes } from './routes';
@@ -20,6 +26,7 @@ export type {
   AuthService,
   CreatedUser,
   ResetUserResult,
+  TotpConfirmation,
   TotpTarget,
   TotpVerification,
 } from './service';
@@ -48,4 +55,11 @@ export function createSessions(db: Db, deps: Omit<SessionsDeps, 'repository'>): 
 
 export function createLogin(db: Db, deps: Omit<LoginServiceDeps, 'repository'>): LoginService {
   return createLoginService({ ...deps, repository: createUserRepository(db) });
+}
+
+export function createFirstAccess(
+  db: Db,
+  deps: Omit<FirstAccessServiceDeps, 'repository'>,
+): FirstAccessService {
+  return createFirstAccessService({ ...deps, repository: createUserRepository(db) });
 }
