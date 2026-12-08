@@ -1,7 +1,7 @@
 import { encode } from 'uqr';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { axe } from '@/test/axe';
 import { installMatchMedia } from '@/test/match-media';
@@ -39,6 +39,10 @@ async function openConfirmation(user: User) {
   await user.click(await screen.findByRole('button', { name: 'Já adicionei, continuar' }));
   await screen.findByRole('heading', { level: 1, name: 'Confirme o código' });
 }
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('step password', () => {
   async function open(path = '/first-access/password') {
@@ -336,6 +340,9 @@ describe('step totp', () => {
   });
 
   it('shows the lock when the wrong codes lock the account', async () => {
+    // The mocked lock ends at a fixed time: without this the test expires with the clock.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-08T17:17:00.000Z'));
     const user = userEvent.setup();
     await open();
 
