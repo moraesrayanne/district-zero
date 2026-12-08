@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 
 import { PageHeader } from '@/app/layout/PageHeader';
 import { EmptyState } from '@/shared/ui/EmptyState';
@@ -10,10 +10,6 @@ import type { ActivityFilter } from '../types';
 
 import { ActivityFilters } from './ActivityFilters';
 import { ActivityItem } from './ActivityItem';
-
-// The picker of sample states is for development: the condition stays inline, so the build drops
-// the import (and the scenarios) in production.
-const ScenarioPicker = import.meta.env.DEV ? lazy(() => import('../dev/ScenarioPicker')) : null;
 
 const EVERYTHING: ActivityFilter = { author: 'all', kinds: [] };
 
@@ -78,11 +74,6 @@ export function ActivityPage() {
           </section>
         ))}
       </div>
-      {ScenarioPicker && (
-        <Suspense fallback={null}>
-          <ScenarioPicker />
-        </Suspense>
-      )}
     </>
   );
 }

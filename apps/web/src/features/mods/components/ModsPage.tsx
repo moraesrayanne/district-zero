@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 
 import { PageHeader } from '@/app/layout/PageHeader';
 import { EmptyState } from '@/shared/ui/EmptyState';
@@ -16,10 +16,6 @@ import { PendingBanner } from './PendingBanner';
 import { RemoveBlockedDialog } from './RemoveBlockedDialog';
 import { RemoveModDialog } from './RemoveModDialog';
 import { WorkshopTab } from './WorkshopTab';
-
-// The picker of sample states is for development: the condition stays inline, so the build drops
-// the import (and the scenarios) in production.
-const ScenarioPicker = import.meta.env.DEV ? lazy(() => import('../dev/ScenarioPicker')) : null;
 
 const AFTER_START = 'Vale na próxima vez que o jogo ligar.';
 
@@ -154,11 +150,6 @@ export function ModsPage() {
         mod={dialog?.kind === 'blocked' ? dialog.mod : null}
         onOpenChange={closeDialog}
       />
-      {ScenarioPicker && (
-        <Suspense fallback={null}>
-          <ScenarioPicker />
-        </Suspense>
-      )}
     </>
   );
 }

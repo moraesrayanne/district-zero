@@ -1,5 +1,5 @@
 import { useLocation } from '@tanstack/react-router';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { AlertArea } from '@/app/layout/AlertArea';
 import { EmptyState } from '@/shared/ui/EmptyState';
@@ -11,7 +11,6 @@ import { SearchField } from '@/shared/ui/SearchField';
 import { cn } from '@/shared/utils/cn';
 
 import { WORLD_CATEGORIES, WORLD_OPTION_COUNT } from '../catalog';
-import type { WorldControls } from '../dev/controls';
 import { useSaveWorld, useWorldCatalog } from '../hooks/useWorld';
 import {
   applyEdit,
@@ -31,10 +30,6 @@ import { CategoryNav } from './CategoryNav';
 import { ModGroupHeader } from './ModGroupHeader';
 import { ReviewDialog } from './ReviewDialog';
 import { SettingRow } from './SettingRow';
-
-// The picker of sample states is for development: the condition stays inline, so the build drops
-// the import (and the scenarios) in production.
-const ScenarioPicker = import.meta.env.DEV ? lazy(() => import('../dev/ScenarioPicker')) : null;
 
 const SUBTITLE = `${WORLD_OPTION_COUNT} opções em ${WORLD_CATEGORIES.length} categorias · valem na próxima vez que o jogo ligar`;
 
@@ -115,20 +110,6 @@ export function WorldPage() {
 
   const change = (setting: WorldSetting, value: SettingValue) => {
     setEdits((current) => applyEdit(settings, saved, current, setting.key, value));
-  };
-
-  const controls: WorldControls = {
-    setEdits,
-    setReviewOpen,
-    setQuery,
-    setOnlyChanged,
-    clearConflictChoices: () => {
-      setAccepted({});
-      setDecided(new Set());
-    },
-    goToCategory: (id) => {
-      scrollToCategory(contentRef.current, id, false);
-    },
   };
 
   const keepTheirs = ({ key, value }: WorldConflict) => {
@@ -380,11 +361,6 @@ export function WorldPage() {
           saveEdits();
         }}
       />
-      {ScenarioPicker && (
-        <Suspense fallback={null}>
-          <ScenarioPicker controls={controls} />
-        </Suspense>
-      )}
     </div>
   );
 }

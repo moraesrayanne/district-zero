@@ -1,5 +1,3 @@
-import { lazy, Suspense } from 'react';
-
 import { PageHeader } from '@/app/layout/PageHeader';
 import { Banner } from '@/shared/ui/Banner';
 import { EmptyState } from '@/shared/ui/EmptyState';
@@ -9,10 +7,6 @@ import { Skeleton } from '@/shared/ui/primitives/skeleton';
 import { useBackupsOverview } from '../hooks/useBackups';
 
 import { BackupsTable } from './BackupsTable';
-
-// The picker of sample states is for development: the condition stays inline, so the build drops
-// the import (and the scenarios) in production.
-const ScenarioPicker = import.meta.env.DEV ? lazy(() => import('../dev/ScenarioPicker')) : null;
 
 function TableSkeleton() {
   return (
@@ -82,11 +76,6 @@ export function BackupsPage() {
             Restaurar um backup e criar backups manuais chegam numa próxima versão.
           </p>
         </>
-      )}
-      {ScenarioPicker && (
-        <Suspense fallback={null}>
-          <ScenarioPicker />
-        </Suspense>
       )}
     </>
   );
