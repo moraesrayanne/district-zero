@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   AccountLockedDetails,
+  BackupRunningDetails,
   ERROR_CODES,
   ErrorCode,
   ErrorResponse,
@@ -63,6 +64,21 @@ describe('AccountLockedDetails', () => {
     'rejects %j',
     (value) => {
       expect(AccountLockedDetails.safeParse(value).success).toBe(false);
+    },
+  );
+});
+
+describe('BackupRunningDetails', () => {
+  it('accepts the start of the backup in ISO UTC', () => {
+    expect(BackupRunningDetails.safeParse({ since: '2026-12-08T06:00:00.000Z' }).success).toBe(
+      true,
+    );
+  });
+
+  it.each([{}, { since: '03:00' }, { since: '2026-12-08T06:00:00.000Z', extra: 1 }])(
+    'rejects %j',
+    (value) => {
+      expect(BackupRunningDetails.safeParse(value).success).toBe(false);
     },
   );
 });
