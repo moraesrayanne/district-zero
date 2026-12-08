@@ -1,0 +1,23 @@
+"AppState"
+{
+	"appid"		"380870"
+	"Universe"		"1"
+	"name"		"Project Zomboid Dedicated Server"
+	"StateFlags"		"4"
+	"installdir"		"Project Zomboid Dedicated Server"
+	"LastUpdated"		"1796500800"
+	"LastOwner"		"0"
+	"SizeOnDisk"		"2000000000"
+	"buildid"		"1000001"
+	"BytesToDownload"		"0"
+	"BytesDownloaded"		"0"
+	"AutoUpdateBehavior"		"0"
+	"UserConfig"
+	{
+		"BetaKey"		"example-branch"
+	}
+	"MountedConfig"
+	{
+		"BetaKey"		"example-branch"
+	}
+}

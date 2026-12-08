@@ -15,6 +15,7 @@ import { createBackupLock } from '../modules/backup';
 import { createEventsRoutes } from '../modules/events/routes';
 import {
   createExecutor,
+  createGameVersionReader,
   createObservationsRepository,
   createOperationsRepository,
   createPlayersRoutes,
@@ -112,6 +113,7 @@ export async function createApp(config: Config) {
     writeGuard,
     logger,
     simulated: controller.kind === 'simulated',
+    gameVersion: createGameVersionReader({ dir: config.dirs.steamapps, logger }),
   });
   // E7-05 replaces the empty hooks with the one that applies the pending changes.
   const executor = createExecutor({

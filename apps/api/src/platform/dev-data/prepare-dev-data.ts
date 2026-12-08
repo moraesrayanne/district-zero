@@ -5,32 +5,47 @@ import { type Config } from '../config';
 
 export const EXAMPLE_INI = 'district.ini';
 
+export const EXAMPLE_MANIFEST = 'steamapps/appmanifest_380870.acf';
+
 export interface PrepareDevDataOptions {
   // The synthetic example (apps/api/test/fixtures/district.ini).
   exampleIni: string;
+  // The synthetic appmanifest of the game (apps/api/test/fixtures/steamapps), so the dashboard
+  // has a version to show.
+  exampleManifest?: string;
 }
 
-// Creates the folders the self-check looks at and, if it is not there yet, the example .ini.
-// Never overwrites: a folder or a file that already exists is left exactly as it is.
+// true when it made the copy, false when the destination was already there.
+async function copyIfMissing(source: string, destination: string): Promise<boolean> {
+  try {
+    await fs.copyFile(source, destination, constants.COPYFILE_EXCL);
+    return true;
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'EEXIST') return false;
+    throw error;
+  }
+}
+
+// Creates the folders the self-check looks at and, if they are not there yet, the example .ini
+// and the example appmanifest. Never overwrites: a folder or a file that already exists is left
+// exactly as it is.
 export async function prepareDevData(
   config: Pick<Config, 'dirs' | 'serverName'>,
-  { exampleIni }: PrepareDevDataOptions,
-): Promise<{ createdIni: boolean }> {
+  { exampleIni, exampleManifest }: PrepareDevDataOptions,
+): Promise<{ createdIni: boolean; createdManifest: boolean }> {
   await Promise.all(
     Object.values(config.dirs).map((folder) => fs.mkdir(folder, { recursive: true })),
   );
 
-  try {
-    await fs.copyFile(
-      exampleIni,
-      path.join(config.dirs.server, `${config.serverName}.ini`),
-      constants.COPYFILE_EXCL,
-    );
-    return { createdIni: true };
-  } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'EEXIST') {
-      return { createdIni: false };
-    }
-    throw error;
-  }
+  const createdIni = await copyIfMissing(
+    exampleIni,
+    path.join(config.dirs.server, `${config.serverName}.ini`),
+  );
+  const createdManifest =
+    exampleManifest !== undefined &&
+    (await copyIfMissing(
+      exampleManifest,
+      path.join(config.dirs.steamapps, path.basename(exampleManifest)),
+    ));
+  return { createdIni, createdManifest };
 }

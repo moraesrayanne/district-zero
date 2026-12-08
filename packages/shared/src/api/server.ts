@@ -51,6 +51,15 @@ export const ServerBackup = z.strictObject({
 });
 export type ServerBackup = z.infer<typeof ServerBackup>;
 
+// The game installed on the disk, read from the appmanifest of the Steam app: the build number,
+// the branch of the beta it follows and when Steam last updated it. null when it was never read.
+export const ServerGame = z.strictObject({
+  buildId: z.string().min(1),
+  branch: z.string().min(1).nullable(),
+  updatedAt: IsoUtc,
+});
+export type ServerGame = z.infer<typeof ServerGame>;
+
 // The result of the self-check: only the logical name of the folder and the reason code.
 export const ServerWrites = z.discriminatedUnion('blocked', [
   z.strictObject({ blocked: z.literal(false) }),
@@ -67,6 +76,12 @@ export const ServerState = z.strictObject({
   operation: ServerOperation.nullable(),
   externalStart: z.boolean(),
   incident: ServerIncident.nullable(),
+  game: ServerGame.nullable(),
+  // Since when the status is `on` (the SERVER STARTED of the game); null in any other status. The
+  // screen works the time out from it, so no event goes out every minute.
+  onlineSince: IsoUtc.nullable(),
+  // true when the exact moment was not seen and `onlineSince` is the start of the container.
+  onlineSinceApprox: z.boolean(),
   backup: ServerBackup,
   writes: ServerWrites,
   simulated: z.boolean(),

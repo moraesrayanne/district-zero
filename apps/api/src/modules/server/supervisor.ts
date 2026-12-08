@@ -18,9 +18,10 @@ import { type Clock } from '../../platform/clock';
 import { type EventBus } from '../../platform/events';
 import { type Logger } from '../../platform/logger';
 import { type ActivityService } from '../activity';
+import { noGameVersion, type GameVersionSource } from './game-version';
 import { type GameRun } from './players/ports';
 import { type BackupStatusPort, type ControllerPort, type OperationPort } from './ports';
-import { type ObservationsRepository } from './repository';
+import { type ObservationsRepository, type SavedObservation } from './repository';
 
 export const POLL_INTERVAL_MS = 2_000;
 // Three failed reads in a row, about 6 s, before the panel is told it has no information.
@@ -71,6 +72,8 @@ export interface SupervisorDeps {
   writeGuard: Pick<WriteGuard, 'status'>;
   logger: Pick<Logger, 'warn' | 'error'>;
   simulated: boolean;
+  // The version of the game on the disk; without it the state says it does not know.
+  gameVersion?: GameVersionSource;
   repeat?: Repeater;
 }
 
@@ -99,6 +102,7 @@ interface OpenStream {
 export function createSupervisor(deps: SupervisorDeps): Supervisor {
   const { controller, clock, events, activity, observations, operations, backup, logger } = deps;
   const repeat = deps.repeat ?? repeatWithTimer;
+  const gameVersion = deps.gameVersion ?? noGameVersion;
 
   let state = createInitialState(clock.now(), deps.simulated);
   let stopPolling: (() => void) | null = null;
@@ -187,7 +191,10 @@ export function createSupervisor(deps: SupervisorDeps): Supervisor {
       previous !== null &&
       previous.startedAt === container.startedAt &&
       previous.restartCount === container.restartCount &&
-      beforeStatus === status;
+      beforeStatus === status &&
+      before.onlineSince === after.onlineSince &&
+      before.onlineSinceApprox === after.onlineSinceApprox &&
+      before.game === after.game;
     if (same) return;
 
     const observation = {
@@ -195,6 +202,16 @@ export function createSupervisor(deps: SupervisorDeps): Supervisor {
       restartCount: container.restartCount,
       lastStatus: status,
       updatedAt: clock.now(),
+      onlineSince: after.onlineSince === null ? null : new Date(after.onlineSince),
+      onlineSinceApprox: after.onlineSinceApprox,
+      game:
+        after.game === null
+          ? null
+          : {
+              buildId: after.game.buildId,
+              branch: after.game.branch,
+              updatedAt: new Date(after.game.updatedAt),
+            },
     };
     saving = saving
       .then(() => observations.save(observation))
@@ -213,6 +230,23 @@ export function createSupervisor(deps: SupervisorDeps): Supervisor {
     followUntilMs = 0;
   }
 
+  // SteamCMD may have replaced the appmanifest while the server updated or loaded, and it is
+  // there to be read when the server is off. No file watching: it is not reliable on a bind mount.
+  function changedTheGameFiles(before: ServerStatus, after: ServerStatus): boolean {
+    if (before === after || after === 'offline') return false;
+    const loading = (status: ServerStatus) => status === 'updating' || status === 'starting';
+    return after === 'off' || (loading(before) && !loading(after));
+  }
+
+  async function refreshGame() {
+    try {
+      const game = await gameVersion.read();
+      if (game !== null) apply({ type: 'game.changed', game });
+    } catch (error) {
+      logger.warn({ err: error }, 'could not read the version of the game');
+    }
+  }
+
   function apply(event: ServerEvent) {
     const before = state;
     const after = nextState(before, event, clock.now());
@@ -225,6 +259,7 @@ export function createSupervisor(deps: SupervisorDeps): Supervisor {
     recordWhatHappened(before, after);
     persist(before, after);
     publish();
+    if (changedTheGameFiles(before.status, after.status)) void refreshGame();
   }
 
   function notifyMarker(marker: LogMarker) {
@@ -258,7 +293,7 @@ export function createSupervisor(deps: SupervisorDeps): Supervisor {
     const marker = readLine(line.text, line.stream);
     if (marker === null) return;
     notifyMarker(marker);
-    apply({ type: 'log.marker', marker });
+    apply({ type: 'log.marker', marker, at: line.at });
   }
 
   function scheduleReopen() {
@@ -391,13 +426,40 @@ export function createSupervisor(deps: SupervisorDeps): Supervisor {
         startedAt: saved.startedAt?.toISOString() ?? null,
         restartCount: saved.restartCount,
       },
+      game:
+        saved.game === null
+          ? null
+          : {
+              buildId: saved.game.buildId,
+              branch: saved.game.branch,
+              updatedAt: saved.game.updatedAt.toISOString(),
+            },
+      ...savedOnlineSince(saved, resume),
     };
+  }
+
+  // Kept while the container is the same. A run that was on when the API stopped and has no moment
+  // saved (the one before this was kept) is dated by the start of the container, and it says so.
+  function savedOnlineSince(
+    saved: SavedObservation,
+    resume: ServerStatus,
+  ): Pick<InternalState, 'onlineSince' | 'onlineSinceApprox'> {
+    if (resume !== 'on') return { onlineSince: null, onlineSinceApprox: false };
+    if (saved.onlineSince !== null) {
+      return {
+        onlineSince: saved.onlineSince.toISOString(),
+        onlineSinceApprox: saved.onlineSinceApprox,
+      };
+    }
+    if (saved.startedAt === null) return { onlineSince: null, onlineSinceApprox: false };
+    return { onlineSince: saved.startedAt.toISOString(), onlineSinceApprox: true };
   }
 
   return {
     async start() {
       if (stopPolling !== null) return;
       await seedFromLastRun();
+      await refreshGame();
       const running = operations.currentOperation();
       if (running !== null) {
         // What the last run saw may be older than the operation's last step (the container was

@@ -17,7 +17,9 @@ export type InternalState = ServerState & {
 
 export type ServerEvent =
   | ({ type: 'container.observed'; exitCode: number | null } & ObservedContainer)
-  | { type: 'log.marker'; marker: LogMarker }
+  // `at` is the instant of the line in the log: a line read again later still says when it was.
+  | { type: 'log.marker'; marker: LogMarker; at?: string }
+  | { type: 'game.changed'; game: ServerState['game'] }
   | {
       type: 'operation.started';
       id: number;

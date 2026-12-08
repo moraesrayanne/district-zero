@@ -10,6 +10,13 @@ export const serverObservations = sqliteTable('server_observations', {
   restartCount: integer('restart_count').notNull(),
   lastStatus: text('last_status', { enum: SERVER_STATUSES }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+  // The moment of the SERVER STARTED of the run in the container, so a restart of the API keeps it.
+  onlineSince: integer('online_since', { mode: 'timestamp_ms' }),
+  onlineSinceApprox: integer('online_since_approx', { mode: 'boolean' }).notNull().default(false),
+  // The last game version read from the appmanifest: it is shown even when the file is not there.
+  gameBuildId: text('game_build_id'),
+  gameBranch: text('game_branch'),
+  gameUpdatedAt: integer('game_updated_at', { mode: 'timestamp_ms' }),
 });
 
 export const OPERATION_STATUSES = ['running', 'succeeded', 'failed'] as const;

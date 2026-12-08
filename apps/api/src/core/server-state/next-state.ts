@@ -31,7 +31,10 @@ export function nextState(state: InternalState, event: ServerEvent, now: Date): 
       return onContainerObserved(state, event, now);
     case 'log.marker':
       if (state.status === 'offline') return state;
-      return onLogMarker(state, event.marker, now);
+      return onLogMarker(state, event.marker, now, event.at);
+    case 'game.changed':
+      if (JSON.stringify(state.game) === JSON.stringify(event.game)) return state;
+      return change(state, now, { game: event.game });
     case 'operation.started':
       return onOperationStarted(state, event, now);
     case 'operation.step':

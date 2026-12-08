@@ -10,6 +10,9 @@ export interface SavedObservation {
   restartCount: number;
   lastStatus: ServerStatus;
   updatedAt: Date;
+  onlineSince: Date | null;
+  onlineSinceApprox: boolean;
+  game: { buildId: string; branch: string | null; updatedAt: Date } | null;
 }
 
 export interface ObservationsRepository {
@@ -31,13 +34,25 @@ export function createObservationsRepository(db: Db): ObservationsRepository {
         restartCount: row.restartCount,
         lastStatus: row.lastStatus,
         updatedAt: row.updatedAt,
+        onlineSince: row.onlineSince,
+        onlineSinceApprox: row.onlineSinceApprox,
+        game:
+          row.gameBuildId === null || row.gameUpdatedAt === null
+            ? null
+            : { buildId: row.gameBuildId, branch: row.gameBranch, updatedAt: row.gameUpdatedAt },
       };
     },
-    async save(observation) {
+    async save({ game, ...observation }) {
+      const columns = {
+        ...observation,
+        gameBuildId: game?.buildId ?? null,
+        gameBranch: game?.branch ?? null,
+        gameUpdatedAt: game?.updatedAt ?? null,
+      };
       await db
         .insert(serverObservations)
-        .values({ id: ROW_ID, ...observation })
-        .onConflictDoUpdate({ target: serverObservations.id, set: observation });
+        .values({ id: ROW_ID, ...columns })
+        .onConflictDoUpdate({ target: serverObservations.id, set: columns });
     },
   };
 }

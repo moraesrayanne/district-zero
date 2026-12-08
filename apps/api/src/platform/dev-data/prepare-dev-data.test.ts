@@ -39,7 +39,7 @@ describe('prepareDevData', () => {
 
     const result = await prepareDevData(config, { exampleIni });
 
-    expect(result).toEqual({ createdIni: true });
+    expect(result).toMatchObject({ createdIni: true });
     expect(readFileSync(path.join(base, 'Server', 'district.ini'), 'utf8')).toBe('Mods=\n');
     expect(statSync(path.join(base, 'run')).isDirectory()).toBe(true);
   });
@@ -51,7 +51,23 @@ describe('prepareDevData', () => {
 
     const result = await prepareDevData(configIn(base), { exampleIni });
 
-    expect(result).toEqual({ createdIni: false });
+    expect(result).toMatchObject({ createdIni: false });
     expect(readFileSync(path.join(base, 'Server', 'district.ini'), 'utf8')).toBe('Mods=mine\n');
+  });
+
+  it('copies the example appmanifest once and leaves an existing one alone', async () => {
+    const base = path.join(root, 'dev');
+    const exampleManifest = path.join(root, 'appmanifest_380870.acf');
+    writeFileSync(exampleManifest, 'example');
+
+    const first = await prepareDevData(configIn(base), { exampleIni, exampleManifest });
+    writeFileSync(path.join(base, 'steamapps', 'appmanifest_380870.acf'), 'mine');
+    const second = await prepareDevData(configIn(base), { exampleIni, exampleManifest });
+
+    expect(first.createdManifest).toBe(true);
+    expect(second.createdManifest).toBe(false);
+    expect(readFileSync(path.join(base, 'steamapps', 'appmanifest_380870.acf'), 'utf8')).toBe(
+      'mine',
+    );
   });
 });
