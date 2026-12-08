@@ -9,6 +9,8 @@ export const ACTIVITY_ACTIONS = [
   'auth.logout',
   'auth.first_access_completed',
   'server.start',
+  'server.stop',
+  'server.restart',
   'server.unexpected_stop',
   'server.unexpected_restart',
   'server.external_start',

@@ -14,11 +14,14 @@ import {
 import { createBackupLock } from '../modules/backup';
 import { createEventsRoutes } from '../modules/events/routes';
 import {
+  createExecutor,
   createObservationsRepository,
+  createOperationsRepository,
   createServerRoutes,
   createSupervisor,
-  noOperations,
+  noHooks,
   type ControllerPort,
+  type OperationPort,
   type Supervisor,
 } from '../modules/server';
 import { createControllerAdapter } from '../platform/controller-client';
@@ -87,18 +90,31 @@ export async function createApp(config: Config) {
     logger,
     activity,
   });
-  // The executor of the operations (E5-06) replaces `noOperations` when it exists.
+  // The supervisor reads the current operation from the executor, which in turn needs the
+  // supervisor to publish what it does: the port closes the loop.
+  const operationPort: OperationPort = { currentOperation: () => executor.currentOperation() };
   const supervisor = createSupervisor({
     controller: controller.port,
     clock,
     events,
     activity,
     observations: createObservationsRepository(database.db),
-    operations: noOperations,
+    operations: operationPort,
     backup: backupLock,
     writeGuard,
     logger,
     simulated: controller.kind === 'simulated',
+  });
+  // E7-05 replaces the empty hooks with the one that applies the pending changes.
+  const executor = createExecutor({
+    controller: controller.port,
+    supervisor,
+    backupLock,
+    operations: createOperationsRepository(database.db),
+    hooks: noHooks,
+    activity,
+    clock,
+    logger,
   });
 
   const routes = [
@@ -126,8 +142,13 @@ export async function createApp(config: Config) {
     protection: { sessions, publicOrigin: config.publicOrigin },
   });
   // Starts once the migrations ran and the port is ready, and stops before the database closes.
-  app.addHook('onReady', () => supervisor.start());
+  // What the last run left running is settled before the supervisor reads the current operation.
+  app.addHook('onReady', async () => {
+    await executor.reconcile();
+    await supervisor.start();
+  });
   app.addHook('onClose', () => {
+    executor.stop();
     supervisor.stop();
     database.close();
   });

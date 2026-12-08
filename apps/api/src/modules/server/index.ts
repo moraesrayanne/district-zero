@@ -7,3 +7,14 @@ export {
   type ControllerPort,
   type OperationPort,
 } from './ports';
+export {
+  createExecutor,
+  type Executor,
+  type ExecutorDeps,
+  type OperationHandle,
+  type OperationOutcome,
+  type PlanStep,
+  type Requester,
+} from './executor';
+export { createOperationsRepository } from './operations-repository';
+export { noHooks, type OperationContext, type OperationHooks } from './ports';

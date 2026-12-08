@@ -33,6 +33,8 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   CSRF_REJECTED: 'A página perdeu a validade. Recarregue e tente de novo.',
   BACKUP_RUNNING:
     'O backup diário está rodando. Aguarde ele terminar para ligar, desligar ou salvar.',
+  SERVER_BUSY: 'Outra operação no servidor já está em andamento. Aguarde ela terminar.',
+  INVALID_SERVER_STATE: 'O servidor não está num estado que permita isso agora. Atualize a página.',
   NETWORK_ERROR: 'Sem conexão com o painel. Confira sua internet e tente de novo.',
   SERVICE_UNAVAILABLE: 'O painel está fora do ar no momento. Tente de novo em instantes.',
 };

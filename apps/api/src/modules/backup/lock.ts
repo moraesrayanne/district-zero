@@ -32,6 +32,12 @@ export interface BackupLock {
   // Only removes the lock when the token in the file is the same: never the script's lock.
   // true when it removed the lock.
   release(token: string): Promise<boolean>;
+  // After a restart of the API: takes over the heartbeat of a lock this dashboard took before,
+  // when the token in the file is still the same. false when the lock is gone or is another's.
+  resume(token: string): Promise<boolean>;
+  // Releases a dashboard lock whose token is not in `keep` (no running operation owns it). Never
+  // touches the backup script's lock. true when it removed the lock.
+  releaseOrphan(keep: readonly string[]): Promise<boolean>;
 }
 
 // Calls the task every `ms` until the returned function is called. A port so tests can drive the
@@ -223,6 +229,17 @@ export function createBackupLock(deps: BackupLockDeps): BackupLock {
     return token;
   }
 
+  async function release(token: string): Promise<boolean> {
+    const file = await readOwnerFile();
+    if (!file || file.token !== token) return false;
+
+    heartbeats.get(token)?.();
+    heartbeats.delete(token);
+    await fs.rm(ownerPath, { force: true });
+    await fs.rm(lockDir, { recursive: true, force: true });
+    return true;
+  }
+
   return {
     async status() {
       const observed = await observe();
@@ -257,15 +274,20 @@ export function createBackupLock(deps: BackupLockDeps): BackupLock {
       });
     },
 
-    async release(token) {
-      const file = await readOwnerFile();
-      if (!file || file.token !== token) return false;
+    release,
 
-      heartbeats.get(token)?.();
-      heartbeats.delete(token);
-      await fs.rm(ownerPath, { force: true });
-      await fs.rm(lockDir, { recursive: true, force: true });
+    async resume(token) {
+      const file = await readOwnerFile();
+      if (file?.owner !== 'dashboard' || file.token !== token) return false;
+      if (!heartbeats.has(token)) startHeartbeat(token);
       return true;
+    },
+
+    async releaseOrphan(keep) {
+      const file = await readOwnerFile();
+      if (file?.owner !== 'dashboard' || file.token === undefined) return false;
+      if (keep.includes(file.token)) return false;
+      return release(file.token);
     },
   };
 }

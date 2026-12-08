@@ -1,4 +1,4 @@
-import { type ServerOperation } from '@dz/shared';
+import { type Author, type ServerOperation } from '@dz/shared';
 import {
   type ContainerState,
   type ContainerStats,
@@ -35,3 +35,24 @@ export const noOperations: OperationPort = { currentOperation: () => null };
 export interface BackupStatusPort {
   status(): Promise<BackupLockStatus>;
 }
+
+export interface OperationContext {
+  operationId: number;
+  requestedBy: Author;
+}
+
+// Where other modules join the power operations (ADR-0003). Both run with the backup lock held and
+// the container stopped. A hook that throws ends the operation as failed, with the code of its
+// AppError (or HOOK_FAILED), and the server is not started.
+export interface OperationHooks {
+  // Before every start: also the one of a restart and of a recover.
+  beforeStart(context: OperationContext): Promise<void>;
+  // After every stop: also the one of a restart. The game already saved and rewrote its files.
+  afterStop(context: OperationContext): Promise<void>;
+}
+
+// What E7-05 replaces with the one that applies the pending changes.
+export const noHooks: OperationHooks = {
+  beforeStart: () => Promise.resolve(),
+  afterStop: () => Promise.resolve(),
+};

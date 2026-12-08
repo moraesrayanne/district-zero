@@ -21,7 +21,9 @@ export function onOperationStarted(
     requestedBy: event.requestedBy,
     startedAt: now.toISOString(),
   };
-  if (!isPowerOperation(event.kind)) return change(state, now, { operation });
+  if (event.adopted === true || !isPowerOperation(event.kind)) {
+    return change(state, now, { operation });
+  }
   // A new power operation closes the previous incident and the "started outside" notice.
   const cleared = { operation, incident: null, externalStart: false };
   if (state.status === 'offline') return change(state, now, cleared);
