@@ -92,7 +92,7 @@ describe('screens outside the first version, in development', () => {
       .getAllByRole('link')
       .map((link) => link.getAttribute('href'));
     expect(hrefs).toEqual(['/', '/mods', '/world', '/activity', '/backups', '/log']);
-    expect(screen.getByRole('link', { name: /Conta e 2FA/ })).toHaveAttribute('href', '/account');
+    expect(screen.getByRole('link', { name: /Administrador/ })).toHaveAttribute('href', '/account');
 
     const shortcuts = await screen.findByRole('navigation', { name: 'Atalhos' });
     expect(within(shortcuts).getAllByRole('link')).toHaveLength(3);

@@ -48,7 +48,7 @@ export function AccountSheet({ open, onOpenChange, username }: AccountSheetProps
           </span>
           <div>
             <p className="text-base font-semibold">{username}</p>
-            <p className="text-[13.5px] text-text-muted">Sessão neste celular</p>
+            <p className="text-[13.5px] text-text-muted">Administrador · sessão neste celular</p>
           </div>
         </div>
         <div className="flex items-start gap-2.5 text-[13.5px] leading-[1.5] text-text-muted">
