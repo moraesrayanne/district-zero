@@ -60,6 +60,13 @@ mostra sempre o servidor real, a menos que seja gerado com `VITE_DASHBOARD_MOCK=
 A sessão de exemplo só existe quando `import.meta.env.DEV` é verdadeiro. O `yarn build` remove todo
 o código dela, e o `yarn test:dist` falha se qualquer pedaço aparecer no pacote final.
 
+## Navegadores suportados
+
+O `build.target` é o padrão do Vite 8 (`baseline-widely-available`): Chrome e Edge 111, Firefox 114 e
+Safari 16.4 (iOS 16.4). As metas do PRD (§9) pedem as duas versões mais recentes de cada
+navegador, que são mais novas que isso. A conferência nos navegadores e a medição de desempenho
+seguem o roteiro de [`docs/quality.md`](../../docs/quality.md).
+
 ## Comandos
 
 ```powershell

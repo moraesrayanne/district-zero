@@ -7,6 +7,7 @@ import { ShellFooterContext } from '@/app/layout/shell-footer-context';
 import { axe } from '@/test/axe';
 import { installMatchMedia, setViewportWidth } from '@/test/match-media';
 import { renderWithProviders } from '@/test/render';
+import { PANEL_READY_MARK } from '@/shared/utils/performance';
 
 import { createSampleSnapshot, samplePending, samplePlayers, sampleTime } from '../mock/data';
 import { createMockRepository, type MockDashboardRepository } from '../mock/repository';
@@ -296,6 +297,7 @@ describe('Painel on a computer', () => {
   });
 
   it('shows the skeleton until the state arrives', async () => {
+    const mark = vi.spyOn(performance, 'mark');
     repository = createMockRepository(createSampleSnapshot());
     repository.hold();
     await renderWithProviders(
@@ -306,6 +308,17 @@ describe('Painel on a computer', () => {
 
     expect(document.querySelector('[data-slot="status-badge"]')).not.toBeInTheDocument();
     expect(screen.queryByText('Servidor')).not.toBeInTheDocument();
+    expect(mark.mock.calls.filter(([name]) => name === PANEL_READY_MARK)).toHaveLength(0);
+    mark.mockRestore();
+  });
+
+  it('marks dz:panel-ready when the state of the server shows, once', async () => {
+    // The fake timers replace the clock of the page, so the call is what is checked.
+    const mark = vi.spyOn(performance, 'mark');
+    await renderPage();
+
+    expect(mark.mock.calls.filter(([name]) => name === PANEL_READY_MARK)).toHaveLength(1);
+    mark.mockRestore();
   });
 
   it('has no accessibility violations with the server on and while it starts', async () => {

@@ -7,8 +7,11 @@ import { gzipBytes, routeScriptFiles, type Manifest } from './bundle-size';
 const DIST_DIR = join(import.meta.dirname, '..', 'dist');
 const MANIFEST_PATH = join(DIST_DIR, '.vite', 'manifest.json');
 
-// Gzipped JavaScript that opening "/" loads. Starting limit, to be tightened in E11-07.
-const PANEL_BUDGET_BYTES = 150 * 1024;
+// Gzipped JavaScript that opening "/" loads: the entry, the route chunk and the page of the Painel
+// (measured at 203.9 KB on 2026-12-08, plus 10%). It grows only by an explicit decision: change the
+// number in the same PR as whatever made it grow, and say why.
+const PANEL_BUDGET_BYTES = 225 * 1024;
+const PANEL_PAGE = 'src/features/dashboard/components/DashboardPage.tsx';
 
 describe('routeScriptFiles', () => {
   const manifest: Manifest = {
@@ -19,6 +22,12 @@ describe('routeScriptFiles', () => {
       src: 'src/routes/index.tsx?tsr-split=component',
       imports: ['_shared.js', 'index.html'],
     },
+    'src/features/dashboard/components/DashboardPage.tsx': {
+      file: 'assets/page.js',
+      src: 'src/features/dashboard/components/DashboardPage.tsx',
+      imports: ['index.html', '_page-shared.js'],
+    },
+    '_page-shared.js': { file: 'assets/page-shared.js', imports: ['index.html'] },
     'src/routes/mods.tsx?tsr-split=component': {
       file: 'assets/mods.js',
       src: 'src/routes/mods.tsx?tsr-split=component',
@@ -34,6 +43,26 @@ describe('routeScriptFiles', () => {
     ]);
   });
 
+  it('adds the page the route shows, with what it imports', () => {
+    expect(
+      routeScriptFiles(manifest, 'src/routes/index.tsx', [
+        'src/features/dashboard/components/DashboardPage.tsx',
+      ]).sort(),
+    ).toEqual([
+      'assets/index.js',
+      'assets/page-shared.js',
+      'assets/page.js',
+      'assets/panel.js',
+      'assets/shared.js',
+    ]);
+  });
+
+  it('fails when the page has no chunk', () => {
+    expect(() => routeScriptFiles(manifest, 'src/routes/index.tsx', ['src/nope.tsx'])).toThrow(
+      /nope/,
+    );
+  });
+
   it('fails when the route has no chunk', () => {
     expect(() => routeScriptFiles(manifest, 'src/routes/world.tsx')).toThrow(/world/);
   });
@@ -46,7 +75,7 @@ describe('Painel bundle budget', () => {
 
   it('keeps the JavaScript of "/" under the limit', () => {
     const manifest = JSON.parse(readFileSync(MANIFEST_PATH, 'utf8')) as Manifest;
-    const total = routeScriptFiles(manifest, 'src/routes/index.tsx')
+    const total = routeScriptFiles(manifest, 'src/routes/index.tsx', [PANEL_PAGE])
       .map((file) => gzipBytes(readFileSync(join(DIST_DIR, file))))
       .reduce((sum, bytes) => sum + bytes, 0);
 
