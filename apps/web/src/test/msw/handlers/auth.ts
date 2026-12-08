@@ -16,6 +16,14 @@ export const USERS = {
 // What the simulated authenticator app shows.
 export const CODES = { right: '123456', wrong: '000000', locks: '999999' } as const;
 
+// The first access. The key is synthetic and low in entropy on purpose: it is a test value, and a
+// random-looking one would be taken for a leaked one by the secret scanner.
+export const TEMPORARY_PASSWORD = 'temporary-temporary';
+export const ENROLLMENT = {
+  otpauthUri: 'otpauth://totp/District%20Zero:novo?secret=ABCDEFGHAAAAAAAA&issuer=District%20Zero',
+  secret: 'ABCDEFGHAAAAAAAA',
+};
+
 export const LOCKED_UNTIL = '2026-12-08T17:32:00.000Z';
 
 const ACTIVE: SessionState = { state: 'active', user: { id: 1, username: 'admin' } };
@@ -65,6 +73,34 @@ export const authHandlers = [
     }
     if (body.code !== CODES.right) return error(401, 'INVALID_CODE');
     session = { state: 'active', user: { id: 2, username: 'ana' } };
+    return HttpResponse.json(session);
+  }),
+
+  http.post('/api/auth/first-access/password', async ({ request }) => {
+    const body = (await request.json()) as { newPassword: string };
+    if (session.state !== 'first_access') return error(401, 'UNAUTHORIZED');
+    if (session.step !== 'password') return error(409, 'CONFLICT');
+    if (body.newPassword === TEMPORARY_PASSWORD) return error(400, 'PASSWORD_REUSED');
+    session = { state: 'first_access', step: 'totp' };
+    return HttpResponse.json(session);
+  }),
+
+  http.post('/api/auth/first-access/totp', () => {
+    if (session.state !== 'first_access') return error(401, 'UNAUTHORIZED');
+    if (session.step !== 'totp') return error(409, 'CONFLICT');
+    return HttpResponse.json(ENROLLMENT, { headers: { 'Cache-Control': 'no-store' } });
+  }),
+
+  http.post('/api/auth/first-access/totp/confirm', async ({ request }) => {
+    const body = (await request.json()) as { code: string };
+    if (session.state !== 'first_access') return error(401, 'UNAUTHORIZED');
+    if (session.step !== 'totp') return error(409, 'CONFLICT');
+    if (body.code === CODES.locks) {
+      session = { state: 'anonymous' };
+      return error(423, 'ACCOUNT_LOCKED', { lockedUntil: LOCKED_UNTIL });
+    }
+    if (body.code !== CODES.right) return error(400, 'INVALID_CODE');
+    session = { state: 'active', user: { id: 3, username: 'novo' } };
     return HttpResponse.json(session);
   }),
 

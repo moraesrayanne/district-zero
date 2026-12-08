@@ -2,7 +2,15 @@
 export { http, HttpResponse, delay } from 'msw';
 
 export * from './factories';
-export { authState, BAD_PASSWORD_SUFFIX, CODES, LOCKED_UNTIL, USERS } from './handlers/auth';
+export {
+  authState,
+  BAD_PASSWORD_SUFFIX,
+  CODES,
+  ENROLLMENT,
+  LOCKED_UNTIL,
+  TEMPORARY_PASSWORD,
+  USERS,
+} from './handlers/auth';
 export { spyOnLogout } from './spies';
 export { mockServerEvents, type MockServerEvents } from './sse';
 export { server } from './server';

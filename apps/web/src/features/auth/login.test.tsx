@@ -95,7 +95,7 @@ describe('password, then code', () => {
     await signIn(user, USERS.firstAccess);
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Primeiro acesso' }),
+      await screen.findByRole('heading', { level: 1, name: 'Crie sua senha' }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/first-access/password');
     expect(router.state.location.search).toMatchObject({ redirect: '/mods' });
