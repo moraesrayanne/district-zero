@@ -4,10 +4,10 @@ Cópia do projeto de design **"District Zero"** do Claude Design, exportada em *
 daqui, esta pasta é a **fonte de verdade das telas**: qualquer trabalho de interface começa por ela.
 
 > [!NOTE]
-> Todos os dados que aparecem nos arquivos são **de exemplo**: nomes de pessoas (`Ray`, `Alex`,
+> Todos os dados que aparecem nos arquivos são **de exemplo**: nomes de pessoas (`Ray`, `Jack`,
 > `Bea`), horários, versões do jogo, números de uso do servidor e lista de mods. Nenhum deles vem do
-> servidor real. Os nomes de exemplo `Jack` e `Bia` do export original foram trocados por `Alex` e
-> `Bea` antes de entrar no repositório (que é público).
+> servidor real. O nome de exemplo `Bia` do export original foi trocado por `Bea` antes de entrar no
+> repositório (que é público).
 
 ## Como usar estes arquivos
 
@@ -69,9 +69,14 @@ se comporta em cada um.
 | [`prancha-outras-telas.dc.html`](prancha-outras-telas.dc.html) | District Zero - Outras telas | Atividade (A1, A2), Conta (C1), Backups (B1 a B3) e Log ao vivo (G1). |
 | [`prancha-direcao-2a.dc.html`](prancha-direcao-2a.dc.html) | District Zero - Direcao 2a | A direção visual escolhida, "2a Grafite": neutro, monocromático, menu lateral, Geist e Geist Mono. Mostra um Painel completo e a lista de estados. O arquivo ainda carrega as fontes Barlow Condensed e IBM Plex de uma exploração anterior, mas a tela usa Geist e Geist Mono; **os tokens valem os do Specs**. |
 
+## Imagens de referência
+
+Em [`refs/`](refs/): duas imagens (`draw-*.png`), capturas da prancha do Painel (fluxo (a), ligar com
+progresso, no desktop e no celular) com marcações desenhadas à mão. São contexto histórico; não
+definem layout nem tokens.
+
 ## Segurança
 
 Antes de publicar, os arquivos foram conferidos contra dados reais. Só restam URLs do Google Fonts
 (Geist e Geist Mono, mais Barlow Condensed e IBM Plex na Direção 2a). Ao atualizar o design, repita a
-conferência: sem IP, host, e-mail, token, nome real de jogador nem dado do servidor. Imagens exportadas
-(capturas de tela) não entram: o texto dentro delas não passa pela troca de nomes.
+conferência: sem IP, host, e-mail, token, nome real de jogador nem dado do servidor.

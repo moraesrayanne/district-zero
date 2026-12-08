@@ -36,7 +36,7 @@ class Component extends DCLogic {
     ['INFO', 'ZombiePopulation: 2.841 ativos, 112 removidos por limite'],
     ['INFO', 'Chunk save completed in 184 ms'],
     ['WARN', 'Vehicle 69fordMustang: part "TrunkLid" missing script, using default'],
-    ['INFO', 'Player "Alex" connected (Steam)'],
+    ['INFO', 'Player "Jack" connected (Steam)'],
     ['INFO', 'Weather: rain started, intensity 0.42'],
     ['ERROR', 'ImprovisedSilencers: Lua error in OnWeaponSwing (attempt to index nil)'],
     ['INFO', 'Autosave finished (world, 412 ms)'],
@@ -54,7 +54,7 @@ class Component extends DCLogic {
     ['20:15:42', 'INFO', 'Server is ready. Listening on port 16261'],
     ['20:22:10', 'INFO', 'Player "Ray" connected (Steam)'],
     ['20:31:55', 'WARN', 'Server lag: tick took 188 ms (target 100)'],
-    ['20:38:03', 'INFO', 'Player "Alex" connected (Steam)']
+    ['20:38:03', 'INFO', 'Player "Jack" connected (Steam)']
   ];
   componentDidMount() { this.iv = setInterval(() => { this.setState(s => ({ n: s.n + 1 })); if (!this.state.paused) { const b = this.boxRef.current; if (b) b.scrollTop = b.scrollHeight; } }, 1400); }
   componentWillUnmount() { clearInterval(this.iv); }

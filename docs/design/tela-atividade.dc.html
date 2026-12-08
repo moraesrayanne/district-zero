@@ -61,11 +61,11 @@ class Component extends DCLogic {
     const all = [
       { day: 'Hoje · sexta, 05 dez', time: '20:41', who: 'Sistema', kind: 'power', type: 'power', text: 'desligou o servidor por inatividade', detail: '30 min sem jogadores.' },
       { day: 'Hoje · sexta, 05 dez', time: '20:14', who: 'Ray', kind: 'power', type: 'power', text: 'ligou o servidor', detail: "Aplicou 2 mudanças: 3 opções do mundo e '69 Ford Mustang." },
-      { day: 'Hoje · sexta, 05 dez', time: '20:09', who: 'Alex', kind: 'mod', type: 'mod', text: "instalou '69 Ford Mustang", detail: 'Mod IDs: 69fordMustang, 69fordMustangExtra' },
+      { day: 'Hoje · sexta, 05 dez', time: '20:09', who: 'Jack', kind: 'mod', type: 'mod', text: "instalou '69 Ford Mustang", detail: 'Mod IDs: 69fordMustang, 69fordMustangExtra' },
       { day: 'Hoje · sexta, 05 dez', time: '19:57', who: 'Ray', kind: 'world', type: 'world', text: 'alterou 3 opções do mundo', diff: [{ n: 'Duração da noite', a: 'Normal', b: 'Sempre noite' }, { n: 'Corte de água', a: '0 a 30 dias', b: '0 a 2 meses' }, { n: 'Frequência do helicóptero', a: 'Uma vez', b: 'Nunca' }] },
       { day: 'Hoje · sexta, 05 dez', time: '03:00', who: 'Sistema', kind: 'fail', type: 'backup', text: 'não conseguiu criar o backup', detail: 'Disco cheio: faltaram 2,1 GB.' },
-      { day: 'Ontem · quinta, 04 dez', time: '23:10', who: 'Alex', kind: 'power', type: 'power', text: 'reiniciou o servidor', detail: '2 jogadores online foram desconectados.' },
-      { day: 'Ontem · quinta, 04 dez', time: '21:32', who: 'Alex', kind: 'mod', type: 'mod', text: 'removeu Improvised Silencers (versão antiga)', detail: 'Confirmado com senha.' },
+      { day: 'Ontem · quinta, 04 dez', time: '23:10', who: 'Jack', kind: 'power', type: 'power', text: 'reiniciou o servidor', detail: '2 jogadores online foram desconectados.' },
+      { day: 'Ontem · quinta, 04 dez', time: '21:32', who: 'Jack', kind: 'mod', type: 'mod', text: 'removeu Improvised Silencers (versão antiga)', detail: 'Confirmado com senha.' },
       { day: 'Ontem · quinta, 04 dez', time: '17:40', who: 'Sistema', kind: 'power', type: 'power', text: 'desligou o servidor por inatividade', detail: '30 min sem jogadores.' },
       { day: 'Ontem · quinta, 04 dez', time: '03:00', who: 'Sistema', kind: 'backup', type: 'backup', text: 'criou um backup', detail: '2,3 GB · automático' }
     ];
@@ -74,7 +74,7 @@ class Component extends DCLogic {
     list.forEach(i => { let d = days.find(x => x.label === i.day); if (!d) days.push(d = { label: i.day, items: [] }); d.items.push({ ...i, initial: i.who[0], isUser: i.who !== 'Sistema', isSystem: i.who === 'Sistema', authorColor: i.who === 'Sistema' ? '#c5c5cc' : '#ededef', authorStyle: 'normal', kindIcon: K[i.kind].icon, kindBg: K[i.kind].bg, kindFg: K[i.kind].fg, hasDetail: !!i.detail, hasDiff: !!i.diff, diff: i.diff || [] }); });
     const tg = id => this.setState({ types: types.includes(id) ? types.filter(t => t !== id) : [...types, id] });
     return {
-      users: [['all', 'Todos'], ['Ray', 'Ray'], ['Alex', 'Alex'], ['Sistema', 'Sistema']].map(([id, label]) => ({ label, on: user === id, bg: user === id ? '#232327' : 'transparent', color: user === id ? '#ededef' : '#8f8f98', select: () => this.setState({ user: id }) })),
+      users: [['all', 'Todos'], ['Ray', 'Ray'], ['Jack', 'Jack'], ['Sistema', 'Sistema']].map(([id, label]) => ({ label, on: user === id, bg: user === id ? '#232327' : 'transparent', color: user === id ? '#ededef' : '#8f8f98', select: () => this.setState({ user: id }) })),
       types: [['power', 'Energia'], ['mod', 'Mods'], ['world', 'Mundo'], ['backup', 'Backups']].map(([id, label]) => { const on = types.includes(id); return { label, on, check: on ? '✓ ' : '', border: on ? '#ededef' : '#2e2e33', bg: on ? '#1b1b1f' : 'transparent', color: on ? '#ededef' : '#c5c5cc', select: () => tg(id) }; }),
       days, isEmpty: days.length === 0,
       emptyTitle: this.props.empty ? 'Nenhuma atividade ainda' : 'Nada com esses filtros',
