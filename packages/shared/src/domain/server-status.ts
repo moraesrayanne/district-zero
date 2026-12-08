@@ -31,3 +31,9 @@ export const statusTone: Record<ServerStatus, StateTone> = {
   failed: 'fault',
   problem: 'fault',
 };
+
+// What the executor of power operations runs (ADR-0003). `write` and `recover` come from other
+// modules through the same executor.
+export const OPERATION_KINDS = ['start', 'stop', 'restart', 'recover', 'write'] as const;
+
+export type OperationKind = (typeof OPERATION_KINDS)[number];

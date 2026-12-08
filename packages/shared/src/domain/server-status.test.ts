@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { SERVER_STATUSES, START_STEPS, STATE_TONES, statusTone } from './server-status';
+import {
+  OPERATION_KINDS,
+  SERVER_STATUSES,
+  START_STEPS,
+  STATE_TONES,
+  statusTone,
+} from './server-status';
 
 describe('the server state vocabulary', () => {
   it('lists the statuses, steps and tones of the Specs once each', () => {
@@ -29,5 +35,11 @@ describe('the server state vocabulary', () => {
     expect(statusTone.stopping).toBe('transition');
     expect(statusTone.failed).toBe('fault');
     expect(statusTone.problem).toBe('fault');
+  });
+});
+
+describe('the operation kinds', () => {
+  it('lists the kinds of the executor once each', () => {
+    expect(OPERATION_KINDS).toEqual(['start', 'stop', 'restart', 'recover', 'write']);
   });
 });

@@ -39,3 +39,50 @@ describe('DzEvent activity', () => {
     expect(parsed).toEqual({ type: 'activity', data: { id: 7 } });
   });
 });
+
+describe('DzEvent server.state and server.progress', () => {
+  const state = {
+    status: 'starting',
+    statusSince: '2026-12-08T12:00:00.000Z',
+    step: 'init',
+    progress: null,
+    operation: null,
+    externalStart: false,
+    incident: null,
+    backup: { running: false, since: null },
+    writes: { blocked: false },
+    simulated: false,
+    controller: 'ok',
+    observedAt: '2026-12-08T12:00:00.000Z',
+  };
+
+  it('accepts the whole server state', () => {
+    const event = { type: 'server.state', data: state };
+
+    expect(DzEvent.parse(event)).toEqual(event);
+  });
+
+  it('accepts the step and the percent of an update', () => {
+    const event = { type: 'server.progress', data: { step: 'update', percent: 42.5 } };
+
+    expect(DzEvent.parse(event)).toEqual(event);
+  });
+
+  it.each([
+    [
+      'a state with a field beyond the contract',
+      { type: 'server.state', data: { ...state, ip: '1' } },
+    ],
+    ['a progress with no percent', { type: 'server.progress', data: { step: 'update' } }],
+    [
+      'a progress with a percent above 100',
+      { type: 'server.progress', data: { step: 'update', percent: 101 } },
+    ],
+    [
+      'a progress with a field beyond the contract',
+      { type: 'server.progress', data: { step: 'update', percent: 1, line: 'x' } },
+    ],
+  ])('rejects %s', (_name, event) => {
+    expect(DzEvent.safeParse(event).success).toBe(false);
+  });
+});
