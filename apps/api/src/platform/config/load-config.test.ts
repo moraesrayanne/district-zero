@@ -19,6 +19,7 @@ const productionEnv = {
   DZ_CONTROLLER_URL: 'http://controller:3001',
   DZ_CONTROLLER_SECRET: SECRET,
   DZ_TOTP_KEY: TOTP_KEY,
+  DZ_PUBLIC_ORIGIN: 'https://painel.example.test',
 } satisfies EnvSource;
 
 const without = (env: EnvSource, ...keys: string[]): EnvSource =>
@@ -48,6 +49,7 @@ describe('loadConfig in production', () => {
       logLevel: 'info',
       serverName: 'district',
       totpKey: TOTP_KEY,
+      publicOrigin: 'https://painel.example.test',
       controller: { mode: 'real', url: 'http://controller:3001', secret: SECRET },
     });
     expect(config.dirs.data).toBe(path.resolve('/dz/data'));
@@ -327,6 +329,47 @@ describe('loadConfig TOTP key', () => {
     expect(problemsOf({ NODE_ENV: 'development', DZ_TOTP_KEY: 'curta' })).toEqual([
       'DZ_TOTP_KEY: deve ser uma chave Base64 de 32 bytes (veja o .env.example)',
     ]);
+  });
+});
+
+describe('loadConfig public origin', () => {
+  it('is required in production', () => {
+    expect(problemsOf(without(productionEnv, 'DZ_PUBLIC_ORIGIN'))).toEqual([
+      'DZ_PUBLIC_ORIGIN: obrigatória em produção',
+    ]);
+  });
+
+  it.each(['development', 'test'])('defaults to the Vite address in %s', (nodeEnv) => {
+    const { config } = configOf({ NODE_ENV: nodeEnv });
+
+    expect(config.publicOrigin).toBe('http://localhost:5173');
+  });
+
+  it.each([
+    'http://localhost:8080',
+    'https://painel.example.test',
+    'https://painel.example.test:8443',
+  ])('accepts the origin %s', (origin) => {
+    expect(configOf({ ...productionEnv, DZ_PUBLIC_ORIGIN: origin }).config.publicOrigin).toBe(
+      origin,
+    );
+  });
+
+  it.each([
+    ['a trailing slash', 'https://painel.example.test/'],
+    ['a path', 'https://painel.example.test/painel'],
+    ['no scheme', 'painel.example.test'],
+    ['another scheme', 'ftp://painel.example.test'],
+    ['upper case letters in the host', 'https://Painel.example.test'],
+    ['the example placeholder', 'troque-este-valor'],
+  ])('refuses an origin with %s', (_name, value) => {
+    expect(problemsOf({ ...productionEnv, DZ_PUBLIC_ORIGIN: value })).toEqual([
+      'DZ_PUBLIC_ORIGIN: deve ser só a origem do painel, como https://painel.exemplo.com (sem barra no fim nem caminho)',
+    ]);
+  });
+
+  it('refuses an invalid origin outside production too', () => {
+    expect(problemsOf({ NODE_ENV: 'development', DZ_PUBLIC_ORIGIN: 'x/' })).toHaveLength(1);
   });
 });
 

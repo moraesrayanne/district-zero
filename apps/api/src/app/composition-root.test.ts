@@ -1,8 +1,10 @@
+import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { type AddressInfo } from 'node:net';
 import path from 'node:path';
-import { ErrorResponse, HealthResponse } from '@dz/shared';
+import { DatabaseSync } from 'node:sqlite';
+import { CSRF_HEADER, CSRF_HEADER_VALUE, ErrorResponse, HealthResponse } from '@dz/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { loadConfig } from '../platform/config';
 import { DATABASE_FILE } from '../platform/db';
@@ -29,6 +31,35 @@ function configOf(env: Record<string, string> = {}) {
   });
   if (!result.ok) throw new Error(result.problems.join('; '));
   return result.config;
+}
+
+// What a browser on the dev origin sends with a request that is not a GET.
+const browserHeaders = (config: { publicOrigin: string }, cookie?: string) => ({
+  origin: config.publicOrigin,
+  [CSRF_HEADER.toLowerCase()]: CSRF_HEADER_VALUE,
+  ...(cookie === undefined ? {} : { cookie }),
+});
+
+// Another connection to the database of a running app, as the CLI is: it writes a user and an
+// active session straight into the tables and returns the cookie of that session.
+function openSession(): string {
+  const token = randomBytes(32).toString('base64url');
+  const database = new DatabaseSync(path.join(dataDir, DATABASE_FILE));
+  const now = Date.now();
+  database
+    .prepare(
+      `INSERT INTO users (username, password_hash, must_change_password, password_changed_at,
+                          created_at, updated_at) VALUES ('ana', 'x', 0, ?, ?, ?)`,
+    )
+    .run(now, now, now);
+  database
+    .prepare(
+      `INSERT INTO sessions (token_hash, user_id, stage, created_at, last_used_at)
+       VALUES (?, 1, 'active', ?, ?)`,
+    )
+    .run(createHash('sha256').update(token).digest('hex'), now, now);
+  database.close();
+  return `__Host-dz_session=${token}`;
 }
 
 const realEnv = {
@@ -112,38 +143,121 @@ describe('createApp', () => {
     const app = await createApp(configOf());
     await app.listen({ port: 0, host: '127.0.0.1' });
     const { port } = app.server.address() as AddressInfo;
+    const url = `http://127.0.0.1:${port}/api/events`;
 
-    const response = await fetch(`http://127.0.0.1:${port}/api/events`);
+    const refused = await fetch(url);
+    const response = await fetch(url, { headers: { cookie: openSession() } });
 
+    expect(refused.status).toBe(401);
     expect(response.headers.get('content-type')).toBe('text/event-stream; charset=utf-8');
     await response.body?.cancel();
     await app.close();
   });
 
-  it('serves the simulator route in simulated mode', async () => {
-    const app = await createApp(configOf({ DZ_CONTROLLER_MODE: 'simulated' }));
+  it('serves the simulator route in simulated mode, to a signed-in user only', async () => {
+    const config = configOf({ DZ_CONTROLLER_MODE: 'simulated' });
+    const app = await createApp(config);
+    const put = (cookie?: string) =>
+      app.inject({
+        method: 'PUT',
+        url: '/api/dev/simulator',
+        headers: browserHeaders(config, cookie),
+        payload: { scenario: 'hang', reset: true },
+      });
 
-    const response = await app.inject({
-      method: 'PUT',
-      url: '/api/dev/simulator',
-      payload: { scenario: 'hang', reset: true },
-    });
-
-    expect(response.statusCode).toBe(204);
+    expect((await put()).statusCode).toBe(401);
+    expect((await put(openSession())).statusCode).toBe(204);
     await app.close();
   });
 
   it('has no simulator route in real mode', async () => {
-    const app = await createApp(configOf(realEnv));
+    const config = configOf(realEnv);
+    const app = await createApp(config);
 
     const response = await app.inject({
       method: 'PUT',
       url: '/api/dev/simulator',
+      headers: browserHeaders(config),
       payload: { scenario: 'hang' },
     });
 
     expect(response.statusCode).toBe(404);
     expect(ErrorResponse.parse(response.json()).code).toBe('NOT_FOUND');
     await app.close();
+  });
+
+  describe('protection of every route', () => {
+    // The only routes a visitor without a session may reach (issue E3-07). /api/auth/login joins
+    // the list with the login task.
+    const PUBLIC_ROUTES = [
+      'GET /api/health',
+      'HEAD /api/health',
+      'GET /api/auth/session',
+      'HEAD /api/auth/session',
+      'POST /api/auth/logout',
+    ];
+
+    // Every route of the real app, from its own routing table: a route of a new module shows up
+    // here without anyone remembering to list it.
+    function registeredRoutes(app: Awaited<ReturnType<typeof createApp>>) {
+      const routes: { method: 'GET' | 'POST'; url: string }[] = [];
+      for (const line of app.printRoutes({ commonPrefix: false }).split('\n')) {
+        const found = /(\/\S*) \(([A-Z, ]+)\)$/.exec(line);
+        if (!found?.[1] || !found[2]) continue;
+        const url = found[1].replace(/:\w+/g, 'x');
+        for (const method of found[2].split(', ')) routes.push({ method: method as 'GET', url });
+      }
+      return routes;
+    }
+
+    it.each([
+      ['simulated', {}],
+      ['real', realEnv],
+    ])(
+      'refuses every route but the public ones without a session (%s mode)',
+      async (_mode, env) => {
+        const config = configOf(env);
+        const app = await createApp(config);
+        const routes = registeredRoutes(app);
+
+        expect(routes.length).toBeGreaterThan(PUBLIC_ROUTES.length);
+        for (const { method, url } of routes) {
+          const name = `${method} ${url}`;
+          const response = await app.inject({ method, url, headers: browserHeaders(config) });
+
+          expect([name, response.statusCode === 401]).toEqual([
+            name,
+            !PUBLIC_ROUTES.includes(name),
+          ]);
+        }
+        await app.close();
+      },
+    );
+
+    it('refuses a request that is not a GET without the CSRF header, even on a public route', async () => {
+      const config = configOf();
+      const app = await createApp(config);
+
+      const response = await app.inject({ method: 'POST', url: '/api/auth/logout' });
+
+      expect(response.statusCode).toBe(403);
+      expect(ErrorResponse.parse(response.json()).code).toBe('CSRF_REJECTED');
+      await app.close();
+    });
+
+    it('takes the origin to compare from DZ_PUBLIC_ORIGIN', async () => {
+      const config = configOf({ DZ_PUBLIC_ORIGIN: 'https://painel.example.test' });
+      const app = await createApp(config);
+      const logout = (origin: string) =>
+        app.inject({
+          method: 'POST',
+          url: '/api/auth/logout',
+          headers: { ...browserHeaders(config), origin },
+        });
+
+      expect((await logout('https://painel.example.test')).statusCode).toBe(204);
+      expect((await logout('http://localhost:5173')).statusCode).toBe(403);
+      await app.close();
+    });
   });
 });

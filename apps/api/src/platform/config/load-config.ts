@@ -39,6 +39,8 @@ function devDefaults(env: string): Record<string, string> {
     DZ_SERVER_NAME: 'district',
     DZ_CONTROLLER_MODE: 'simulated',
     DZ_TOTP_KEY: DEV_TOTP_KEY,
+    // The Vite dev server, whose proxy passes the browser's Origin on to the API.
+    DZ_PUBLIC_ORIGIN: 'http://localhost:5173',
   };
 }
 

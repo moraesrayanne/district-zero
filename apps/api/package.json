@@ -16,8 +16,10 @@
   },
   "dependencies": {
     "@dz/shared": "workspace:*",
+    "@fastify/cookie": "^11.1.5",
     "drizzle-orm": "1.0.0-rc.6",
     "fastify": "^5.12.8",
+    "fastify-plugin": "^6.0.1",
     "fastify-type-provider-zod": "^7.0.0",
     "pino": "^10.4.0",
     "zod": "^4.6.7"

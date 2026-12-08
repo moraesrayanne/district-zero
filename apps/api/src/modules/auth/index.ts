@@ -1,7 +1,11 @@
 import { type Db } from '../../platform/db';
 import { createUserRepository } from './repository';
 import { createAuthService, type AuthService, type AuthServiceDeps } from './service';
+import { createSessionRepository } from './session-repository';
+import { createSessionsService, type SessionsDeps, type SessionsService } from './sessions';
 
+export type { AccessLevel } from './access';
+export { DEFAULT_ACCESS } from './access';
 export {
   InvalidUsernameError,
   SecretDecryptionError,
@@ -9,9 +13,27 @@ export {
   UsernameTakenError,
 } from './errors';
 export type { PasswordHasher, SecretCipher } from './ports';
+export { createAuthRoutes } from './routes';
 export type { AuthService, CreatedUser, TotpTarget, TotpVerification } from './service';
+export {
+  clearSessionCookie,
+  readSessionToken,
+  SESSION_COOKIE,
+  setSessionCookie,
+} from './session-cookie';
+export type {
+  IssuedSession,
+  ResolvedSession,
+  SessionInfo,
+  SessionOrigin,
+  SessionsService,
+} from './sessions';
 
 // The only thing other modules, the composition roots and the CLI know about the auth module.
 export function createAuth(db: Db, deps: Omit<AuthServiceDeps, 'repository'>): AuthService {
   return createAuthService({ ...deps, repository: createUserRepository(db) });
+}
+
+export function createSessions(db: Db, deps: Omit<SessionsDeps, 'repository'>): SessionsService {
+  return createSessionsService({ ...deps, repository: createSessionRepository(db) });
 }
