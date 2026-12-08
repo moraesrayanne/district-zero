@@ -37,7 +37,20 @@ const ROUTES: { path: string; title: string; before?: () => void }[] = [
       authState.set({ state: 'totp_required' });
     },
   },
-  { path: '/first-access/password', title: 'Primeiro acesso' },
+  {
+    path: '/first-access/password',
+    title: 'Crie sua senha',
+    before: () => {
+      authState.set({ state: 'first_access', step: 'password' });
+    },
+  },
+  {
+    path: '/first-access/totp',
+    title: 'Conecte o app autenticador',
+    before: () => {
+      authState.set({ state: 'first_access', step: 'totp' });
+    },
+  },
 ];
 
 describe('SideNav', () => {
@@ -142,12 +155,6 @@ describe('navigation', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Entrar' })).toBeInTheDocument();
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
-  });
-
-  it('shows the step of the first access', async () => {
-    await renderApp('/first-access/two-factor');
-
-    expect(await screen.findByText(/etapa: two-factor/)).toBeInTheDocument();
   });
 });
 

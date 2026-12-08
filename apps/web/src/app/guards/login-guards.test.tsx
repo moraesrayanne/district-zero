@@ -24,7 +24,7 @@ describe('requireSession, by what the API says about the session', () => {
     const { router } = await renderApp('/mods');
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Primeiro acesso' }),
+      await screen.findByRole('heading', { level: 1, name: 'Conecte o app autenticador' }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/first-access/totp');
     expect(router.state.location.search).toMatchObject({ redirect: '/mods' });

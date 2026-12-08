@@ -132,11 +132,11 @@ describe('requireSession', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Entrar' })).toBeInTheDocument();
   });
 
-  it('leaves first access open without a session', async () => {
-    await renderApp('/first-access/password', { session: noSession });
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'Primeiro acesso' }),
-    ).toBeInTheDocument();
+  it('sends first access without a session to the login', async () => {
+    const { router } = await renderApp('/first-access/password', { session: noSession });
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Entrar' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/login');
   });
 
   it('keeps an internal redirect on the login address', async () => {

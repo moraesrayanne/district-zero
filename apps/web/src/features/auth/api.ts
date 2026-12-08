@@ -1,10 +1,16 @@
 import {
+  FirstAccessPasswordBody,
+  FirstAccessPasswordResponse,
+  FirstAccessTotpConfirmBody,
+  FirstAccessTotpConfirmResponse,
+  FirstAccessTotpResponse,
   LoginBody,
   LoginResponse,
   SessionResponse,
   TotpBody,
   TotpResponse,
   type SessionState,
+  type TotpEnrollment,
 } from '@dz/shared';
 import { z } from 'zod';
 
@@ -23,6 +29,28 @@ export function login(body: LoginBody) {
 
 export function submitTotp(body: TotpBody): Promise<SessionState> {
   return post('/api/auth/totp', { request: TotpBody, body, response: TotpResponse });
+}
+
+export function changeFirstAccessPassword(body: FirstAccessPasswordBody): Promise<SessionState> {
+  return post('/api/auth/first-access/password', {
+    request: FirstAccessPasswordBody,
+    body,
+    response: FirstAccessPasswordResponse,
+  });
+}
+
+// A POST because it may create the pending secret. Whoever calls it keeps the answer in its own
+// state: it must not reach the query cache.
+export function startFirstAccessTotp(): Promise<TotpEnrollment> {
+  return post('/api/auth/first-access/totp', { response: FirstAccessTotpResponse });
+}
+
+export function confirmFirstAccessTotp(body: FirstAccessTotpConfirmBody): Promise<SessionState> {
+  return post('/api/auth/first-access/totp/confirm', {
+    request: FirstAccessTotpConfirmBody,
+    body,
+    response: FirstAccessTotpConfirmResponse,
+  });
 }
 
 export async function logout(): Promise<void> {
