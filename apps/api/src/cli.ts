@@ -2,11 +2,13 @@ import { createCliContext } from './cli/context';
 import { CliError } from './cli/command';
 import { COMMANDS } from './cli/commands';
 import { createStreamOutput } from './cli/output';
+import { createTerminalPrompter } from './cli/prompt';
 import { runCli } from './cli/run';
 import { loadProcessConfig } from './platform/config';
 import pkg from '../package.json' with { type: 'json' };
 
 const output = createStreamOutput(process.stdout, process.stderr);
+const prompt = createTerminalPrompter(process.stdin, process.stderr);
 
 const exitCode = await runCli(process.argv.slice(2), {
   commands: COMMANDS,
@@ -19,7 +21,13 @@ const exitCode = await runCli(process.argv.slice(2), {
     }
     return createCliContext(
       { ...result.config, logLevel },
-      { output, version: pkg.version, logDestination: process.stderr, warnings: result.warnings },
+      {
+        output,
+        prompt,
+        version: pkg.version,
+        logDestination: process.stderr,
+        warnings: result.warnings,
+      },
     );
   },
 });

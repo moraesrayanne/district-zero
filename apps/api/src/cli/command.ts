@@ -4,6 +4,7 @@ import { type AuthService } from '../modules/auth';
 import { type Db } from '../platform/db';
 import { type Logger } from '../platform/logger';
 import { type Output } from './output';
+import { type Prompter } from './prompt';
 
 // What a command receives: the same adapters the HTTP server gets, without the server, the
 // supervisor and the timers.
@@ -14,6 +15,7 @@ export interface CliContext {
   db: Db;
   auth: AuthService;
   output: Output;
+  prompt: Prompter;
   version: string;
 }
 

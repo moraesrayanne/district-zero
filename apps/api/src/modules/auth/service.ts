@@ -23,9 +23,28 @@ export interface CreatedUser {
   temporaryPasswordExpiresAt: Date;
 }
 
+// Why the sessions of a reset ended; the column is free text, so the CLI and the tests agree here.
+export const CLI_RESET_REASON = 'cli_reset';
+
+export interface ResetUserResult {
+  id: number;
+  username: string;
+  // The only copy, as in CreatedUser.
+  temporaryPassword: string;
+  temporaryPasswordExpiresAt: Date;
+  sessionsEnded: number;
+}
+
 export interface AuthService {
   // There is no sign-up: accounts exist because someone with access to the VPS ran the CLI.
   createUser(username: string): Promise<CreatedUser>;
+  // The account a typed name points to (read as the login reads it); undefined when there is none
+  // or the name could not belong to one.
+  findUser(username: string): Promise<{ id: number; username: string } | undefined>;
+  // The recovery path (AUT-04, AUT-05): the account goes back to the state of a new one, with a
+  // new temporary password, no 2FA, no lock and no sessions, so the next login is a first access.
+  // Safe to repeat: the newest temporary password replaces the one before.
+  resetUser(userId: number): Promise<ResetUserResult>;
   // Makes a new secret for the account, stores it encrypted as the pending one (replacing any
   // earlier pending secret) and returns what the person needs to add it to an authenticator.
   startTotpEnrollment(userId: number): Promise<TotpEnrollment>;
@@ -88,6 +107,45 @@ export function createAuthService({
       });
 
       return { id: user.id, username, temporaryPassword, temporaryPasswordExpiresAt };
+    },
+
+    async findUser(input) {
+      const parsed = Username.safeParse(input);
+      if (!parsed.success) return undefined;
+      const user = await repository.findByUsername(parsed.data);
+      return user && { id: user.id, username: user.username };
+    },
+
+    async resetUser(userId) {
+      const user = await repository.findById(userId);
+      if (!user) throw new UserNotFoundError(userId);
+
+      const temporaryPassword = generatePassword();
+      const passwordHash = await hasher.hash(temporaryPassword);
+      const now = clock.now();
+      const temporaryPasswordExpiresAt = new Date(now.getTime() + TEMPORARY_PASSWORD_TTL_MS);
+      const sessionsEnded = await repository.resetCredentials(user.id, {
+        passwordHash,
+        temporaryPasswordExpiresAt,
+        sessionRevokedReason: CLI_RESET_REASON,
+        now,
+      });
+      if (sessionsEnded === undefined) throw new UserNotFoundError(userId);
+
+      // Never the password, nor the name, as in user.created.
+      await activity.record({
+        actor: 'system',
+        action: 'user.reset',
+        details: { source: 'cli', userId: user.id },
+      });
+
+      return {
+        id: user.id,
+        username: user.username,
+        temporaryPassword,
+        temporaryPasswordExpiresAt,
+        sessionsEnded,
+      };
     },
 
     async startTotpEnrollment(userId) {
