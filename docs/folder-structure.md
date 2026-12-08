@@ -29,6 +29,7 @@ district-zero/
 │   └── .env.example                 todas as variáveis, só com valores de exemplo
 │
 ├── docs/                            PRD, arquitetura, ADRs, backlog (em pt-BR)
+│   └── design/                      cópia do projeto de design (Specs, Design System e telas, *.dc.html)
 │
 ├── .github/
 │   ├── workflows/ci.yml             lint, typecheck, testes, build, imagens Docker, gitleaks

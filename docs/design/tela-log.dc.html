@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet"><style>body{margin:0;background:#0a0a0b;-webkit-font-smoothing:antialiased}a{color:#ededef}a:hover{color:#fff}@keyframes dzpulse{0%,100%{opacity:.4}50%{opacity:1}}</style></helmet>
+<div style="display:flex;height:820px;width:1280px;background:#0a0a0b;font-family:'Geist',system-ui,sans-serif;color:#ededef">
+<dc-import name="DZ Sidebar" active="log" world-badge="0" style="align-self:stretch;flex:none;display:flex" hint-size="212px,820px"></dc-import>
+<main style="flex:1;min-width:0;padding:22px 26px 26px;display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;align-items:flex-end;gap:14px"><div><div style="font:400 13px 'Geist';color:#8f8f98">Somente leitura · não aceita comandos</div><h1 style="margin:2px 0 0;font:600 22px 'Geist';letter-spacing:-.02em">Log do servidor</h1></div>
+<div style="margin-left:auto;display:flex;align-items:center;gap:8px">
+<div role="group" aria-label="Nível" style="display:flex;gap:2px;padding:2px;border-radius:7px;background:#0f0f11;border:1px solid #232327"><sc-for list="{{ levels }}" as="l" hint-placeholder-count="3"><button type="button" aria-pressed="{{ l.on }}" onClick="{{ l.select }}" style="padding:5px 10px;border-radius:5px;border:0;background:{{ l.bg }};color:{{ l.color }};font:500 12.5px 'Geist';cursor:pointer">{{ l.label }}</button></sc-for></div>
+<button type="button" onClick="{{ togglePause }}" style="display:flex;align-items:center;gap:7px;padding:7px 12px;border-radius:8px;border:1px solid #2e2e33;background:transparent;color:#ededef;font:500 13px 'Geist';cursor:pointer"><svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="{{ pauseIcon }}"></path></svg>{{ pauseLabel }}</button>
+<button type="button" onClick="{{ copy }}" style="display:flex;align-items:center;gap:7px;padding:7px 12px;border-radius:8px;border:1px solid #2e2e33;background:transparent;color:#ededef;font:500 13px 'Geist';cursor:pointer"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="5" width="9" height="9" rx="1.5"></rect><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"></path></svg>{{ copyLabel }}</button>
+</div></div>
+<div style="flex:1;min-height:0;display:flex;flex-direction:column;border-radius:12px;background:#0c0c0d;border:1px solid #232327;overflow:hidden">
+<div style="display:flex;align-items:center;gap:8px;padding:9px 14px;border-bottom:1px solid #1b1b1f;font:500 12.5px 'Geist';color:#c5c5cc"><span style="width:8px;height:8px;border-radius:50%;background:{{ liveDot }};animation:{{ liveAnim }}"></span>{{ liveText }}<span style="margin-left:auto;font:400 12px 'Geist Mono';color:#8f8f98">server-console.txt</span></div>
+<div ref="{{ boxRef }}" role="log" aria-live="polite" style="flex:1;overflow-y:auto;scrollbar-width:thin;padding:10px 0;font:400 12.5px/1.7 'Geist Mono'">
+<sc-for list="{{ lines }}" as="ln" hint-placeholder-count="20"><div style="display:grid;grid-template-columns:76px 56px 1fr;gap:10px;padding:0 14px;background:{{ ln.bg }}"><span style="color:#6b6b74">{{ ln.t }}</span><span style="color:{{ ln.lc }}">{{ ln.lv }}</span><span style="color:{{ ln.c }};white-space:pre-wrap;word-break:break-word">{{ ln.m }}</span></div></sc-for>
+</div>
+<sc-if value="{{ paused }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ togglePause }}" style="border:0;border-top:1px solid #1b1b1f;padding:9px;background:#141417;color:#ededef;font:500 12.5px 'Geist';cursor:pointer">{{ newCount }} linhas novas desde a pausa · Retomar</button></sc-if>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1280,&quot;height&quot;:820}}">
+class Component extends DCLogic {
+  state = { n: 0, paused: false, level: 'all', since: 0 };
+  boxRef = React.createRef();
+  static POOL = [
+    ['INFO', 'Player "Ray" saved, position 10812,9433,0'],
+    ['INFO', 'ZombiePopulation: 2.841 ativos, 112 removidos por limite'],
+    ['INFO', 'Chunk save completed in 184 ms'],
+    ['WARN', 'Vehicle 69fordMustang: part "TrunkLid" missing script, using default'],
+    ['INFO', 'Player "Alex" connected (Steam)'],
+    ['INFO', 'Weather: rain started, intensity 0.42'],
+    ['ERROR', 'ImprovisedSilencers: Lua error in OnWeaponSwing (attempt to index nil)'],
+    ['INFO', 'Autosave finished (world, 412 ms)'],
+    ['WARN', 'Server lag: tick took 212 ms (target 100)'],
+    ['INFO', 'Helicopter event skipped (Helicopter = Nunca)']
+  ];
+  static BASE = [
+    ['20:14:01', 'INFO', 'Starting Project Zomboid server 42.13.1'],
+    ['20:14:02', 'INFO', 'Loading 12 mods from Workshop'],
+    ['20:14:04', 'INFO', 'Mod loaded: damnlib'],
+    ['20:14:05', 'INFO', 'Mod loaded: PROJECTRVInterior42 (map: map_distanciado)'],
+    ['20:14:05', 'ERROR', 'Mod ImprovisedSilencers failed to load: missing file media/lua/shared/IS_Main.lua'],
+    ['20:14:09', 'INFO', 'Loading map: Muldraugh, KY;map_distanciado'],
+    ['20:15:42', 'INFO', 'World loaded in 93 s'],
+    ['20:15:42', 'INFO', 'Server is ready. Listening on port 16261'],
+    ['20:22:10', 'INFO', 'Player "Ray" connected (Steam)'],
+    ['20:31:55', 'WARN', 'Server lag: tick took 188 ms (target 100)'],
+    ['20:38:03', 'INFO', 'Player "Alex" connected (Steam)']
+  ];
+  componentDidMount() { this.iv = setInterval(() => { this.setState(s => ({ n: s.n + 1 })); if (!this.state.paused) { const b = this.boxRef.current; if (b) b.scrollTop = b.scrollHeight; } }, 1400); }
+  componentWillUnmount() { clearInterval(this.iv); }
+  renderVals() {
+    const { n, paused, level } = this.state;
+    const shown = paused ? this.state.since : n;
+    const extra = Array.from({ length: Math.min(shown, 120) }, (_, i) => { const [lv, m] = Component.POOL[i % Component.POOL.length]; const s = 38 + i * 7; const t = `20:${String(40 + Math.floor(s / 60) % 20).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; return [t, lv, m]; });
+    const all = Component.BASE.concat(extra);
+    const L = { INFO: ['#8f8f98', '#c5c5cc', 'transparent'], WARN: ['#f8c066', '#ededef', 'transparent'], ERROR: ['#f79595', '#ffe1e1', 'rgba(242,100,100,.07)'] };
+    const lines = all.filter(([, lv]) => level === 'all' || (level === 'warn' ? lv !== 'INFO' : lv === 'ERROR')).map(([t, lv, m]) => ({ t, lv, m, lc: L[lv][0], c: L[lv][1], bg: L[lv][2] }));
+    return {
+      lines, paused,
+      levels: [['all', 'Tudo'], ['warn', 'Avisos'], ['error', 'Erros']].map(([id, label]) => ({ label, on: level === id, bg: level === id ? '#232327' : 'transparent', color: level === id ? '#ededef' : '#8f8f98', select: () => this.setState({ level: id }) })),
+      togglePause: () => this.setState(s => s.paused ? { paused: false } : { paused: true, since: s.n }),
+      pauseLabel: paused ? 'Retomar' : 'Pausar', pauseIcon: paused ? 'M4 2.5l9 5.5-9 5.5z' : 'M4 2.5h3v11H4zM9 2.5h3v11H9z',
+      liveDot: paused ? '#8f8f98' : '#45d483', liveAnim: paused ? 'none' : 'dzpulse 1.6s infinite', liveText: paused ? 'Pausado · a leitura continua por trás' : 'Ao vivo',
+      newCount: n - this.state.since,
+      copyLabel: this.state.copied ? 'Copiado' : 'Copiar', copy: () => { this.setState({ copied: true }); setTimeout(() => this.setState({ copied: false }), 1800); }
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics><meta name="design_doc_mode" content="canvas"><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet"><style>body{margin:0;background:#050506;font-family:'Geist',system-ui,sans-serif;color:#ededef}a{color:#ededef}a:hover{color:#fff}.dv-turn{background:#050506;padding:48px 56px;border-bottom:1px solid #1b1b1f;width:max-content;min-width:100%;box-sizing:border-box}.dv-thd{display:flex;align-items:baseline;gap:12px;margin:0 0 8px}.dv-tid{font:600 11px 'Geist Mono',monospace;padding:3px 8px;background:#ededef;color:#0a0a0b;border-radius:4px;text-decoration:none}.dv-tname{font:600 20px 'Geist';letter-spacing:-.01em}.dv-desc{margin:0 0 28px;max-width:860px;font:400 14px/1.6 'Geist';color:#8f8f98}.dv-opts{display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start;max-width:2700px}.dv-opt{flex:none;display:flex;flex-direction:column;gap:10px}.dv-oid{font:600 11px 'Geist Mono',monospace;padding:3px 7px;background:#1b1b1f;color:#ededef;border-radius:5px;text-decoration:none}.dv-olabel{display:flex;align-items:baseline;gap:8px;font:400 13px/1.4 'Geist';color:#a1a1aa}.dv-card{border:1px solid #232327;border-radius:10px;overflow:hidden}</style></helmet>
+<section class="dv-turn" id="at">
+<div class="dv-thd"><a class="dv-tid" href="#at">A</a><span class="dv-tname">Atividade</span></div>
+<p class="dv-desc">Linha do tempo sem IP. Ações automáticas aparecem com o autor "Sistema" e um avatar próprio (quadrado tracejado), diferente das pessoas. Os filtros de autor e tipo funcionam.</p>
+<div class="dv-opts">
+<div class="dv-opt" id="A1"><div class="dv-olabel"><a class="dv-oid" href="#A1">A1</a>Linha do tempo · interativa</div><div class="dv-card"><dc-import name="DZ Atividade" hint-size="1280px,940px"></dc-import></div></div>
+<div class="dv-opt" id="A2"><div class="dv-olabel"><a class="dv-oid" href="#A2">A2</a>Vazia</div><div class="dv-card"><dc-import name="DZ Atividade" empty="{{ true }}" hint-size="1280px,940px"></dc-import></div></div>
+</div>
+</section>
+<section class="dv-turn" id="ct">
+<div class="dv-thd"><a class="dv-tid" href="#ct">C</a><span class="dv-tname">Conta</span></div>
+<div class="dv-opts">
+<div class="dv-opt" id="C1"><div class="dv-olabel"><a class="dv-oid" href="#C1">C1</a>Senha, 2FA e sessões</div><div class="dv-card"><dc-import name="DZ Conta" hint-size="1280px,940px"></dc-import></div></div>
+</div>
+</section>
+<section class="dv-turn" id="bl">
+<div class="dv-thd"><a class="dv-tid" href="#bl">B</a><span class="dv-tname">Backups e Log (fases futuras, desenho simples)</span></div>
+<div class="dv-opts">
+<div class="dv-opt" id="B1"><div class="dv-olabel"><a class="dv-oid" href="#B1">B1</a>Backups · com falha de hoje</div><div class="dv-card"><dc-import name="DZ Backups" hint-size="1280px,820px"></dc-import></div></div>
+<div class="dv-opt" id="B2"><div class="dv-olabel"><a class="dv-oid" href="#B2">B2</a>Backups · em andamento</div><div class="dv-card"><dc-import name="DZ Backups" running="{{ true }}" hint-size="1280px,820px"></dc-import></div></div>
+<div class="dv-opt" id="B3"><div class="dv-olabel"><a class="dv-oid" href="#B3">B3</a>Backups · vazio</div><div class="dv-card"><dc-import name="DZ Backups" empty="{{ true }}" hint-size="1280px,820px"></dc-import></div></div>
+<div class="dv-opt" id="G1"><div class="dv-olabel"><a class="dv-oid" href="#G1">G1</a>Log ao vivo · pausar, copiar, filtrar nível</div><div class="dv-card"><dc-import name="DZ Log" hint-size="1280px,820px"></dc-import></div></div>
+</div>
+</section>
+</x-dc>
+</body>
+</html>

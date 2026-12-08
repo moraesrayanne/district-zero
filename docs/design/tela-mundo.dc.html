@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet"><style>body{margin:0;background:#0a0a0b;-webkit-font-smoothing:antialiased}a{color:#ededef}a:hover{color:#fff}@keyframes dzspin{to{transform:rotate(360deg)}}@keyframes dzpulse{0%,100%{opacity:.45}50%{opacity:1}}@keyframes dzin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}select option{background:#1b1b1f;color:#ededef}</style></helmet>
+<div style="position:relative;display:flex;height:980px;width:1280px;background:#0a0a0b;font-family:'Geist',system-ui,sans-serif;color:#ededef;overflow:hidden">
+<dc-import name="DZ Sidebar" active="mundo" world-badge="{{ editCount }}" style="align-self:stretch;flex:none;display:flex" hint-size="212px,980px"></dc-import>
+<main style="flex:1;min-width:0;display:flex;flex-direction:column">
+<div style="padding:22px 26px 14px;display:flex;flex-direction:column;gap:14px;border-bottom:1px solid #1b1b1f">
+<div style="display:flex;align-items:flex-end;gap:14px"><div><div style="font:400 13px 'Geist';color:#8f8f98">330 opções em 15 categorias · valem na próxima vez que o jogo ligar</div><h1 style="margin:2px 0 0;font:600 22px 'Geist';letter-spacing:-.02em">Mundo</h1></div></div>
+<div style="display:flex;align-items:center;gap:10px">
+<label style="flex:1;display:flex;align-items:center;gap:8px;padding:0 12px;border-radius:8px;background:#0f0f11;border:1px solid #2e2e33"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="#8f8f98" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"></circle><path d="M10.5 10.5L14 14"></path></svg><input aria-label="Buscar opções" placeholder="Buscar por nome, chave ou descrição" value="{{ query }}" onChange="{{ setQuery }}" style="flex:1;padding:9px 0;background:transparent;border:0;outline:none;color:#ededef;font:400 14px 'Geist'"></label>
+<button type="button" aria-pressed="{{ onlyChanged }}" onClick="{{ toggleChanged }}" style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:8px;border:1px solid {{ chBorder }};background:{{ chBg }};color:#ededef;font:500 13px 'Geist';cursor:pointer"><span style="width:7px;height:7px;border-radius:50%;background:#6aa8ff"></span>Só alteradas do padrão<span style="font:500 12px 'Geist Mono';color:#a3c6ff">{{ changedCount }}</span></button>
+</div></div>
+
+<div style="flex:1;min-height:0;display:flex">
+<nav aria-label="Categorias" style="width:228px;flex:none;padding:14px 10px;border-right:1px solid #1b1b1f;overflow-y:auto;scrollbar-width:thin;display:flex;flex-direction:column;gap:1px">
+<sc-for list="{{ nav }}" as="n" hint-placeholder-count="15">
+<button type="button" onClick="{{ n.go }}" style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:7px;border:0;background:{{ n.bg }};color:{{ n.color }};font:500 13px 'Geist';text-align:left;cursor:pointer" style-hover="background:#141417;color:#ededef"><span style="flex:1;min-width:0">{{ n.name }}</span><sc-if value="{{ n.hasChanged }}" hint-placeholder-val="{{ false }}"><span style="width:6px;height:6px;border-radius:50%;background:#6aa8ff" aria-label="tem alteradas"></span></sc-if><span style="font:400 11.5px 'Geist Mono';color:#6b6b74">{{ n.count }}</span></button>
+</sc-for>
+</nav>
+
+<div ref="{{ scrollRef }}" style="flex:1;min-width:0;overflow-y:auto;scrollbar-width:thin;padding:6px 26px 40px">
+<sc-if value="{{ loadError }}" hint-placeholder-val="{{ false }}">
+<div style="margin-top:20px;display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:36px;border-radius:12px;border:1px dashed #2e2e33"><div style="font:600 17px 'Geist'">Não foi possível ler as configurações do servidor</div><div style="font:400 14px/1.55 'Geist';color:#8f8f98;max-width:560px">O painel está sem comunicação com o servidor. Nada foi alterado. Assim que a conexão voltar, as opções aparecem aqui.</div><span style="padding:8px 14px;border-radius:8px;background:#ededef;color:#0a0a0b;font:600 13px 'Geist'">Tentar de novo</span></div>
+</sc-if>
+<sc-if value="{{ loading }}" hint-placeholder-val="{{ false }}"><div style="display:flex;flex-direction:column;gap:0;margin-top:14px"><sc-for list="{{ skel }}" as="k" hint-placeholder-count="6"><div style="display:grid;grid-template-columns:1fr 280px;gap:20px;padding:18px 0;border-bottom:1px solid #1b1b1f"><div style="display:flex;flex-direction:column;gap:8px"><div style="width:40%;height:14px;border-radius:4px;background:#1f1f23;animation:dzpulse 1.4s infinite"></div><div style="width:75%;height:11px;border-radius:4px;background:#1f1f23;animation:dzpulse 1.4s infinite"></div></div><div style="height:36px;border-radius:8px;background:#1f1f23;animation:dzpulse 1.4s infinite"></div></div></sc-for></div></sc-if>
+<sc-if value="{{ isEmpty }}" hint-placeholder-val="{{ false }}"><div style="margin-top:20px;display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:36px;border-radius:12px;border:1px dashed #2e2e33"><div style="font:600 17px 'Geist'">{{ emptyTitle }}</div><div style="font:400 14px/1.55 'Geist';color:#8f8f98">{{ emptySub }}</div><button type="button" onClick="{{ clearFilters }}" style="padding:8px 14px;border-radius:8px;border:1px solid #2e2e33;background:transparent;color:#ededef;font:500 13px 'Geist';cursor:pointer">Limpar filtros</button></div></sc-if>
+
+<sc-for list="{{ cats }}" as="c" hint-placeholder-count="3">
+<section data-cat="{{ c.id }}" style="padding-top:20px">
+<div style="display:flex;align-items:baseline;gap:10px;padding-bottom:8px;border-bottom:1px solid #232327"><h2 style="margin:0;font:600 15px 'Geist'">{{ c.name }}</h2><span style="font:400 12px 'Geist Mono';color:#6b6b74">{{ c.count }} opções</span><sc-if value="{{ c.hasNote }}" hint-placeholder-val="{{ false }}"><span style="margin-left:auto;font:400 12.5px 'Geist';color:#8f8f98">{{ c.note }}</span></sc-if></div>
+<sc-for list="{{ c.groups }}" as="gr" hint-placeholder-count="1">
+<div>
+<sc-if value="{{ gr.hasHead }}" hint-placeholder-val="{{ false }}"><div style="display:flex;align-items:center;gap:10px;padding:14px 0 4px"><span style="width:26px;height:26px;border-radius:6px;background:repeating-linear-gradient(-45deg,#1b1b1f 0 4px,#202025 4px 8px);display:grid;place-items:center;font:600 9.5px 'Geist Mono';color:#8f8f98">{{ gr.abbr }}</span><span style="font:600 13.5px 'Geist'">{{ gr.name }}</span><a href="#" style="display:flex;align-items:center;gap:4px;font:500 12px 'Geist';color:#8f8f98;text-decoration:none">Workshop<svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M5 2H2v8h8V7M7 2h3v3M10 2L5.5 6.5"></path></svg></a></div></sc-if>
+<sc-if value="{{ gr.hasEmpty }}" hint-placeholder-val="{{ false }}"><div style="display:flex;align-items:center;gap:10px;margin:6px 0 8px;padding:12px 14px;border-radius:9px;border:1px dashed #2e2e33;font:400 13px 'Geist';color:#a1a1aa"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#8f8f98" stroke-width="1.5"><circle cx="8" cy="8" r="6.5"></circle><path d="M8 4.5V8l2.5 1.5"></path></svg>{{ gr.empty }}</div></sc-if>
+<sc-for list="{{ gr.opts }}" as="o" hint-placeholder-count="3">
+<div style="display:grid;grid-template-columns:minmax(0,1fr) 280px 104px;gap:20px;align-items:center;padding:{{ rowPad }};border-bottom:1px solid #18181b;background:{{ o.rowBg }}">
+<div style="min-width:0">
+<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+<sc-if value="{{ o.changed }}" hint-placeholder-val="{{ false }}"><span style="width:7px;height:7px;border-radius:50%;background:#6aa8ff;flex:none"></span></sc-if>
+<sc-if value="{{ o.locked }}" hint-placeholder-val="{{ false }}"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="#8f8f98" stroke-width="1.5"><rect x="3" y="7" width="10" height="7" rx="1.5"></rect><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"></path></svg></sc-if>
+<span style="font:600 14px 'Geist'">{{ o.name }}</span>
+<sc-if value="{{ o.changed }}" hint-placeholder-val="{{ false }}"><span style="font:500 11.5px 'Geist';color:#a3c6ff">{{ o.changedLabel }}</span></sc-if>
+<sc-if value="{{ o.locked }}" hint-placeholder-val="{{ false }}"><span style="font:500 11.5px 'Geist';color:#8f8f98">Somente leitura</span></sc-if>
+<sc-if value="{{ o.caution }}" hint-placeholder-val="{{ false }}"><span style="display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;border:1px solid #3a3a40;font:500 11.5px 'Geist';color:#c5c5cc"><svg width="11" height="11" viewBox="0 0 12 12"><path d="M3.5 1h5L11 3.5v5L8.5 11h-5L1 8.5v-5z" fill="none" stroke="#c5c5cc" stroke-width="1.2"></path><path d="M6 3.5v3M6 8.3v.2" stroke="#c5c5cc" stroke-width="1.3" stroke-linecap="round"></path></svg>Não recomendado mudar</span></sc-if>
+</div>
+<sc-if value="{{ o.hasHelp }}" hint-placeholder-val="{{ true }}"><div style="font:400 13px/1.5 'Geist';color:#8f8f98;margin-top:3px;text-wrap:pretty">{{ o.help }}</div></sc-if>
+<sc-if value="{{ o.noHelp }}" hint-placeholder-val="{{ false }}"><div style="font:400 12.5px/1.5 'Geist';color:#8f8f98;margin-top:3px;font-style:italic">O mod não traz descrição para esta opção. Confira a página dele na Workshop.</div></sc-if>
+<div style="font:400 11.5px 'Geist Mono';color:#6b6b74;margin-top:4px">{{ o.key }}{{ o.defText }}</div>
+<sc-if value="{{ o.hasLink }}" hint-placeholder-val="{{ false }}"><div style="display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:5px 9px;border-radius:6px;background:#111113;border:1px solid #1d1d21;font:400 12.5px 'Geist';color:#c5c5cc"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#8f8f98" stroke-width="1.4"><path d="M5 7a2.5 2.5 0 0 0 3.5 0l2-2a2.5 2.5 0 0 0-3.5-3.5l-.6.6M7 5a2.5 2.5 0 0 0-3.5 0l-2 2A2.5 2.5 0 0 0 5 10.5l.6-.6"></path></svg>{{ o.link }}</div></sc-if>
+<sc-if value="{{ o.hasConflict }}" hint-placeholder-val="{{ false }}"><div style="display:flex;align-items:center;gap:8px;margin-top:6px;padding:6px 10px;border-radius:7px;border:1px solid #6aa8ff;background:#111726;font:400 12.5px 'Geist';color:#c9d6ee;width:max-content;max-width:100%"><svg width="12" height="12" viewBox="0 0 18 18" fill="none" stroke="#6aa8ff" stroke-width="1.8"><path d="M3 6h9l-3-3M15 12H6l3 3"></path></svg>Alex mudou para "Longa" há 2 min. Salvar vai substituir.</div></sc-if>
+</div>
+<div>
+<sc-if value="{{ o.isEnum }}" hint-placeholder-val="{{ true }}"><span style="position:relative;display:block"><select aria-label="{{ o.name }}" onChange="{{ o.onChange }}" style="width:100%;appearance:none;padding:9px 32px 9px 12px;border-radius:8px;background:#0f0f11;border:1px solid #2e2e33;color:#ededef;font:400 14px 'Geist';outline:none;cursor:pointer" style-focus="border-color:#ededef;box-shadow:0 0 0 3px rgba(237,237,239,.15)"><sc-for list="{{ o.options }}" as="op" hint-placeholder-count="4"><option value="{{ op.v }}" selected="{{ op.sel }}">{{ op.label }}</option></sc-for></select><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#8f8f98" stroke-width="1.5" style="position:absolute;right:12px;top:50%;margin-top:-6px;pointer-events:none"><path d="M3 4.5l3 3 3-3"></path></svg></span></sc-if>
+<sc-if value="{{ o.isBool }}" hint-placeholder-val="{{ false }}"><button type="button" role="switch" aria-checked="{{ o.boolOn }}" aria-label="{{ o.name }}" onClick="{{ o.toggle }}" style="display:flex;align-items:center;gap:10px;background:none;border:0;padding:2px;border-radius:999px;color:#c5c5cc;font:400 13.5px 'Geist';cursor:pointer" style-focus="outline:none;box-shadow:0 0 0 2px #ededef"><span style="width:34px;height:20px;border-radius:10px;background:{{ o.swBg }};position:relative;display:block"><span style="position:absolute;top:2px;left:{{ o.swLeft }};width:16px;height:16px;border-radius:50%;background:{{ o.swKnob }};transition:left .2s"></span></span>{{ o.boolLabel }}</button></sc-if>
+<sc-if value="{{ o.isNum }}" hint-placeholder-val="{{ false }}"><div style="display:flex;border-radius:8px;background:#0f0f11;border:1px solid {{ o.numBorder }};overflow:hidden"><input type="text" inputmode="decimal" aria-label="{{ o.name }}" aria-invalid="{{ o.invalid }}" value="{{ o.value }}" onChange="{{ o.onChange }}" style="flex:1;min-width:0;padding:9px 12px;background:transparent;border:0;outline:none;color:#ededef;font:500 14px 'Geist Mono'"><span style="padding:9px 10px;border-left:1px solid #2e2e33;font:400 13px 'Geist';color:#8f8f98;white-space:nowrap">{{ o.unit }}</span></div>
+<sc-if value="{{ o.invalid }}" hint-placeholder-val="{{ false }}"><div role="alert" style="display:flex;align-items:center;gap:6px;margin-top:6px;font:500 12px 'Geist';color:#f79595"><svg width="12" height="12" viewBox="0 0 14 14"><circle cx="7" cy="7" r="6" fill="#f26464"></circle><path d="M7 3.8v3.6M7 9.6v.4" stroke="#0a0a0b" stroke-width="1.6" stroke-linecap="round"></path></svg>{{ o.errText }}</div></sc-if>
+<sc-if value="{{ o.valid }}" hint-placeholder-val="{{ true }}"><div style="margin-top:5px;font:400 11.5px 'Geist';color:#8f8f98">{{ o.range }}</div></sc-if></sc-if>
+<sc-if value="{{ o.isText }}" hint-placeholder-val="{{ false }}"><input aria-label="{{ o.name }}" value="{{ o.value }}" onChange="{{ o.onChange }}" placeholder="{{ o.placeholder }}" style="width:100%;box-sizing:border-box;padding:9px 12px;border-radius:8px;background:#0f0f11;border:1px solid #2e2e33;color:#ededef;font:400 13px 'Geist Mono';outline:none" style-focus="border-color:#ededef;box-shadow:0 0 0 3px rgba(237,237,239,.15)"><div style="margin-top:5px;font:400 11.5px 'Geist';color:#8f8f98">{{ o.range }}</div></sc-if>
+<sc-if value="{{ o.locked }}" hint-placeholder-val="{{ false }}"><div style="padding:9px 12px;border-radius:8px;background:repeating-linear-gradient(-45deg,#111113 0 6px,#151518 6px 12px);border:1px dashed #2e2e33;font:500 14px 'Geist Mono';color:#c5c5cc">{{ o.value }}</div></sc-if>
+</div>
+<div style="justify-self:end"><sc-if value="{{ o.canRestore }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ o.restore }}" title="Restaurar padrão" style="display:flex;align-items:center;gap:6px;background:none;border:0;padding:6px 8px;border-radius:7px;font:500 12.5px 'Geist';color:#c5c5cc;cursor:pointer" style-hover="background:#1b1b1f"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 8a5.5 5.5 0 1 0 1.8-4.1M2.5 2v3.2h3.2"></path></svg>Restaurar</button></sc-if></div>
+</div>
+</sc-for>
+</div>
+</sc-for>
+</section>
+</sc-for>
+</div>
+</div>
+
+<div style="flex:none;display:flex;align-items:center;gap:12px;padding:12px 26px;border-top:1px solid #232327;background:#0f0f11">
+<sc-if value="{{ hasEdits }}" hint-placeholder-val="{{ false }}"><span style="width:8px;height:8px;border-radius:50%;background:#6aa8ff"></span><div><div style="font:600 13.5px 'Geist'">{{ editTitle }}</div><div style="font:400 12.5px 'Geist';color:#8f8f98">Vale na próxima vez que o jogo ligar.</div></div><button type="button" onClick="{{ discardEdits }}" style="margin-left:auto;padding:8px 12px;border-radius:8px;border:0;background:transparent;color:#c5c5cc;font:500 13px 'Geist';cursor:pointer" style-hover="background:#1b1b1f">Descartar</button><button type="button" onClick="{{ openReview }}" aria-disabled="{{ hasInvalid }}" style="padding:8px 14px;border-radius:8px;border:0;background:{{ reviewBg }};color:{{ reviewFg }};font:600 13px 'Geist';cursor:pointer">Revisar e salvar</button></sc-if>
+<sc-if value="{{ noEdits }}" hint-placeholder-val="{{ true }}"><span style="font:400 13px 'Geist';color:#8f8f98">Tudo salvo. {{ changedCount }} opções estão diferentes do padrão.</span></sc-if>
+<sc-if value="{{ hasInvalid }}" hint-placeholder-val="{{ false }}"><span style="font:500 12.5px 'Geist';color:#f79595">Corrija os campos com erro para salvar.</span></sc-if>
+</div>
+</main>
+
+<sc-if value="{{ reviewOpen }}" hint-placeholder-val="{{ false }}">
+<div style="position:absolute;inset:0;background:rgba(5,5,6,.72);display:flex;align-items:flex-start;justify-content:center;padding-top:96px;z-index:10">
+<div role="dialog" aria-modal="true" aria-labelledby="dz-rv-title" style="width:680px;background:#141417;border:1px solid #2e2e33;border-radius:14px;box-shadow:0 24px 48px rgba(0,0,0,.6);overflow:hidden;animation:dzin .2s ease-out">
+<div style="padding:20px 22px 6px"><div id="dz-rv-title" style="font:600 17px 'Geist';letter-spacing:-.01em">Revisar {{ editTitleLower }}</div><div style="font:400 13.5px/1.55 'Geist';color:#8f8f98;margin-top:6px">{{ reviewSub }}</div></div>
+<div style="margin:12px 22px 0;border-radius:10px;border:1px solid #232327;overflow:hidden">
+<div style="display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.6fr) 80px;gap:14px;padding:9px 14px;border-bottom:1px solid #232327;font:500 12px 'Geist';color:#8f8f98"><span>Opção</span><span>Antes → depois</span><span>Quem</span></div>
+<sc-for list="{{ diff }}" as="d" hint-placeholder-count="3">
+<div style="border-bottom:1px solid #1d1d21;background:{{ d.bg }}">
+<div style="display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.6fr) 80px;gap:14px;align-items:center;padding:11px 14px">
+<div><div style="font:500 13.5px 'Geist'">{{ d.name }}</div><div style="font:400 11.5px 'Geist Mono';color:#6b6b74">{{ d.key }}</div></div>
+<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font:400 13px 'Geist'"><span style="color:#8f8f98;text-decoration:line-through;text-decoration-color:#5f5f68">{{ d.before }}</span><span style="color:#6b6b74">→</span><span style="padding:2px 8px;border-radius:5px;background:#111726;border:1px solid #23314d;color:#ededef">{{ d.after }}</span></div>
+<span style="font:500 13px 'Geist'">{{ d.who }}</span></div>
+<sc-if value="{{ d.conflict }}" hint-placeholder-val="{{ false }}"><div style="display:flex;align-items:center;gap:10px;margin:0 14px 12px;padding:10px 12px;border-radius:8px;border:1px solid #6aa8ff;background:#0f1524;font:400 13px/1.45 'Geist';color:#c9d6ee"><svg width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="#6aa8ff" stroke-width="1.6" style="flex:none"><path d="M3 6h9l-3-3M15 12H6l3 3"></path></svg><span style="flex:1"><b style="font-weight:600;color:#ededef">Conflito:</b> Alex salvou "Longa" neste campo há 2 min, depois que você abriu a página.</span><button type="button" onClick="{{ keepTheirs }}" style="padding:6px 10px;border-radius:7px;border:1px solid #33456b;background:transparent;color:#ededef;font:500 12.5px 'Geist';cursor:pointer">Manter a do Alex</button><button type="button" onClick="{{ useMine }}" style="padding:6px 10px;border-radius:7px;border:0;background:#ededef;color:#0a0a0b;font:600 12.5px 'Geist';cursor:pointer">Usar a minha</button></div></sc-if>
+</div>
+</sc-for>
+</div>
+<div style="display:flex;align-items:center;gap:8px;padding:14px 22px;margin-top:18px;border-top:1px solid #232327;background:#111114"><span style="font:400 12.5px 'Geist';color:#8f8f98">{{ saveNote }}</span><button type="button" onClick="{{ closeReview }}" style="margin-left:auto;padding:8px 14px;border-radius:8px;border:1px solid #2e2e33;background:transparent;color:#ededef;font:500 13px 'Geist';cursor:pointer">Voltar</button><button type="button" aria-disabled="{{ conflictOpen }}" onClick="{{ save }}" style="padding:8px 14px;border-radius:8px;border:0;background:{{ saveBg }};color:{{ saveFg }};font:600 13px 'Geist';cursor:pointer">Salvar {{ diffCount }}</button></div>
+</div></div>
+</sc-if>
+
+<sc-if value="{{ hasToast }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position:absolute;right:24px;bottom:84px;display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:10px;background:#1b1b1f;border:1px solid #2e2e33;box-shadow:0 4px 12px rgba(0,0,0,.4);min-width:320px;animation:dzin .2s ease-out;z-index:11"><svg width="16" height="16" viewBox="0 0 16 16" style="margin-top:1px"><circle cx="8" cy="8" r="7" fill="#45d483"></circle><path d="M4.8 8.2l2 2 4-4.3" fill="none" stroke="#0a0a0b" stroke-width="1.7"></path></svg><div style="flex:1"><div style="font:600 13.5px 'Geist'">{{ toast }}</div><div style="font:400 12.5px 'Geist';color:#8f8f98;margin-top:1px">Valem na próxima vez que o jogo ligar.</div></div><button type="button" aria-label="Fechar" onClick="{{ closeToast }}" style="background:none;border:0;color:#8f8f98;font:400 15px 'Geist';cursor:pointer">×</button></div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1280,&quot;height&quot;:980},&quot;edits&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;none&quot;,&quot;some&quot;,&quot;invalid&quot;],&quot;default&quot;:&quot;none&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;review&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;},&quot;conflict&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;},&quot;onlyChanged&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;},&quot;emptySearch&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;},&quot;loading&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;},&quot;loadError&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;},&quot;density&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;comfortable&quot;,&quot;compact&quot;],&quot;default&quot;:&quot;comfortable&quot;,&quot;tsType&quot;:&quot;string&quot;}}">
+class Component extends DCLogic {
+  state = {};
+  scrollRef = React.createRef();
+  timers = [];
+  componentWillUnmount() { this.timers.forEach(clearTimeout); }
+  componentDidMount() {
+    const c = this.props.startCat;
+    if (c === undefined || c === null || c === '') return;
+    const go = () => { const el = this.scrollRef.current; const t = el && el.querySelector(`[data-cat="${c}"]`); if (t) el.scrollTop = t.offsetTop - 8; };
+    this.later(300, go); this.later(1200, go);
+  }
+  g(k, d) { return this.state[k] !== undefined ? this.state[k] : (this.props[k] ?? d); }
+
+  static E = (o) => o.map(v => Array.isArray(v) ? { v: v[0], label: v[1] } : { v, label: v });
+  static DATA = (() => {
+    const E = Component.E;
+    const freq = ['Nunca', 'Extremamente rara', 'Rara', 'Às vezes', 'Frequente', 'Muito frequente'];
+    return [
+      { name: 'População de zumbis', count: 18, opts: [
+        { key: 'Zombies', name: 'População de zumbis', help: 'Quantidade geral de zumbis no mundo. Afeta a dificuldade mais do que qualquer outra opção.', type: 'enum', value: 'Normal', def: 'Normal', options: E(['Insano', 'Muito alta', 'Alta', 'Normal', 'Baixa', 'Nenhuma']), link: 'Mudar também muda o Multiplicador de população, logo abaixo.' },
+        { key: 'ZombieConfig.PopulationMultiplier', name: 'Multiplicador de população', help: 'Ajuste fino da população. Muda sozinho quando você escolhe uma População de zumbis.', type: 'float', value: '1,00', def: '1,00', min: 0, max: 4, unit: '×' },
+        { key: 'ZombieConfig.ZombiesCountBeforeDelete', name: 'Limite de zumbis antes de apagar', help: 'Quando uma área passa desse número, o jogo apaga os excedentes para poupar desempenho.', type: 'int', value: '300', def: '300', min: 0, max: 5000, unit: 'zumbis', caution: true },
+        { key: 'ZombieConfig.RespawnHours', name: 'Tempo para reaparecer', help: 'Horas até zumbis voltarem a uma área já limpa. Use 0 para nunca reaparecerem.', type: 'float', value: '72', def: '72', min: 0, max: 8760, unit: 'horas' }
+      ] },
+      { name: 'Zumbis (comportamento)', count: 24, opts: [
+        { key: 'ZombieLore.Speed', name: 'Velocidade', help: 'Como os zumbis se movem. "Corredores rápidos" muda bastante o ritmo do jogo.', type: 'enum', value: 'Cambaleantes rápidos', def: 'Cambaleantes rápidos', options: E(['Corredores rápidos', 'Cambaleantes rápidos', 'Cambaleantes', 'Aleatória']) },
+        { key: 'ZombieLore.Transmission', name: 'Transmissão da infecção', help: 'Como a infecção passa para os jogadores.', type: 'enum', value: 'Sangue e saliva', def: 'Sangue e saliva', options: E(['Sangue e saliva', 'Só saliva', 'Todos já infectados', 'Nenhuma']) },
+        { key: 'ZombieLore.Memory', name: 'Memória', help: 'Quanto tempo um zumbi continua procurando depois de perder você de vista.', type: 'enum', value: 'Normal', def: 'Normal', options: E(['Longa', 'Normal', 'Curta', 'Nenhuma', 'Aleatória']) }
+      ] },
+      { name: 'Tempo e calendário', count: 14, opts: [
+        { key: 'DayLength', name: 'Duração do dia', help: 'Quanto tempo real dura um dia inteiro no jogo.', type: 'enum', value: '1 h 30 min', def: '1 h 30 min', options: E(['15 min', '30 min', '1 h', '1 h 30 min', '2 h', '3 h', '4 h', '5 h']) },
+        { key: 'NightLength', name: 'Duração da noite', help: 'Tempo entre o anoitecer e o amanhecer. "Sempre noite" deixa o mundo escuro o tempo todo.', type: 'enum', value: 'Sempre noite', def: 'Normal', options: E(['Sempre noite', 'Longa', 'Normal', 'Curta', 'Sempre dia']), by: 'Ray', conflictable: true },
+        { key: 'StartMonth', name: 'Mês de início', help: 'Mês em que o mundo começa. Define o clima dos primeiros dias.', type: 'enum', value: 'Julho', def: 'Julho', options: E(['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro']) }
+      ] },
+      { name: 'Clima e natureza', count: 22, opts: [
+        { key: 'FishAbundance', name: 'Quantidade de peixes', help: 'Quantos peixes existem em rios e lagos.', type: 'enum', value: 'Normal', def: 'Pobre', options: E(['Muito pobre', 'Pobre', 'Normal', 'Abundante', 'Muito abundante']) },
+        { key: 'PlaceDirtAboveground', name: 'Terra acima do chão', help: 'Permite colocar terra em andares superiores, como telhados.', type: 'bool', value: false, def: false, caution: true, cautionText: 'Pode piorar o desempenho do servidor.' },
+        { key: 'ErosionSpeed', name: 'Velocidade da natureza', help: 'Quão rápido mato, árvores e rachaduras tomam conta das cidades.', type: 'enum', value: 'Normal (100 dias)', def: 'Normal (100 dias)', options: E(['Muito rápida (20 dias)', 'Rápida (50 dias)', 'Normal (100 dias)', 'Lenta (200 dias)', 'Muito lenta (500 dias)']) }
+      ] },
+      { name: 'Eletricidade e água', count: 8, opts: [
+        { key: 'WaterShut', name: 'Corte de água', help: 'Quando a água encanada deixa de funcionar no mundo.', type: 'enum', value: '0 a 2 meses', def: '0 a 30 dias', options: E(['Instantâneo', '0 a 30 dias', '0 a 2 meses', '0 a 6 meses', '0 a 1 ano', '0 a 5 anos', '2 a 6 meses', '6 a 12 meses', 'Desativado']) },
+        { key: 'ElecShut', name: 'Corte de eletricidade', help: 'Quando a eletricidade do mundo acaba.', type: 'enum', value: '14 dias a 2 meses', def: '14 a 30 dias', options: E(['Instantâneo', '14 a 30 dias', '14 dias a 2 meses', '14 dias a 6 meses', '14 dias a 1 ano', '14 dias a 5 anos', 'Desativado']) },
+        { key: 'GeneratorSpawning', name: 'Geradores pelo mapa', help: 'Chance de encontrar geradores espalhados pelo mundo.', type: 'enum', value: 'Normal', def: 'Rara', options: E(['Nenhum (não recomendado)', 'Absurdamente rara', 'Extremamente rara', 'Rara', 'Normal', 'Comum', 'Abundante']) }
+      ] },
+      { name: 'Loot', count: 41, opts: [
+        { key: 'RollsMultiplier', name: 'Multiplicador de sorteios de loot', help: 'Quantas vezes o jogo tenta gerar itens em cada recipiente.', type: 'float', value: '1,00', def: '1,00', min: 0.1, max: 100, unit: '×', caution: true },
+        { key: 'LootItemRemovalList', name: 'Itens fora do loot comum', help: 'Tipos de item que nunca aparecem em recipientes. Separe por vírgula.', type: 'text', value: '', def: '', placeholder: 'Base.Katana, Base.Shotgun', range: 'Lista separada por vírgula' },
+        { key: 'FoodLootNew', name: 'Comida', help: 'Quanta comida aparece em casas, mercados e restaurantes.', type: 'enum', value: 'Normal', def: 'Normal', options: E(['Absurdamente rara', 'Extremamente rara', 'Rara', 'Normal', 'Comum', 'Abundante']) }
+      ] },
+      { name: 'XP e progressão', count: 16, opts: [
+        { key: 'XpMultiplier', name: 'Multiplicador de XP', help: 'Acelera ou desacelera o ganho de experiência em todas as habilidades.', type: 'float', value: '2,00', def: '1,00', min: 0.001, max: 1000, unit: '×' }
+      ] },
+      { name: 'Personagem e sobrevivência', count: 38, opts: [
+        { key: 'CharacterFreePoints', name: 'Pontos extras na criação', help: 'Pontos a mais para escolher traços ao criar o personagem.', type: 'int', value: '0', def: '0', min: -100, max: 100, unit: 'pontos' },
+        { key: 'StarterKit', name: 'Kit inicial', help: 'Personagens novos começam com uma mochila e alguns itens básicos.', type: 'bool', value: false, def: false }
+      ] },
+      { name: 'Combate', count: 21, opts: [
+        { key: 'FireSpread', name: 'Fogo se espalha', help: 'O fogo passa de um objeto para outro e pode queimar casas inteiras.', type: 'bool', value: true, def: true }
+      ] },
+      { name: 'Veículos', count: 19, opts: [
+        { key: 'InitialGas', name: 'Combustível dos veículos', help: 'Quanto combustível os carros encontrados no mapa já têm.', type: 'enum', value: 'Normal', def: 'Baixo', options: E(['Muito baixo', 'Baixo', 'Normal', 'Alto', 'Muito alto', 'Cheio']) },
+        { key: 'CarSpawnRate', name: 'Quantidade de veículos', help: 'Quantos carros aparecem estacionados e abandonados.', type: 'enum', value: 'Baixa', def: 'Normal', options: E(['Nenhuma', 'Muito baixa', 'Baixa', 'Normal', 'Alta']) }
+      ] },
+      { name: 'Construção', count: 17, opts: [
+        { key: 'AllowExteriorGenerator', name: 'Gerador do lado de fora', help: 'Um gerador do lado de fora da casa também alimenta o interior.', type: 'bool', value: true, def: true }
+      ] },
+      { name: 'Metaeventos e mundo', count: 23, opts: [
+        { key: 'Helicopter', name: 'Frequência do helicóptero', help: 'Quantas vezes o helicóptero passa, atraindo zumbis pelo caminho.', type: 'enum', value: 'Nunca', def: 'Uma vez', options: E(['Nunca', 'Uma vez', 'Às vezes', 'Frequente']) },
+        { key: 'LockedHouses', name: 'Casas trancadas', help: 'Quão frequente as portas das casas estão trancadas.', type: 'enum', value: 'Às vezes', def: 'Muito frequente', options: E(freq) },
+        { key: 'VehicleStoryChance', name: 'Cenas de estrada', help: 'Cenas montadas nas estradas, como bloqueios policiais e acidentes.', type: 'enum', value: 'Às vezes', def: 'Rara', options: E(freq) }
+      ] },
+      { name: 'Mundo e mapa', count: 27, opts: [
+        { key: 'Map', name: 'Mapas carregados', help: 'Mapas usados pelo mundo, em ordem. Mudar exige recomeçar o mundo.', type: 'text', value: 'Muldraugh, KY;map_distanciado', def: 'Muldraugh, KY', range: 'Separados por ponto e vírgula', caution: true }
+      ] },
+      { name: 'Mods', count: 31, note: 'Um grupo por mod instalado', groups: [
+        { name: 'Fast Reading', abbr: 'FR', opts: [{ key: 'FastReading.SpeedMultiplier', name: 'SpeedMultiplier', noHelp: true, type: 'float', value: '3,00', def: '3,00', min: 1, max: 10, unit: '×' }] },
+        { name: 'Skill Recovery Journal', abbr: 'SR', opts: [{ key: 'SkillRecoveryJournal.RecoveryPercentage', name: 'Porcentagem recuperada', help: 'Quanto da experiência perdida o diário devolve ao novo personagem.', type: 'int', value: '100', def: '100', min: 0, max: 100, unit: '%' }] },
+        { name: "'69 Ford Mustang", abbr: '69', empty: 'As opções aparecem depois que o jogo ligar uma vez com este mod.' }
+      ] },
+      { name: 'Sistema (somente leitura)', count: 11, note: 'Controlado pelo jogo. Mostrado para consulta.', opts: [
+        { key: 'VERSION', name: 'Versão do arquivo', help: 'Número que o jogo usa para ler este arquivo. Mudar quebraria a leitura.', type: 'locked', value: '6', def: '6' },
+        { key: 'WorldSeed', name: 'Semente do mundo', help: 'Define como o mapa foi gerado na criação do mundo.', type: 'locked', value: '1984-0711-KY', def: '' }
+      ] }
+    ];
+  })();
+
+  later(ms, fn) { this.timers.push(setTimeout(fn, ms)); }
+  num(s) { return parseFloat(String(s).replace(/\./g, '').replace(',', '.')); }
+  fmtRange(o) { const f = v => v.toLocaleString('pt-BR', { maximumFractionDigits: 3, minimumFractionDigits: o.type === 'float' ? 2 : 0 }); return [f(o.min), f(o.max)]; }
+
+  renderVals() {
+    const em = this.props.edits ?? 'none';
+    const initEdits = em === 'some' ? { NightLength: 'Longa', Helicopter: 'Às vezes', 'ZombieConfig.RespawnHours': '48' } : em === 'invalid' ? { Helicopter: 'Às vezes', 'ZombieConfig.ZombiesCountBeforeDelete': '6000' } : {};
+    const edits = this.state.edits ?? initEdits;
+    const saved = this.state.saved ?? {};
+    const query = this.state.query ?? (this.props.emptySearch ? 'radiação nuclear' : '');
+    const onlyChanged = this.g('onlyChanged', false);
+    const compact = (this.props.density ?? 'comfortable') === 'compact';
+    const conflict = this.state.conflictResolved ? false : !!this.props.conflict;
+    const setEdit = (key, val, extra) => this.setState({ edits: { ...edits, [key]: val, ...(extra || {}) } });
+    const popMap = { 'Insano': '4,00', 'Muito alta': '3,00', 'Alta': '2,00', 'Normal': '1,00', 'Baixa': '0,50', 'Nenhuma': '0,00' };
+    const q = query.trim().toLowerCase();
+    let changedCount = 0, hasInvalid = false;
+    const diff = [];
+    const mapOpt = (o) => {
+      const base = saved[o.key] !== undefined ? saved[o.key] : o.value;
+      const edited = edits[o.key] !== undefined;
+      const cur = edited ? edits[o.key] : base;
+      const changed = o.type !== 'locked' && String(cur) !== String(o.def);
+      if (changed) changedCount++;
+      const isNum = o.type === 'int' || o.type === 'float';
+      let invalid = false, errText = '', range = o.range || '';
+      if (isNum) {
+        const [a, b] = this.fmtRange(o);
+        range = `Entre ${a} e ${b}`;
+        const n = this.num(cur);
+        invalid = String(cur).trim() === '' || isNaN(n) || n < o.min || n > o.max || (o.type === 'int' && !Number.isInteger(n));
+        errText = o.type === 'int' && !isNaN(n) && !Number.isInteger(n) ? 'Use um número inteiro.' : `Use um valor entre ${a} e ${b}.`;
+        if (invalid) hasInvalid = true;
+      }
+      if (edited && String(cur) !== String(base)) diff.push({ key: o.key, name: o.name, before: this.show(o, base), after: this.show(o, cur), who: 'Você', conflict: conflict && o.conflictable, bg: conflict && o.conflictable ? '#0d1220' : 'transparent' });
+      const linkedAuto = o.key === 'ZombieConfig.PopulationMultiplier' && edits.Zombies !== undefined && edits.Zombies !== 'Normal';
+      return {
+        key: o.key, name: o.name, help: o.help, hasHelp: !!o.help, noHelp: !!o.noHelp,
+        defText: o.type === 'locked' ? '' : ` · padrão: ${this.show(o, o.def) || 'vazio'}`,
+        changed, changedLabel: edited && String(cur) !== String(base) ? 'Alterado agora' : (o.by ? `Alterado por ${o.by}` : 'Alterado'),
+        caution: !!o.caution, locked: o.type === 'locked',
+        hasLink: !!o.link || linkedAuto, link: linkedAuto ? 'Ajustado automaticamente por População de zumbis.' : o.link,
+        hasConflict: conflict && !!o.conflictable,
+        rowBg: edited && String(cur) !== String(base) ? 'linear-gradient(90deg,rgba(106,168,255,.05),transparent 60%)' : 'transparent',
+        isEnum: o.type === 'enum', isBool: o.type === 'bool', isNum, isText: o.type === 'text',
+        value: cur, options: (o.options || []).map(op => ({ ...op, sel: op.v === cur, label: op.v === o.def ? op.label + ' (padrão)' : op.label })), unit: o.unit, placeholder: o.placeholder || '',
+        onChange: e => { const v = e.target.value; if (o.key === 'Zombies') setEdit(o.key, v, { 'ZombieConfig.PopulationMultiplier': popMap[v] }); else setEdit(o.key, v); },
+        boolOn: !!cur, boolLabel: cur ? 'Sim' : 'Não', swBg: cur ? '#ededef' : '#2e2e33', swKnob: cur ? '#0a0a0b' : '#8f8f98', swLeft: cur ? '16px' : '2px',
+        toggle: () => setEdit(o.key, !cur),
+        invalid, valid: !invalid, errText, range, numBorder: invalid ? '#f26464' : '#2e2e33',
+        canRestore: changed && !o.locked, restore: () => setEdit(o.key, o.def)
+      };
+    };
+    const match = (o) => (!q || [o.name, o.key, o.help || ''].some(s => s.toLowerCase().includes(q)));
+    const cats = Component.DATA.map((c, ci) => {
+      const groups = (c.groups || [{ opts: c.opts }]).map(gr => {
+        const opts = (gr.opts || []).filter(match).map(mapOpt).filter(o => !onlyChanged || o.changed);
+        return { name: gr.name, abbr: gr.abbr, hasHead: !!gr.name, empty: gr.empty, hasEmpty: !!gr.empty && !q && !onlyChanged, opts, visible: opts.length > 0 || (!!gr.empty && !q && !onlyChanged) };
+      }).filter(gr => gr.visible);
+      return { id: String(ci), name: c.name, count: c.count, note: c.note, hasNote: !!c.note, groups, anyChanged: groups.some(gr => gr.opts.some(o => o.changed)) };
+    });
+    const visibleCats = cats.filter(c => c.groups.length);
+    const loading = !!this.props.loading, loadError = !!this.props.loadError;
+    const editKeys = diff.length;
+    const reviewOpen = this.state.review !== undefined ? this.state.review : !!this.props.review;
+    const conflictOpen = conflict && diff.some(d => d.conflict);
+    return {
+      query, setQuery: e => this.setState({ query: e.target.value }),
+      onlyChanged, toggleChanged: () => this.setState({ onlyChanged: !onlyChanged }), chBorder: onlyChanged ? '#6aa8ff' : '#2e2e33', chBg: onlyChanged ? '#111726' : 'transparent',
+      changedCount,
+      nav: cats.map(c => ({ name: c.name, count: c.count, hasChanged: c.anyChanged, bg: 'transparent', color: c.groups.length ? '#c5c5cc' : '#5f5f68', go: () => { const el = this.scrollRef.current; const t = el && el.querySelector(`[data-cat="${c.id}"]`); if (t) el.scrollTo({ top: t.offsetTop - 8, behavior: 'smooth' }); } })),
+      scrollRef: this.scrollRef,
+      cats: loading || loadError ? [] : visibleCats, loading, loadError, skel: [0, 1, 2, 3, 4, 5],
+      isEmpty: !loading && !loadError && visibleCats.length === 0,
+      emptyTitle: q ? `Nenhuma opção encontrada para "${query}"` : 'Nenhuma opção alterada do padrão',
+      emptySub: q ? 'A busca procura no nome em português, na chave técnica e na descrição.' : 'Todas as opções estão com o valor padrão do jogo.',
+      clearFilters: () => this.setState({ query: '', onlyChanged: false }),
+      rowPad: compact ? '10px 0' : '16px 0',
+      editCount: editKeys, hasEdits: editKeys > 0, noEdits: editKeys === 0 && !hasInvalid,
+      editTitle: `${editKeys} ${editKeys === 1 ? 'alteração não salva' : 'alterações não salvas'}`,
+      editTitleLower: `${editKeys} ${editKeys === 1 ? 'alteração' : 'alterações'}`,
+      hasInvalid, reviewBg: hasInvalid ? '#232327' : '#ededef', reviewFg: hasInvalid ? '#5f5f68' : '#0a0a0b',
+      discardEdits: () => this.setState({ edits: {} }),
+      openReview: () => !hasInvalid && this.setState({ review: true }),
+      reviewOpen: reviewOpen && editKeys > 0, closeReview: () => this.setState({ review: false }),
+      reviewSub: 'O servidor está desligado, então as mudanças ficam gravadas e valem na próxima vez que o jogo ligar.',
+      diff, diffCount: editKeys === 1 ? '1 alteração' : `${editKeys} alterações`, conflictOpen,
+      saveNote: conflictOpen ? 'Resolva o conflito para salvar.' : 'Ray e Alex veem quem alterou cada opção.',
+      saveBg: conflictOpen ? '#232327' : '#ededef', saveFg: conflictOpen ? '#5f5f68' : '#0a0a0b',
+      keepTheirs: () => { const e = { ...edits }; delete e.NightLength; this.setState({ edits: e, saved: { ...saved, NightLength: 'Longa' }, conflictResolved: true }); },
+      useMine: () => this.setState({ conflictResolved: true }),
+      save: () => { if (conflictOpen) return; this.setState({ saved: { ...saved, ...edits }, edits: {}, review: false, toast: `${editKeys} ${editKeys === 1 ? 'opção salva' : 'opções salvas'}` }); this.later(4500, () => this.setState({ toast: null })); },
+      hasToast: !!this.state.toast, toast: this.state.toast, closeToast: () => this.setState({ toast: null })
+    };
+  }
+  show(o, v) { if (o.type === 'bool') return v ? 'Sim' : 'Não'; if (o.unit && (o.type === 'int' || o.type === 'float')) return `${v} ${o.unit}`; return String(v); }
+}
+</script>
+</body>
+</html>

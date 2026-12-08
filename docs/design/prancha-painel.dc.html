@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics><meta name="design_doc_mode" content="canvas"><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet"><style>body{margin:0;background:#050506;font-family:'Geist',system-ui,sans-serif;color:#ededef}a{color:#ededef}a:hover{color:#fff}.dv-turn{background:#050506;padding:48px 56px;border-bottom:1px solid #1b1b1f;width:max-content;min-width:100%;box-sizing:border-box}.dv-thd{display:flex;align-items:baseline;gap:12px;margin:0 0 8px}.dv-tid{font:600 11px 'Geist Mono',monospace;padding:3px 8px;background:#ededef;color:#0a0a0b;border-radius:4px;text-decoration:none}.dv-tname{font:600 20px 'Geist';letter-spacing:-.01em}.dv-desc{margin:0 0 28px;max-width:820px;font:400 14px/1.6 'Geist';color:#8f8f98}.dv-opts{display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start;max-width:2700px}.dv-opt{flex:none;display:flex;flex-direction:column;gap:10px}.dv-oid{font:600 11px 'Geist Mono',monospace;padding:3px 7px;background:#1b1b1f;color:#ededef;border-radius:5px;text-decoration:none}.dv-olabel{display:flex;align-items:baseline;gap:8px;font:400 13px/1.4 'Geist';color:#a1a1aa;max-width:1280px}.dv-card{border:1px solid #232327;border-radius:10px;overflow:hidden}.dv-opt:target .dv-oid{background:#6aa8ff;color:#0a0a0b}</style></helmet>
+
+<section class="dv-turn" id="fluxos">
+<div class="dv-thd"><a class="dv-tid" href="#fluxos">F</a><span class="dv-tname">Fluxos interativos (clique nos botões)</span></div>
+<p class="dv-desc">Cada prancha é um protótipo funcionando. O progresso por etapas avança sozinho (Iniciando → Atualizando → Carregando o mundo → Pronto) e as pendências somem quando o jogo liga.</p>
+<div class="dv-opts">
+<div class="dv-opt" id="Fa"><div class="dv-olabel"><a class="dv-oid" href="#Fa">Fa</a>(a) Ligar com progresso, desktop · servidor desligado com mudança gravada da Ray. Clique em Ligar.</div><div class="dv-card" style="width:1280px"><dc-import name="DZ Painel" status="off" players="0" pending="ray" density="{{ density }}" hint-size="1280px,960px"></dc-import></div></div>
+<div class="dv-opt" id="Fa2"><div class="dv-olabel"><a class="dv-oid" href="#Fa2">Fa2</a>(a) Ligar, celular · toque em Ligar servidor</div><dc-import name="DZ Painel Mobile" status="off" players="0" pending="ray" hint-size="410px,864px"></dc-import></div>
+<div class="dv-opt" id="Fd"><div class="dv-olabel"><a class="dv-oid" href="#Fd">Fd</a>(d) Desligar com jogadores online, desktop · confirmação lista quem está jogando</div><div class="dv-card" style="width:1280px"><dc-import name="DZ Painel" status="on" players="2" pending="none" modal="stop" density="{{ density }}" hint-size="1280px,960px"></dc-import></div></div>
+<div class="dv-opt" id="Fd2"><div class="dv-olabel"><a class="dv-oid" href="#Fd2">Fd2</a>(d) Desligar com jogadores, celular</div><dc-import name="DZ Painel Mobile" status="on" players="2" pending="none" sheet="stop" hint-size="410px,864px"></dc-import></div>
+<div class="dv-opt" id="Fe"><div class="dv-olabel"><a class="dv-oid" href="#Fe">Fe</a>(e) Dois administradores · Alex reinicia com mudanças pendentes da Ray; o aviso diz de quem são. O conflito no mesmo campo está na tela Mundo.</div><div class="dv-card" style="width:1280px"><dc-import name="DZ Painel" status="on" players="1" pending="both" modal="restart" user="Alex" density="{{ density }}" hint-size="1280px,960px"></dc-import></div></div>
+</div>
+</section>
+
+<section class="dv-turn" id="estados">
+<div class="dv-thd"><a class="dv-tid" href="#estados">E</a><span class="dv-tname">Painel · estados do desktop</span></div>
+<p class="dv-desc">Mesmo componente, props diferentes. Use o Tweak "densidade" para ver todas as pranchas em modo compacto.</p>
+<div class="dv-opts">
+<div class="dv-opt" id="E1"><div class="dv-olabel"><a class="dv-oid" href="#E1">E1</a>Carregando (skeleton)</div><div class="dv-card" style="width:1280px"><dc-import name="DZ Painel" status="on" loading="{{ true }}" pending="none" density="{{ density }}" hint-size="1280px,960px"></dc-import></div></div>
+<div class="dv-opt" id="E2"><div class="dv-olabel"><a class="dv-oid" href="#E2">E2</a>Desligado · mudanças já gravadas de Ray e Alex · gráfico com período desligado no fim</div><div class="dv-card" style="width:1280px"><dc-import name="DZ Painel" status="off" players="0" pending="both" density="{{ density }}" hint-size="1280px,960px"></dc-import></div></div>
+<div class="dv-opt" id="E3"><div class="dv-olabel"><a class="dv-oid" href="#E3">E3</a>Atualizando jogo e mods · etapa 2 de 4</div><div class="dv-card" style="width:1280px"><dc-import name="DZ Painel" status="updating" step="1" players="0" pending="alex" density="{{ density }}" hint-size="1280px,960px"></dc-import></div></div>
+<div class="dv-opt" id="E4"><div class="dv-olabel"><a class="dv-oid" href="#E4">E4</a>Ligando · Carregando o mundo</div><div class="dv-card" style="width:1280px"><dc-import name="DZ Painel" status="starting" step="2" players="0" pending="none" density="{{ density }}" hint-size="1280px,960px"></dc-import></div></div>
+<div class="dv-opt" id="E5"><div class="dv-olabel"><a class="dv-oid" href="#E5">E5</a>Ligado, sem jogadores · contagem do desligamento automático</div><div class="dv-card" style="width:1280px"><dc-import name="DZ Painel" status="on" players="0" pending="none" density="{{ density }}" hint-size="1280px,960px"></dc-import></div></div>
+<div class="dv-opt" id="E6"><div class="dv-olabel"><a class="dv-oid" href="#E6">E6</a>Falhou ao ligar · últimas linhas do log + Ver log</div><div class="dv-card" style="width:1280px"><dc-import name="DZ Painel" status="failed" players="0" pending="alex" density="{{ density }}" hint-size="1280px,960px"></dc-import></div></div>
+<div class="dv-opt" id="E7"><div class="dv-olabel"><a class="dv-oid" href="#E7">E7</a>Com problema</div><div class="dv-card" style="width:1280px"><dc-import name="DZ Painel" status="problem" players="2" pending="none" density="{{ density }}" hint-size="1280px,960px"></dc-import></div></div>
+<div class="dv-opt" id="E8"><div class="dv-olabel"><a class="dv-oid" href="#E8">E8</a>Painel sem comunicação com o servidor (diferente de Desligado)</div><div class="dv-card" style="width:1280px"><dc-import name="DZ Painel" status="offline" players="0" pending="none" density="{{ density }}" hint-size="1280px,960px"></dc-import></div></div>
+<div class="dv-opt" id="E9"><div class="dv-olabel"><a class="dv-oid" href="#E9">E9</a>Backup das 03:00 falhou · banner vermelho no topo</div><div class="dv-card" style="width:1280px"><dc-import name="DZ Painel" status="off" players="0" pending="none" backup-failed="{{ true }}" density="{{ density }}" hint-size="1280px,960px"></dc-import></div></div>
+<div class="dv-opt" id="E10"><div class="dv-olabel"><a class="dv-oid" href="#E10">E10</a>Backup em andamento · energia desativada com explicação</div><div class="dv-card" style="width:1280px"><dc-import name="DZ Painel" status="on" players="0" pending="none" backup-running="{{ true }}" density="{{ density }}" hint-size="1280px,960px"></dc-import></div></div>
+<div class="dv-opt" id="E11"><div class="dv-olabel"><a class="dv-oid" href="#E11">E11</a>Ligado por fora do painel com pendências · Reiniciar para aplicar</div><div class="dv-card" style="width:1280px"><dc-import name="DZ Painel" status="on" players="1" pending="ray" external-start="{{ true }}" density="{{ density }}" hint-size="1280px,960px"></dc-import></div></div>
+<div class="dv-opt" id="E12"><div class="dv-olabel"><a class="dv-oid" href="#E12">E12</a>Lista de pendências vazia · densidade compacta</div><div class="dv-card" style="width:1280px"><dc-import name="DZ Painel" status="on" players="2" pending="none" show-pending-empty="{{ true }}" density="compact" hint-size="1280px,960px"></dc-import></div></div>
+</div>
+</section>
+
+<section class="dv-turn" id="mobile">
+<div class="dv-thd"><a class="dv-tid" href="#mobile">M</a><span class="dv-tname">Celular (até 767 px)</span></div>
+<p class="dv-desc">Só Painel, ligar e desligar. A ação fica num rodapé próprio, abaixo do conteúdo rolável, então nunca cobre nada. Mudanças pendentes aparecem só para leitura.</p>
+<div class="dv-opts">
+<div class="dv-opt" id="M1"><div class="dv-olabel"><a class="dv-oid" href="#M1">M1</a>Ligado</div><dc-import name="DZ Painel Mobile" status="on" players="2" pending="ray" hint-size="410px,864px"></dc-import></div>
+<div class="dv-opt" id="M2"><div class="dv-olabel"><a class="dv-oid" href="#M2">M2</a>Ligando · etapas</div><dc-import name="DZ Painel Mobile" status="starting" step="2" players="0" pending="none" hint-size="410px,864px"></dc-import></div>
+<div class="dv-opt" id="M3"><div class="dv-olabel"><a class="dv-oid" href="#M3">M3</a>Desligado · backup falhou</div><dc-import name="DZ Painel Mobile" status="off" players="0" pending="both" backup-failed="{{ true }}" hint-size="410px,864px"></dc-import></div>
+<div class="dv-opt" id="M4"><div class="dv-olabel"><a class="dv-oid" href="#M4">M4</a>Confirmação de ligar</div><dc-import name="DZ Painel Mobile" status="off" players="0" pending="both" sheet="start" hint-size="410px,864px"></dc-import></div>
+<div class="dv-opt" id="M5"><div class="dv-olabel"><a class="dv-oid" href="#M5">M5</a>Backup em andamento</div><dc-import name="DZ Painel Mobile" status="on" players="0" pending="none" backup-running="{{ true }}" hint-size="410px,864px"></dc-import></div>
+<div class="dv-opt" id="M7"><div class="dv-olabel"><a class="dv-oid" href="#M7">M7</a>Toque no avatar · conta e sair</div><dc-import name="DZ Painel Mobile" status="on" players="0" pending="none" sheet="account" hint-size="410px,864px"></dc-import></div>
+<div class="dv-opt" id="M6"><div class="dv-olabel"><a class="dv-oid" href="#M6">M6</a>Área só no computador</div><dc-import name="DZ Painel Mobile" screen="desktopOnly" hint-size="410px,864px"></dc-import></div>
+</div>
+</section>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;density&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;comfortable&quot;,&quot;compact&quot;],&quot;default&quot;:&quot;comfortable&quot;,&quot;tsType&quot;:&quot;'comfortable'|'compact'&quot;}}">
+class Component extends DCLogic {
+  renderVals() { return { density: this.props.density ?? 'comfortable' }; }
+}
+</script>
+</body>
+</html>

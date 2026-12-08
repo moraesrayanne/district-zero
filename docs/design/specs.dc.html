@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet"><style>body{margin:0;background:#0a0a0b;font-family:'Geist',system-ui,sans-serif;color:#ededef;-webkit-font-smoothing:antialiased}a{color:#ededef;text-decoration-color:#5f5f68}a:hover{color:#fff}</style></helmet>
+<div style="max-width:1160px;margin:0 auto;padding:56px 40px 96px;display:flex;flex-direction:column;gap:56px">
+<header style="display:flex;flex-direction:column;gap:8px;padding-bottom:24px;border-bottom:1px solid #232327"><div style="font:500 12px 'Geist Mono';color:#8f8f98">DISTRICT ZERO · SPECS v0.1</div><h1 style="margin:0;font:600 30px 'Geist';letter-spacing:-.02em">Especificação para React + TypeScript</h1><p style="margin:0;max-width:720px;font:400 15px/1.6 'Geist';color:#8f8f98">Tokens, componentes, máquina de estados do servidor e mapa de rotas. Nomes em inglês, interface em pt-BR. Os componentes de referência estão nos arquivos DZ *.dc.html deste projeto.</p></header>
+
+<section style="display:flex;flex-direction:column;gap:16px">
+<h2 style="margin:0;font:600 20px 'Geist'">1. Tokens · CSS variables</h2>
+<p style="margin:0;font:400 14px/1.6 'Geist';color:#8f8f98;max-width:760px">Tema escuro em <span style="font-family:'Geist Mono';color:#ededef">:root</span>. O tema claro futuro só troca valores em <span style="font-family:'Geist Mono';color:#ededef">[data-theme="light"]</span>; os nomes são semânticos (surface, text, state), nunca "gray-900".</p>
+<pre style="margin:0;padding:20px 22px;border-radius:12px;background:#0f0f11;border:1px solid #232327;font:400 12.5px/1.7 'Geist Mono';color:#c5c5cc;overflow-x:auto;white-space:pre">:root {
+  /* surfaces */
+  --dz-bg: #0A0A0B;            --dz-surface-1: #0F0F11;   /* menu, inputs */
+  --dz-surface-2: #141417;     /* cards */                --dz-surface-3: #1B1B1F;   /* active, popovers */
+  --dz-border: #232327;        --dz-border-strong: #2E2E33;
+  /* text */
+  --dz-text: #EDEDEF;          --dz-text-muted: #8F8F98;  --dz-text-subtle: #5F5F68; /* disabled only */
+  --dz-accent: #EDEDEF;        --dz-accent-fg: #0A0A0B;   /* primary button */
+  --dz-focus-ring: 0 0 0 2px var(--dz-bg), 0 0 0 4px var(--dz-text);
+
+  /* server state — never reused for field marks */
+  --dz-state-off: #8F8F98;
+  --dz-state-updating: #3EC7C2;    --dz-state-updating-fg: #7AD9D5;
+  --dz-state-transition: #F5A524;  --dz-state-transition-fg: #F8C066;  /* starting, stopping */
+  --dz-state-on: #45D483;          --dz-state-on-fg: #6FE3A1;
+  --dz-state-fault: #F26464;       --dz-state-fault-fg: #F79595;      /* failed, problem */
+
+  /* field marks — never reused for server state */
+  --dz-mark-changed: #6AA8FF;      --dz-mark-changed-bg: #111726;  --dz-mark-changed-border: #23314D;
+  --dz-mark-caution: #C5C5CC;      /* "não recomendado": neutral + octagon icon */
+  --dz-mark-locked: #8F8F98;       /* "somente leitura": lock icon + hatched field */
+
+  /* feedback */
+  --dz-danger: #F26464;  --dz-danger-bg: #2A1214;  --dz-danger-border: #6B2629;
+
+  /* type */
+  --dz-font-sans: 'Geist', system-ui, sans-serif;   --dz-font-mono: 'Geist Mono', ui-monospace, monospace;
+  --dz-text-display: 600 30px/36px var(--dz-font-sans);  --dz-text-title: 600 22px/28px var(--dz-font-sans);
+  --dz-text-heading: 600 15px/22px var(--dz-font-sans);  --dz-text-body: 400 14px/20px var(--dz-font-sans);
+  --dz-text-small: 400 13px/18px var(--dz-font-sans);    --dz-text-mono: 400 12px/16px var(--dz-font-mono);
+
+  /* space (base 4), radius, elevation, motion */
+  --dz-space-1: 4px; --dz-space-2: 8px; --dz-space-3: 12px; --dz-space-4: 16px; --dz-space-6: 24px; --dz-space-8: 32px; --dz-space-12: 48px;
+  --dz-radius-xs: 4px; --dz-radius-sm: 7px; --dz-radius-md: 10px; --dz-radius-lg: 12px; --dz-radius-xl: 16px; --dz-radius-pill: 999px;
+  --dz-shadow-1: 0 4px 12px rgba(0,0,0,.4);  --dz-shadow-2: 0 24px 48px rgba(0,0,0,.6);
+  --dz-duration-fast: 120ms; --dz-duration-base: 200ms; --dz-duration-slow: 320ms; --dz-ease: cubic-bezier(.2,.8,.2,1);
+}
+[data-density="compact"] { --dz-card-padding: 12px 14px; --dz-row-height: 40px; --dz-gap: 10px; }
+[data-density="comfortable"] { --dz-card-padding: 16px 18px; --dz-row-height: 52px; --dz-gap: 16px; }
+@media (prefers-reduced-motion: reduce) { :root { --dz-duration-base: 0ms; --dz-duration-slow: 0ms; } }</pre>
+</section>
+
+<section style="display:flex;flex-direction:column;gap:16px">
+<h2 style="margin:0;font:600 20px 'Geist'">2. Tokens · objeto TypeScript</h2>
+<pre style="margin:0;padding:20px 22px;border-radius:12px;background:#0f0f11;border:1px solid #232327;font:400 12.5px/1.7 'Geist Mono';color:#c5c5cc;overflow-x:auto;white-space:pre">export const tokens = {
+  color: {
+    bg: 'var(--dz-bg)', surface: { 1: 'var(--dz-surface-1)', 2: 'var(--dz-surface-2)', 3: 'var(--dz-surface-3)' },
+    border: { default: 'var(--dz-border)', strong: 'var(--dz-border-strong)' },
+    text: { default: 'var(--dz-text)', muted: 'var(--dz-text-muted)', subtle: 'var(--dz-text-subtle)' },
+    state: { off: 'var(--dz-state-off)', updating: 'var(--dz-state-updating)', transition: 'var(--dz-state-transition)', on: 'var(--dz-state-on)', fault: 'var(--dz-state-fault)' },
+    mark: { changed: 'var(--dz-mark-changed)', caution: 'var(--dz-mark-caution)', locked: 'var(--dz-mark-locked)' },
+    danger: 'var(--dz-danger)',
+  },
+  space: { 1: 4, 2: 8, 3: 12, 4: 16, 6: 24, 8: 32, 12: 48 },
+  radius: { xs: 4, sm: 7, md: 10, lg: 12, xl: 16, pill: 999 },
+  duration: { fast: 120, base: 200, slow: 320 },
+  breakpoint: { mobileMax: 767 },   // ≤ 767 px = celular; ≥ 768 px (tablet incluso) = desktop
+} as const satisfies Record&lt;string, unknown&gt;;
+
+export type ServerStatus = 'off' | 'updating' | 'starting' | 'on' | 'stopping' | 'failed' | 'problem' | 'offline';
+export type StartStep = 'init' | 'update' | 'loadWorld' | 'ready';
+export type StateTone = 'off' | 'updating' | 'transition' | 'on' | 'fault';
+export const statusTone: Record&lt;ServerStatus, StateTone&gt; = {
+  off: 'off', offline: 'off', updating: 'updating', starting: 'transition', stopping: 'transition', on: 'on', failed: 'fault', problem: 'fault',
+};
+export type Author = { kind: 'user'; id: string; name: string } | { kind: 'system' };  // nome vem do usuário cadastrado, nunca fixo no código</pre>
+</section>
+
+<section style="display:flex;flex-direction:column;gap:16px">
+<h2 style="margin:0;font:600 20px 'Geist'">3. Máquina de estados do servidor</h2>
+<p style="margin:0;font:400 14px/1.6 'Geist';color:#8f8f98;max-width:760px">O progresso é por etapas, nunca porcentagem. "offline" (sem comunicação) é um estado do painel, não do jogo: pode acontecer a partir de qualquer estado e volta para o último estado conhecido.</p>
+<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:22px;border-radius:12px;background:#0f0f11;border:1px solid #232327;font:500 13px 'Geist'">
+<span style="padding:8px 12px;border-radius:999px;border:1px solid #2e2e33;color:#c5c5cc">off · Desligado</span><span style="color:#5f5f68">start →</span>
+<span style="display:flex;align-items:center;gap:6px;padding:6px;border-radius:12px;border:1px dashed #5f4a24"><span style="padding:6px 10px;border-radius:999px;background:rgba(245,165,36,.12);color:#f8c066">starting · init</span><span style="color:#5f5f68">→</span><span style="padding:6px 10px;border-radius:999px;background:rgba(62,199,194,.12);color:#7ad9d5">updating · update</span><span style="color:#5f5f68">→</span><span style="padding:6px 10px;border-radius:999px;background:rgba(245,165,36,.12);color:#f8c066">starting · loadWorld</span></span><span style="color:#5f5f68">ready →</span>
+<span style="padding:8px 12px;border-radius:999px;background:rgba(69,212,131,.12);color:#6fe3a1">on · Ligado</span><span style="color:#5f5f68">stop / idle →</span>
+<span style="padding:8px 12px;border-radius:999px;background:rgba(245,165,36,.12);color:#f8c066">stopping · Desligando</span><span style="color:#5f5f68">→ off</span>
+</div>
+<div style="border-radius:12px;border:1px solid #232327;overflow:hidden">
+<div style="display:grid;grid-template-columns:150px 170px 150px 1fr;gap:14px;padding:10px 16px;background:#0f0f11;border-bottom:1px solid #232327;font:500 12px 'Geist';color:#8f8f98"><span>De</span><span>Evento</span><span>Para</span><span>Regra / interface</span></div>
+<sc-for list="{{ transitions }}" as="t" hint-placeholder-count="10"><div style="display:grid;grid-template-columns:150px 170px 150px 1fr;gap:14px;padding:10px 16px;border-bottom:1px solid #18181b;font:400 13px/1.5 'Geist'"><span style="font-family:'Geist Mono';color:#c5c5cc">{{ t.from }}</span><span style="font-family:'Geist Mono'">{{ t.ev }}</span><span style="font-family:'Geist Mono';color:#c5c5cc">{{ t.to }}</span><span style="color:#a1a1aa">{{ t.rule }}</span></div></sc-for>
+</div>
+</section>
+
+<section style="display:flex;flex-direction:column;gap:16px">
+<h2 style="margin:0;font:600 20px 'Geist'">4. Componentes</h2>
+<div style="border-radius:12px;border:1px solid #232327;overflow:hidden">
+<div style="display:grid;grid-template-columns:200px 1fr 1fr;gap:16px;padding:10px 16px;background:#0f0f11;border-bottom:1px solid #232327;font:500 12px 'Geist';color:#8f8f98"><span>Componente</span><span>Props / variantes</span><span>Notas</span></div>
+<sc-for list="{{ comps }}" as="c" hint-placeholder-count="12"><div style="display:grid;grid-template-columns:200px 1fr 1fr;gap:16px;padding:11px 16px;border-bottom:1px solid #18181b;align-items:start"><span style="font:500 13px 'Geist Mono'">{{ c.n }}</span><span style="font:400 12.5px/1.6 'Geist Mono';color:#c5c5cc">{{ c.p }}</span><span style="font:400 13px/1.5 'Geist';color:#a1a1aa">{{ c.d }}</span></div></sc-for>
+</div>
+</section>
+
+<section style="display:flex;flex-direction:column;gap:16px">
+<h2 style="margin:0;font:600 20px 'Geist'">5. Rotas · desktop e celular</h2>
+<p style="margin:0;font:400 14px/1.6 'Geist';color:#8f8f98;max-width:760px">Corte: <span style="font-family:'Geist Mono';color:#ededef">useIsMobile = matchMedia('(max-width: 767px)')</span>. No celular, rotas só de desktop ficam fora do menu e renderizam <span style="font-family:'Geist Mono';color:#ededef">&lt;DesktopOnlyNotice /&gt;</span>.</p>
+<div style="border-radius:12px;border:1px solid #232327;overflow:hidden">
+<div style="display:grid;grid-template-columns:260px 200px 120px 120px;gap:16px;padding:10px 16px;background:#0f0f11;border-bottom:1px solid #232327;font:500 12px 'Geist';color:#8f8f98"><span>Rota</span><span>Tela</span><span>Desktop</span><span>Celular</span></div>
+<sc-for list="{{ routes }}" as="r" hint-placeholder-count="10"><div style="display:grid;grid-template-columns:260px 200px 120px 120px;gap:16px;padding:10px 16px;border-bottom:1px solid #18181b;font:400 13px 'Geist';align-items:center"><span style="font-family:'Geist Mono'">{{ r.path }}</span><span style="color:#c5c5cc">{{ r.screen }}</span><span>Sim</span><span style="color:{{ r.mc }}">{{ r.mobile }}</span></div></sc-for>
+</div>
+</section>
+
+<section style="display:flex;flex-direction:column;gap:16px">
+<h2 style="margin:0;font:600 20px 'Geist'">6. Glossário e regras de texto</h2>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px">
+<sc-for list="{{ rules }}" as="g" hint-placeholder-count="6"><div style="padding:14px 16px;border-radius:10px;border:1px solid #232327;background:#0f0f11"><div style="font:600 13.5px 'Geist'">{{ g.t }}</div><div style="font:400 13px/1.55 'Geist';color:#a1a1aa;margin-top:4px">{{ g.d }}</div></div></sc-for>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  renderVals() {
+    const T = (from, ev, to, rule) => ({ from, ev, to, rule });
+    const C = (n, p, d) => ({ n, p, d });
+    const R = (path, screen, mobile) => ({ path, screen, mobile: mobile ? 'Sim' : 'Aviso', mc: mobile ? '#ededef' : '#8f8f98' });
+    return {
+      transitions: [
+        T('off | failed', 'START', 'starting(init)', 'Bloqueado se backupRunning. Celular pede confirmação (BottomSheet).'),
+        T('starting(init)', 'UPDATE_NEEDED', 'updating(update)', 'Só se houver versão ou mod novo; senão pula para loadWorld.'),
+        T('updating', 'UPDATED', 'starting(loadWorld)', 'Etapa concluída marcada com check e duração.'),
+        T('starting(loadWorld)', 'READY', 'on', 'Só anuncia: as pendências já foram gravadas antes de ligar, com o servidor desligado. Toast "Servidor ligado · N mudanças aplicadas".'),
+        T('starting | updating', 'ERROR', 'failed', 'Mostra últimas 4 linhas do log + Ver log.'),
+        T('on | problem', 'STOP', 'stopping', 'Com jogadores: ConfirmDialog lista quem está jogando.'),
+        T('on | problem', 'RESTART', 'stopping → starting', 'Com jogadores ou pendências: diálogo diz de quem são as mudanças.'),
+        T('on', 'IDLE_TIMEOUT', 'stopping', 'Autor "Sistema" na Atividade. Pausado enquanto houver jogadores.'),
+        T('on', 'HEALTH_FAIL', 'problem', 'Ligado mas sem responder. Mantém Reiniciar/Desligar.'),
+        T('stopping', 'STOPPED', 'off', 'Pendências gravadas ficam como "gravadas".'),
+        T('*', 'CONNECTION_LOST', 'offline', 'Energia desativada com motivo; banner próprio, nunca "Desligado".'),
+        T('on (externo)', 'STARTED_OUTSIDE', 'on + externalStart', 'Se houver pendências: aviso + "Reiniciar para aplicar".')
+      ],
+      comps: [
+        C('Button', "variant: 'primary'|'secondary'|'ghost'|'danger' · size: 'sm'|'md'|'lg' · loading · iconStart · disabled", 'Um primário por área. disabled usa aria-disabled + tooltip com motivo.'),
+        C('PowerControls', "status: ServerStatus · blockedReason?: 'backup'|'offline'|'transition' · layout: 'bar'|'mobile' · onStart/onRestart/onStop", 'Desktop: grupo de 3. Celular: só ligar/desligar, em rodapé próprio fora da área rolável.'),
+        C('StatusBadge', 'status: ServerStatus · size: sm|md|lg', 'Sempre ícone + texto; a cor nunca é o único sinal.'),
+        C('ServerStepper', "current: StartStep · tone: 'updating'|'transition' · orientation: 'horizontal'|'vertical'", 'Sem porcentagem. Mostra duração das etapas concluídas.'),
+        C('Banner', "tone: 'danger'|'pending'|'neutral'|'conflict' · title · description · actions", 'No fluxo da página; role="alert" só em danger.'),
+        C('PendingChanges', 'items: {author, summary, keys}[] · serverStatus · onDiscard(id) · onDiscardAll · onApply?', 'Título vira "gravadas" com servidor desligado. Texto fixo: "As mudanças valem na próxima vez que o jogo ligar".'),
+        C('MetricCard', 'label · value · unit · caption · sparkline?: number[] · idle · loading', 'idle = servidor desligado, mostra "—".'),
+        C('HistoryChart', "metric · range: '1h'|'24h'|'7d' · series · gaps: {from,to,label}[]", 'Buracos = faixa neutra rotulada, não erro.'),
+        C('AutoShutdownCard', 'enabled · minutes (5–240) · remainingMin? · playersOnline', 'Estados: desativado, ativo, contando, pausado.'),
+        C('NumberField', 'value · min · max · step · unit · decimal (vírgula pt-BR) · error', 'Erro em texto + ícone + borda; mensagem "Use um valor entre X e Y".'),
+        C('Select / Switch / Slider / TextField / ListField', 'Select marca a opção padrão · Switch mostra "Sim/Não" ao lado · ListField separator', 'Rótulo sempre visível.'),
+        C('SettingRow', 'setting · value · changed · caution · locked · linkedTo? · conflict? · modifiedBy? · onRestore', '"Alterado" = ponto azul + texto; "Não recomendado" = octógono neutro; somente leitura = cadeado + campo hachurado.'),
+        C('CategoryNav', 'categories: {id,name,count,hasChanged}[] · onSelect', 'Âncoras numa lista única; todas as opções visíveis.'),
+        C('ReviewDialog', 'diff: {key,name,before,after,author}[] · conflicts · onResolve', 'Salvar bloqueado até resolver conflito.'),
+        C('ConfirmDialog / BottomSheet', "tone: 'default'|'danger' · title · players? · pendingItems?", 'Foco inicial na ação segura; Esc fecha.'),
+        C('ModCard / InstallModDialog', 'mod · installed · modIds (editáveis) · missingDeps', 'Mostra quantos Mod IDs foram detectados.'),
+        C('RemoveModDialog', 'mod · dependents · blockedReason?: {map} · requiresPassword', 'Bloqueio explica como desbloquear.'),
+        C('ModStatus', "status: 'pending'|'loaded'|'failed'", '"Será baixado ao ligar", "Carregou", "Não carregou".'),
+        C('ActivityItem', "author: Author · kind: 'power'|'mod'|'world'|'backup' · diff?", 'Sistema tem avatar tracejado próprio. Sem IP.'),
+        C('OtpInput / QrCode', 'length=6 · secret', 'autocomplete="one-time-code"; a chave aparece só no primeiro acesso.'),
+        C('SideNav / NavItem / Tabs / SegmentedControl', 'active · badge · disabled', 'Badge de Mundo usa a cor de "alterado".'),
+        C('Skeleton / EmptyState / DesktopOnlyNotice / Toast', 'EmptyState: icon · title · description · actions', 'Toast no canto inferior direito, 4,5 s, role="status".')
+      ],
+      routes: [
+        R('/login', 'Login', true), R('/login/2fa', 'Código do autenticador', true), 
+        R('/first-access/:step', 'Senha · QR · Confirmar', true), R('/', 'Painel', true),
+        R('/mods · /mods/installed', 'Mods', false), R('/world#category', 'Mundo', false), R('/activity', 'Atividade', false),
+        R('/account', 'Conta', false), R('/backups', 'Backups', false), R('/log', 'Log', false)
+      ],
+      rules: [
+        { t: 'Gênero nas opções', d: '"Nenhum" para masculinos (Gerador: Nenhum), "Nenhuma" para femininos (População: Nenhuma). Frequência: Rara, Frequente. Combustível: Baixo, Alto.' },
+        { t: 'Mudanças pendentes', d: 'Sempre "As mudanças valem na próxima vez que o jogo ligar". Nunca "aguardando reinício".' },
+        { t: 'Autoria', d: '"Ray alterou 3 opções". Ações automáticas: "Sistema desligou por inatividade".' },
+        { t: 'Números', d: 'pt-BR: vírgula decimal (1,00), ponto de milhar (5.000), unidade sempre visível.' },
+        { t: 'Ajuda das opções', d: 'Diz o que muda na prática, uma frase. Opção de mod sem ajuda mostra a chave e um aviso discreto.' },
+        { t: 'Somente leitura não é secreto', d: 'Valor sempre visível, com cadeado e o motivo.' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
