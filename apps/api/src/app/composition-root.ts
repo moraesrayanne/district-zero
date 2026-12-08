@@ -11,8 +11,16 @@ import {
   type LoginService,
   type SessionsService,
 } from '../modules/auth';
+import { createBackupLock } from '../modules/backup';
 import { createEventsRoutes } from '../modules/events/routes';
-import { type ControllerPort } from '../modules/server/ports';
+import {
+  createObservationsRepository,
+  createServerRoutes,
+  createSupervisor,
+  noOperations,
+  type ControllerPort,
+  type Supervisor,
+} from '../modules/server';
 import { createControllerAdapter } from '../platform/controller-client';
 import { type Config } from '../platform/config';
 import { createSystemClock, type Clock } from '../platform/clock';
@@ -35,12 +43,17 @@ export interface ModuleDeps {
   firstAccess: FirstAccessService;
   controller: ControllerPort;
   writeGuard: WriteGuard;
+  supervisor: Supervisor;
 }
 
 type ModuleFactory = (deps: ModuleDeps) => RoutePlugin;
 
 // Each module adds a factory here; it receives the adapters and returns its routes.
-const MODULES: readonly ModuleFactory[] = [createAuthRoutes, createEventsRoutes];
+const MODULES: readonly ModuleFactory[] = [
+  createAuthRoutes,
+  createEventsRoutes,
+  createServerRoutes,
+];
 
 // The only place that creates adapters and hands them to the modules, by hand and in order.
 // Tests skip it and call buildApp with fakes.
@@ -67,6 +80,26 @@ export async function createApp(config: Config) {
   // A failure does not stop the start (the panel must open to show the problem): it only blocks
   // the writes, until the API restarts.
   const writeGuard = createWriteGuard(await runSelfCheck(config, { logger }));
+  const backupLock = createBackupLock({
+    runDir: config.dirs.run,
+    writeGuard,
+    clock,
+    logger,
+    activity,
+  });
+  // The executor of the operations (E5-06) replaces `noOperations` when it exists.
+  const supervisor = createSupervisor({
+    controller: controller.port,
+    clock,
+    events,
+    activity,
+    observations: createObservationsRepository(database.db),
+    operations: noOperations,
+    backup: backupLock,
+    writeGuard,
+    logger,
+    simulated: controller.kind === 'simulated',
+  });
 
   const routes = [
     ...controller.routes,
@@ -83,6 +116,7 @@ export async function createApp(config: Config) {
         firstAccess,
         controller: controller.port,
         writeGuard,
+        supervisor,
       }),
     ),
   ];
@@ -91,6 +125,11 @@ export async function createApp(config: Config) {
     routes,
     protection: { sessions, publicOrigin: config.publicOrigin },
   });
-  app.addHook('onClose', () => database.close());
+  // Starts once the migrations ran and the port is ready, and stops before the database closes.
+  app.addHook('onReady', () => supervisor.start());
+  app.addHook('onClose', () => {
+    supervisor.stop();
+    database.close();
+  });
   return app;
 }
