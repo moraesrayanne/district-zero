@@ -5,6 +5,7 @@ import { z } from 'zod';
 export const ACTIVITY_ACTIONS = [
   'auth.login',
   'auth.login_failed',
+  'auth.logout',
   'server.start',
   'mod.install',
   'user.created',

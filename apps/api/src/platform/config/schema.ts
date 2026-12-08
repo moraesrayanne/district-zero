@@ -33,6 +33,7 @@ export const KNOWN_KEYS = [
   'DZ_CONTROLLER_SECRET',
   'DZ_SIMULATOR_SCENARIO',
   'DZ_TOTP_KEY',
+  'DZ_PUBLIC_ORIGIN',
 ] as const;
 
 export const MIN_SECRET_LENGTH = 32;
@@ -52,6 +53,15 @@ const totpKey = text('deve ser uma chave Base64 de 32 bytes (veja o .env.example
     /^[A-Za-z0-9+/]{43}=?$/.test(value) && Buffer.from(value, 'base64').length === TOTP_KEY_BYTES,
   'deve ser uma chave Base64 de 32 bytes (veja o .env.example)',
 );
+
+// The address people type in the browser, with no path and no trailing slash: it is what the CSRF
+// check compares the Origin header against, so it must be written exactly as the browser sends it.
+const PUBLIC_ORIGIN_MESSAGE =
+  'deve ser só a origem do painel, como https://painel.exemplo.com (sem barra no fim nem caminho)';
+const publicOrigin = text(PUBLIC_ORIGIN_MESSAGE).refine((value) => {
+  const url = URL.parse(value);
+  return url !== null && /^https?:$/.test(url.protocol) && url.origin === value;
+}, PUBLIC_ORIGIN_MESSAGE);
 
 const common = {
   NODE_ENV: oneOf(NODE_ENVS),
@@ -73,6 +83,7 @@ const common = {
     'use só letras, números, "-" e "_"',
   ),
   DZ_TOTP_KEY: totpKey,
+  DZ_PUBLIC_ORIGIN: publicOrigin,
 };
 
 const realController = z.object({
@@ -124,6 +135,7 @@ export const envSchema = z
     serverName: env.DZ_SERVER_NAME,
     // Base64 text; createSecretCipher decodes it. Never printed: the logger hides `totpKey`.
     totpKey: env.DZ_TOTP_KEY,
+    publicOrigin: env.DZ_PUBLIC_ORIGIN,
     controller:
       env.DZ_CONTROLLER_MODE === 'real'
         ? {

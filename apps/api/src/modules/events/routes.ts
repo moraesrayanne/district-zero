@@ -4,6 +4,7 @@ import { type FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { AppError } from '../../core/errors/app-error';
 import { type Clock } from '../../platform/clock';
 import { type EventBus } from '../../platform/events';
+import { type SessionsService } from '../auth';
 
 export const HEARTBEAT_INTERVAL_MS = 15_000;
 export const MAX_STREAMS = 20;
@@ -21,21 +22,44 @@ const STREAM_HEADERS = {
 export interface EventsDeps {
   events: EventBus;
   clock: Clock;
+  sessions: Pick<SessionsService, 'filterValid'>;
 }
 
 // JSON.stringify never emits a raw line break, so the data field is always a single line.
 const encode = (event: DzEvent) => `event: ${event.type}\ndata: ${JSON.stringify(event.data)}\n\n`;
 
-// GET /api/events: one SSE stream with every event published on the bus. Written straight to
-// the raw response because a hijacked reply is all it takes. There is no `id:` on purpose: events
-// are not replayed (ADR-0005), so a client that reconnects refetches its queries instead.
-export function createEventsRoutes({ events, clock }: EventsDeps): FastifyPluginCallbackZod {
+// GET /api/events: one SSE stream with every event published on the bus, for an active session.
+// Written straight to the raw response because a hijacked reply is all it takes. There is no `id:`
+// on purpose: events are not replayed (ADR-0005), so a client that reconnects refetches its
+// queries instead.
+export function createEventsRoutes({
+  events,
+  clock,
+  sessions,
+}: EventsDeps): FastifyPluginCallbackZod {
   return (app, _options, done) => {
-    const streams = new Set<() => void>();
+    // Each open stream and the session that opened it.
+    const streams = new Map<() => void, number>();
+
+    // The stream does not renew the session, and a session can end while the stream is open:
+    // someone signed out in another tab, or the CLI reset the account (another process). So every
+    // heartbeat checks all the open streams in one query and closes the ones that no longer count.
+    const closeEndedStreams = async () => {
+      if (streams.size === 0) return;
+      try {
+        const valid = await sessions.filterValid([...new Set(streams.values())]);
+        for (const [closeStream, sessionId] of [...streams]) {
+          if (!valid.has(sessionId)) closeStream();
+        }
+      } catch (error) {
+        app.log.warn({ err: error }, 'could not check the sessions of the event streams');
+      }
+    };
 
     // One timer for every connection: the heartbeat goes through the bus like any other event.
     const heartbeat = setInterval(() => {
       events.publish({ type: 'heartbeat', data: { at: clock.now().toISOString() } });
+      void closeEndedStreams();
     }, HEARTBEAT_INTERVAL_MS);
     heartbeat.unref();
 
@@ -43,10 +67,15 @@ export function createEventsRoutes({ events, clock }: EventsDeps): FastifyPlugin
     // these open streams to end.
     app.addHook('preClose', () => {
       clearInterval(heartbeat);
-      for (const closeStream of [...streams]) closeStream();
+      for (const closeStream of [...streams.keys()]) closeStream();
     });
 
-    app.get('/api/events', (request, reply) => {
+    app.get('/api/events', { config: { access: 'active' } }, (request, reply) => {
+      // The protection has already refused a request without one; this keeps the stream closed to
+      // an app that was built without it.
+      if (!request.session) throw new AppError('UNAUTHORIZED', 'Sign in to continue');
+      const sessionId = request.session.id;
+
       if (streams.size >= MAX_STREAMS) {
         throw new AppError('RATE_LIMITED', 'Too many open event streams');
       }
@@ -81,7 +110,7 @@ export function createEventsRoutes({ events, clock }: EventsDeps): FastifyPlugin
         raw.end(() => raw.destroy());
       };
 
-      streams.add(closeStream);
+      streams.set(closeStream, sessionId);
       raw.once('close', release);
       // The socket error (a reset, for instance) is followed by `close`; this only keeps it from
       // being thrown as an unhandled event.

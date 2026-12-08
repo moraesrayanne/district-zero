@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { createWriteGuard, type WriteGuard } from '../core/write-guard';
 import { createActivity, type ActivityService } from '../modules/activity';
+import { createAuthRoutes, createSessions, type SessionsService } from '../modules/auth';
 import { createEventsRoutes } from '../modules/events/routes';
 import { type ControllerPort } from '../modules/server/ports';
 import { createControllerAdapter } from '../platform/controller-client';
@@ -19,6 +20,7 @@ export interface ModuleDeps {
   db: Db;
   events: EventBus;
   activity: ActivityService;
+  sessions: SessionsService;
   controller: ControllerPort;
   writeGuard: WriteGuard;
 }
@@ -26,7 +28,7 @@ export interface ModuleDeps {
 type ModuleFactory = (deps: ModuleDeps) => RoutePlugin;
 
 // Each module adds a factory here; it receives the adapters and returns its routes.
-const MODULES: readonly ModuleFactory[] = [createEventsRoutes];
+const MODULES: readonly ModuleFactory[] = [createAuthRoutes, createEventsRoutes];
 
 // The only place that creates adapters and hands them to the modules, by hand and in order.
 // Tests skip it and call buildApp with fakes.
@@ -39,6 +41,7 @@ export async function createApp(config: Config) {
     onListenerError: (error) => logger.error({ err: error }, 'event listener failed'),
   });
   const activity = createActivity(database.db, { clock, events, logger });
+  const sessions = createSessions(database.db, { clock });
   const controller = await createControllerAdapter(config, { logger, clock });
   // A failure does not stop the start (the panel must open to show the problem): it only blocks
   // the writes, until the API restarts.
@@ -54,12 +57,17 @@ export async function createApp(config: Config) {
         db: database.db,
         events,
         activity,
+        sessions,
         controller: controller.port,
         writeGuard,
       }),
     ),
   ];
-  const app = buildApp({ logger, routes });
+  const app = buildApp({
+    logger,
+    routes,
+    protection: { sessions, publicOrigin: config.publicOrigin },
+  });
   app.addHook('onClose', () => database.close());
   return app;
 }

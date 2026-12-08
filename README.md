@@ -73,6 +73,13 @@ sozinho (sem sobrescrever nada que já exista) para a autoverificação das past
 `apps/api/.env` (o Git ignora). Se faltar ou sobrar algo, a API lista todos os problemas e não sobe.
 
 > [!NOTE]
+> O cookie de sessão é `Secure` (e `__Host-`), e o Chrome e o Firefox o aceitam em
+> `http://localhost`; o Safari não. Para entrar no painel em desenvolvimento, use um deles. A API
+> compara o cabeçalho `Origin` das requisições que mudam algo com `DZ_PUBLIC_ORIGIN`, que em
+> desenvolvimento vale `http://localhost:5173`; se você abrir o painel por outro endereço (o
+> `yarn preview` usa a porta 4173, por exemplo), defina a variável em `apps/api/.env`.
+
+> [!NOTE]
 > O controller (`apps/controller`) não sobe no `yarn dev`: ele só fala com o Docker e ainda não
 > tem funcionalidade. O desenvolvimento local usa um jogo simulado
 > ([ADR-0010](docs/adr/0010-environments-and-simulation.md)), então nada aqui toca a VPS.
@@ -90,7 +97,8 @@ Copy-Item deploy/.env.example deploy/.env
 
 Edite `deploy/.env` e troque `DZ_CONTROLLER_SECRET` por um segredo novo de pelo menos 32
 caracteres e `DZ_TOTP_KEY` por uma chave nova de 32 bytes em Base64; o `.env.example` mostra como
-gerar os dois. Enquanto os valores de exemplo continuarem lá, a API (e o controller, no caso do
+gerar os dois. `DZ_PUBLIC_ORIGIN` é o endereço que você digita no navegador (sem barra no fim): o
+valor de exemplo já serve para abrir o painel no seu computador. Enquanto os valores de exemplo continuarem lá, a API (e o controller, no caso do
 segredo) recusam subir e o log diz o motivo. Confira também `DZ_DOCKER_GID`, o número do
 grupo dono do socket do Docker: o `.env.example` traz o comando para descobri-lo, e sem o valor
 certo o controller não alcança o Docker. Depois, suba tudo:
