@@ -11,6 +11,9 @@ const valid = {
   operation: null,
   externalStart: false,
   incident: null,
+  game: null,
+  onlineSince: null,
+  onlineSinceApprox: false,
   backup: { running: false, since: null },
   writes: { blocked: false },
   simulated: false,
@@ -54,5 +57,27 @@ describe('ServerState', () => {
     ['an operation with an unknown kind', { ...valid, operation: { id: 1, kind: 'reboot' } }],
   ])('rejects %s', (_name, state) => {
     expect(ServerState.safeParse(state).success).toBe(false);
+  });
+});
+
+describe('ServerState game and onlineSince', () => {
+  const game = { buildId: '1000001', branch: 'example-branch', updatedAt: AT };
+
+  it('accepts a known game and the moment the server became on', () => {
+    const state = { ...valid, game, onlineSince: AT, onlineSinceApprox: true };
+
+    expect(ServerState.parse(state)).toEqual(state);
+  });
+
+  it('accepts a game that follows no branch', () => {
+    expect(ServerState.safeParse({ ...valid, game: { ...game, branch: null } }).success).toBe(true);
+  });
+
+  it.each([
+    ['a game with another field', { ...game, lastOwner: '76561190000000001' }],
+    ['a game with no build', { ...game, buildId: '' }],
+    ['a game with a date that is not ISO', { ...game, updatedAt: 'yesterday' }],
+  ])('rejects %s', (_name, bad) => {
+    expect(ServerState.safeParse({ ...valid, game: bad }).success).toBe(false);
   });
 });

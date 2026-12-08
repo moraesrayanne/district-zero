@@ -11,6 +11,7 @@ import { createTestDatabase, type TestDatabase } from '../../platform/db/test-da
 import { EventBus } from '../../platform/events';
 import { createCapturedLogger } from '../../platform/logger/capture';
 import { buildApp } from '../../app/http';
+import { type GameVersionSource } from './game-version';
 import { noOperations, type OperationPort } from './ports';
 import { createObservationsRepository } from './repository';
 import { createServerRoutes } from './routes';
@@ -40,6 +41,7 @@ interface RigOptions {
   clock?: ReturnType<typeof createFakeClock>;
   operations?: OperationPort;
   playerLineFirst?: boolean;
+  gameVersion?: GameVersionSource;
 }
 
 // The real simulator and the real database and bus, with a fake clock that the test moves.
@@ -96,6 +98,7 @@ function createRig(options: RigOptions = {}) {
     writeGuard: createWriteGuard({ ok: true }),
     logger: captured.logger,
     simulated: true,
+    ...(options.gameVersion === undefined ? {} : { gameVersion: options.gameVersion }),
     repeat: () => () => undefined,
   });
   cleanups.push(() => {
@@ -451,6 +454,182 @@ describe('the API restarting', () => {
   });
 });
 
+describe('how long the server has been on', () => {
+  it('counts from the SERVER STARTED of the log, and ends when the server stops', async () => {
+    const rig = createRig();
+    await bootToOn(rig, true);
+
+    const state = rig.supervisor.state();
+    const since = Date.parse(state.onlineSince ?? '');
+    expect(state.onlineSinceApprox).toBe(false);
+    expect(since).toBeGreaterThan(START.getTime());
+    expect(since).toBeLessThanOrEqual(rig.clock.now().getTime());
+
+    rig.supervisor.dispatch({ type: 'operation.finished', ok: true });
+    rig.supervisor.dispatch({
+      ...startedByDashboard,
+      id: 2,
+      kind: 'stop',
+      step: 'controller_stop',
+    });
+    await rig.simulator.stop();
+    await rig.advance(2_000);
+
+    expect(rig.supervisor.state()).toMatchObject({
+      status: 'off',
+      onlineSince: null,
+      onlineSinceApprox: false,
+    });
+  });
+
+  it('is null in every status but on', async () => {
+    const rig = createRig();
+    await rig.supervisor.start();
+    expect(rig.supervisor.state().onlineSince).toBeNull();
+
+    await rig.simulator.start();
+    await rig.advance(2_000);
+
+    expect(rig.supervisor.state()).toMatchObject({ status: 'starting', onlineSince: null });
+  });
+
+  it('is kept through a restart of the API, with the same container', async () => {
+    const first = createRig();
+    await bootToOn(first, true);
+    await flush();
+    const before = first.supervisor.state().onlineSince;
+    first.supervisor.stop();
+
+    const second = createRig({
+      database: first.database,
+      simulator: first.simulator,
+      clock: first.clock,
+    });
+    await second.supervisor.start();
+    await flush();
+
+    expect(second.supervisor.state()).toMatchObject({
+      status: 'on',
+      onlineSince: before,
+      onlineSinceApprox: false,
+    });
+  });
+
+  it('dates by the start of the container, and says so, a run that was on with no moment saved', async () => {
+    const first = createRig();
+    await bootToOn(first, true);
+    await flush();
+    first.supervisor.stop();
+    first.database.client
+      .prepare('UPDATE server_observations SET online_since = NULL, online_since_approx = 0')
+      .run();
+
+    const second = createRig({
+      database: first.database,
+      simulator: first.simulator,
+      clock: first.clock,
+    });
+    await second.supervisor.start();
+    await flush();
+
+    expect(second.supervisor.state()).toMatchObject({
+      status: 'on',
+      onlineSince: START.toISOString(),
+      onlineSinceApprox: true,
+    });
+  });
+});
+
+describe('the version of the game', () => {
+  const gameOf = (buildId: string) => ({
+    buildId,
+    branch: 'example-branch',
+    updatedAt: '2026-12-05T20:00:00.000Z',
+  });
+
+  function sourceOf(initial: ReturnType<typeof gameOf> | null) {
+    const current: { value: ReturnType<typeof gameOf> | null; reads: number } = {
+      value: initial,
+      reads: 0,
+    };
+    const source: GameVersionSource = {
+      read: () => {
+        current.reads += 1;
+        return Promise.resolve(current.value);
+      },
+    };
+    return { current, source };
+  }
+
+  it('is read when the API starts, with the server off', async () => {
+    const { source } = sourceOf(gameOf('1000001'));
+    const rig = createRig({ gameVersion: source });
+
+    await rig.supervisor.start();
+
+    expect(rig.supervisor.state()).toMatchObject({ status: 'off', game: gameOf('1000001') });
+  });
+
+  it('says it does not know when there is no file and nothing was ever read', async () => {
+    const rig = createRig({ gameVersion: sourceOf(null).source });
+
+    await rig.supervisor.start();
+
+    expect(rig.supervisor.state().game).toBeNull();
+  });
+
+  it('is read again when the server finishes loading, so an update shows when it ends', async () => {
+    const { current, source } = sourceOf(gameOf('1000001'));
+    const rig = createRig({ gameVersion: source });
+    await rig.supervisor.start();
+    rig.supervisor.dispatch(startedByDashboard);
+    await rig.simulator.start();
+    await rig.advance(2_000);
+    current.value = gameOf('1000002');
+
+    await rig.advanceUntil(rig.isOn);
+    await flush();
+
+    expect(rig.supervisor.state().game).toEqual(gameOf('1000002'));
+  });
+
+  it('keeps the last version when the file cannot be read any more', async () => {
+    const { current, source } = sourceOf(gameOf('1000001'));
+    const rig = createRig({ gameVersion: source });
+    await bootToOn(rig, true);
+    current.value = null;
+
+    rig.supervisor.dispatch({ type: 'operation.finished', ok: true });
+    rig.supervisor.dispatch({
+      ...startedByDashboard,
+      id: 2,
+      kind: 'stop',
+      step: 'controller_stop',
+    });
+    await rig.simulator.stop();
+    await rig.advance(2_000);
+
+    expect(rig.supervisor.state().game).toEqual(gameOf('1000001'));
+  });
+
+  it('is kept through a restart of the API even when the file is gone', async () => {
+    const first = createRig({ gameVersion: sourceOf(gameOf('1000001')).source });
+    await bootToOn(first, true);
+    await flush();
+    first.supervisor.stop();
+
+    const second = createRig({
+      database: first.database,
+      simulator: first.simulator,
+      clock: first.clock,
+      gameVersion: sourceOf(null).source,
+    });
+    await second.supervisor.start();
+
+    expect(second.supervisor.state().game).toEqual(gameOf('1000001'));
+  });
+});
+
 describe('GET /api/server', () => {
   it('answers a body that passes the ServerState schema', async () => {
     const rig = createRig();
@@ -469,7 +648,13 @@ describe('GET /api/server', () => {
     const response = await app.inject({ method: 'GET', url: '/api/server' });
 
     expect(response.statusCode).toBe(200);
-    expect(ServerState.parse(response.json())).toMatchObject({ status: 'on', simulated: true });
+    expect(ServerState.parse(response.json())).toMatchObject({
+      status: 'on',
+      simulated: true,
+      game: null,
+      onlineSinceApprox: false,
+    });
+    expect(ServerState.parse(response.json()).onlineSince).not.toBeNull();
     expect(response.body).not.toContain('SERVER STARTED');
   });
 });

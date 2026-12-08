@@ -30,7 +30,12 @@ function onLoadStep(state: InternalState, step: StartStep, now: Date): InternalS
   return change(state, now, { step });
 }
 
-export function onLogMarker(state: InternalState, marker: LogMarker, now: Date): InternalState {
+export function onLogMarker(
+  state: InternalState,
+  marker: LogMarker,
+  now: Date,
+  at?: string,
+): InternalState {
   switch (marker.kind) {
     case 'steam.update_started':
     case 'workshop.download_started':
@@ -46,7 +51,7 @@ export function onLogMarker(state: InternalState, marker: LogMarker, now: Date):
       // Also from `failed`: SERVER STARTED can come after the time limit.
       if (state.status === 'on') return state;
       if (state.status === 'starting' || state.status === 'updating' || state.status === 'failed') {
-        return enter(state, 'on', now);
+        return enter(state, 'on', now, at === undefined ? {} : { onlineSince: at });
       }
       return state;
     default:

@@ -135,6 +135,7 @@ apps/api/src/
 │   ├── mod-order/                  ordem por dependência, mapa antes de "Muldraugh, KY"
 │   ├── errors/                     `AppError`: erro com código, lançado pelos módulos
 │   ├── server-state/               máquina de estados (evento → estado)
+│   ├── app-manifest/               lê o `appmanifest_380870.acf` (KeyValues): build, data, ramo
 │   ├── log-markers/                reconhece SteamCMD, etapas, SERVER STARTED, mods
 │   └── user-log/                   `*_user.txt` → entradas e saídas, e quem está online
 │

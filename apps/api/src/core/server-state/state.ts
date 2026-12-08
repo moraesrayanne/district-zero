@@ -21,6 +21,9 @@ export function createInitialState(now: Date, simulated: boolean): InternalState
     operation: null,
     externalStart: false,
     incident: null,
+    game: null,
+    onlineSince: null,
+    onlineSinceApprox: false,
     backup: { running: false, since: null },
     writes: { blocked: false },
     simulated,
@@ -40,6 +43,10 @@ export function toPublic(state: InternalState): ServerState {
     operation: state.operation,
     externalStart: state.externalStart,
     incident: state.incident,
+    game: state.game,
+    // Only while it is on: the moment the dashboard keeps through a lost contact is not shown then.
+    onlineSince: state.status === 'on' ? state.onlineSince : null,
+    onlineSinceApprox: state.status === 'on' && state.onlineSinceApprox,
     backup: state.backup,
     writes: state.writes,
     simulated: state.simulated,
@@ -56,6 +63,20 @@ export function change(
   return { ...state, ...patch, observedAt: now.toISOString() };
 }
 
+// Whether the status is `on` and since when. Leaving `on` forgets it, except for `offline`: the
+// server may still be on, and the moment is worth keeping for when the contact comes back.
+function onlineFieldsFor(
+  state: InternalState,
+  status: ServerStatus,
+  now: Date,
+): Pick<InternalState, 'onlineSince' | 'onlineSinceApprox'> {
+  if (status === 'offline' || status === state.status) {
+    return { onlineSince: state.onlineSince, onlineSinceApprox: state.onlineSinceApprox };
+  }
+  if (status !== 'on') return { onlineSince: null, onlineSinceApprox: false };
+  return { onlineSince: now.toISOString(), onlineSinceApprox: false };
+}
+
 // `statusSince` moves only when the status does: changing the step does not touch it.
 export function enter(
   state: InternalState,
@@ -67,6 +88,7 @@ export function enter(
   return change(state, now, {
     step: DEFAULT_STEP[status] ?? null,
     progress: null,
+    ...onlineFieldsFor(state, status, now),
     ...patch,
     status,
     statusSince,
