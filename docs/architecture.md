@@ -333,11 +333,25 @@ recusa gravações e o Painel mostra o motivo.
 
 Podem mudar o desenho e devem ser conferidos antes ou durante as primeiras tarefas:
 
-1. **Desligamento controlado.** _Praticamente confirmado._ O `entrypoint.sh` do servidor inicia o
-   jogo com `exec`, então ele recebe o SIGTERM direto; o compose dá 120 s
+1. **Desligamento controlado.** _Respondido: salva bem dentro dos 120 s._ O `entrypoint.sh` do
+   servidor inicia o jogo com `exec`, então ele recebe o SIGTERM direto; o compose dá 120 s
    (`stop_grace_period`); e uma edição do `.ini` feita com o jogo parado já se manteve depois de
-   religar. Falta só ver as linhas de salvamento no log numa próxima parada. Se não salvar, o
-   controller precisa de uma operação a mais (enviar `quit`), o que muda o ADR-0006.
+   religar. O log real da parada de 2026-12-05 (contêiner recriado pelo compose, que envia
+   SIGTERM; o novo contêiner foi criado às 20:25:47) mostra o mundo salvo 48 ms depois do início
+   do desligamento e o processo encerrado em 8,3 s
+   (`apps/api/test/fixtures/logs/2026-12-05_18-43_DebugLog-server.txt`, linhas 4464 a 4481):
+
+   ```text
+   [05-12-26 20:25:38.328] LOG  : General      f:2131 st:225,089,531> Shutdown handling started.
+   [05-12-26 20:25:38.376] LOG  : General      f:2131 st:225,089,579> Saving finish.
+   [05-12-26 20:25:45.239] LOG  : General      f:2131 st:225,096,441> The id_manager_data.bin file is saved.
+   [05-12-26 20:25:46.666] LOG  : General      f:2131 st:225,097,869> Shutdown handling finished.
+   ```
+
+   O controller não precisa enviar `quit`: o `stop?t=120` do ADR-0006 basta. As linhas
+   `Shutdown handling started.` e `Shutdown handling finished.` servem para o leitor de log
+   marcar o desligamento.
+
 2. **Dono dos arquivos.** _Respondido._ O jogo roda como o usuário `pz`, **UID 1000**
    (`Dockerfile` do servidor). A API roda com o mesmo UID/GID. A autoverificação na inicialização
    confere isso em produção sem tocar nos arquivos reais.
@@ -354,6 +368,9 @@ Podem mudar o desenho e devem ser conferidos antes ou durante as primeiras taref
    uma operação nossa. Confirmar no ambiente local com o jogo real.
 6. **Formato do log e particularidades da B42.** As marcas de inicialização e o formato do `Mods=`
    precisam vir de logs e arquivos reais (sem dados sensíveis) antes de escrever os leitores.
+   _Amostras coletadas_ em `apps/api/test/fixtures/` (o README de lá diz a origem de cada uma e o
+   que ainda falta). O log do contêiner e o `DebugLog-server.txt` do jogo têm formatos diferentes:
+   o arquivo põe a data no começo de cada linha e um ponto no fim da mensagem.
 7. **SSE pelo Caddy.** Confirmar que o fluxo não fica retido em buffer e que tempos de inatividade
    não derrubam a conexão (enviar um sinal de vida a cada ~15 s).
 8. **Dados da Steam.** Os Mod IDs vêm do texto da descrição do item, e as dependências, dos itens

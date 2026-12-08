@@ -142,7 +142,9 @@ são poucas as funcionalidades que gravam arquivos, isso acontece uma ou duas ve
 
 ## Itens de ação
 
-1. [ ] Reunir logs reais, sem dados sensíveis, para o simulador e os leitores de log.
+1. [x] Reunir logs reais, sem dados sensíveis, para o simulador e os leitores de log
+       (`apps/api/test/fixtures/`, issue #19). Faltam a inicialização com atualização do jogo e uma
+       falha, que não existiam no histórico; o README das fixtures diz quando coletar.
 2. [ ] Implementar o simulador da `ControllerPort` com os cenários.
 3. [ ] Handlers MSW da Steam com respostas gravadas; handlers do front para os testes.
 4. [ ] Teste do controller com Testcontainers no CI.

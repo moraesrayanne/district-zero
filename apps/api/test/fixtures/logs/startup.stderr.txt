@@ -1,0 +1,1231 @@
+steamcmd.sh[7]: Starting  /opt/steamcmd/linux32/steamcmd
+steamcmd.sh[7]: Restarting steamcmd by request...
+steamcmd.sh[7]: Starting  /opt/steamcmd/linux32/steamcmd
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::loadLibrary has been called by zombie.pzexe in an unnamed module (file:/data/game/pzexe.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+LOG  : General      f:0 st:225,127,836> SLF4J(W): No SLF4J providers were found.
+LOG  : General      f:0 st:225,127,837> SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+LOG  : General      f:0 st:225,127,837> SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::loadLibrary has been called by zombie.vehicles.Clipper in an unnamed module (file:/data/game/java/projectzomboid.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+flock /sys/devices/virtual/dmi/id/sys_vendor LOCK_SH failed. errno = 13flock /sys/devices/virtual/dmi/id/product_name LOCK_SH failed. errno = 13[S_API] SteamAPI_Init(): Loaded local 'steamclient.so' OK.
+Setting breakpad minidump AppID = 108600
+SteamInternal_SetMinidumpSteamID:  Caching Steam ID:  76561197960265728 [API loaded no]
+ERROR: General      f:0 st:225,138,161 at FluidContainerScript.load           > Sanitizing container name 'Large Bucket', name may not contain whitespaces.
+ERROR: General      f:0 st:225,138,504 at FluidContainerScript.load           > Sanitizing container name 'Fuel Pump', name may not contain whitespaces.
+ERROR: General      f:0 st:225,151,877 at ImportedSkeleton.collectBoneFrames  > Could not find bone index for node name: "Body"
+ERROR: General      f:0 st:225,151,907 at ImportedSkeleton.collectBoneFrames  > Could not find bone index for node name: "Body"
+ERROR: General      f:0 st:225,151,950 at ImportedSkeleton.collectBoneFrames  > Could not find bone index for node name: "Body"
+ERROR: General      f:0 st:225,152,022> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/3641048285/mods/ItemCondition_KingEJ/common/media/AnimSets at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:868)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:888)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,022> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/3641048285/mods/ItemCondition_KingEJ/common/media/actiongroups at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:869)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:888)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,022> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/3641048285/mods/ItemCondition_KingEJ/42/media/AnimSets at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:868)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:889)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,022> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/3641048285/mods/ItemCondition_KingEJ/42/media/actiongroups at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:869)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:889)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,022> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/3749889114/mods/FastReading/common/media/AnimSets at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:868)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:888)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,023> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/3749889114/mods/FastReading/common/media/actiongroups at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:869)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:888)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,023> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/3749889114/mods/FastReading/42/media/AnimSets at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:868)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:889)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,023> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/3749889114/mods/FastReading/42/media/actiongroups at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:869)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:889)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,023> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/3077900375/mods/chuckleberryModdingAlertSystem/common/media/AnimSets at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:868)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:888)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,023> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/3077900375/mods/chuckleberryModdingAlertSystem/common/media/actiongroups at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:869)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:888)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,024> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/3077900375/mods/chuckleberryModdingAlertSystem/42.0/media/AnimSets at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:868)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:889)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,024> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/3077900375/mods/chuckleberryModdingAlertSystem/42.0/media/actiongroups at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:869)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:889)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,025> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/2896041179/mods/errorMagnifier/common/media/AnimSets at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:868)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:888)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,025> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/2896041179/mods/errorMagnifier/common/media/actiongroups at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:869)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:888)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,025> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/2896041179/mods/errorMagnifier/42/media/AnimSets at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:868)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:889)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,025> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/2896041179/mods/errorMagnifier/42/media/actiongroups at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:869)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:889)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,025> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/2503622437/mods/Skill Recovery Journal/common/media/actiongroups at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:869)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:888)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,025> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/2503622437/mods/Skill Recovery Journal/42.20.1/media/AnimSets at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:868)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:889)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,025> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/2503622437/mods/Skill Recovery Journal/42.20.1/media/actiongroups at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:869)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:889)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,026> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/actiongroups at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:869)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:888)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,026> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/3171167894/mods/damnlib/42.20/media/actiongroups at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:869)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:889)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,026> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/3670064951/mods/KI5campers/common/media/AnimSets at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:868)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:888)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,026> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/3670064951/mods/KI5campers/common/media/actiongroups at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:869)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:888)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,026> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/3670064951/mods/KI5campers/42.20/media/AnimSets at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:868)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:889)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,026> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/3670064951/mods/KI5campers/42.20/media/actiongroups at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:869)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:889)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,026> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/3778284920/mods/PropaneRefuel/common/media/AnimSets at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:868)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:888)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,027> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/3778284920/mods/PropaneRefuel/common/media/actiongroups at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:869)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:888)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,027> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/3778284920/mods/PropaneRefuel/42/media/AnimSets at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:868)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:889)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,027> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/3778284920/mods/PropaneRefuel/42/media/actiongroups at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:869)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:889)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,027> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/3756938756/mods/69fordMustang/common/media/AnimSets at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:868)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:888)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,027> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/3756938756/mods/69fordMustang/common/media/actiongroups at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:869)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:888)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,027> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/3756938756/mods/69fordMustang/42.13/media/AnimSets at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:868)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:889)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,027> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/3756938756/mods/69fordMustang/42.13/media/actiongroups at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:869)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:889)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,027> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/3756938756/mods/69fordMustangExtra/common/media/AnimSets at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:868)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:888)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,027> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/3756938756/mods/69fordMustangExtra/common/media/actiongroups at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:869)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:888)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,027> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/3756938756/mods/69fordMustangExtra/42.13/media/AnimSets at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:868)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:889)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,027> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/3756938756/mods/69fordMustangExtra/42.13/media/actiongroups at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:869)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:889)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,028> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/2566953935/mods/86oshkoshP19A/common/media/AnimSets at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:868)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:888)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,028> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/2566953935/mods/86oshkoshP19A/common/media/actiongroups at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:869)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:888)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,028> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/2566953935/mods/86oshkoshP19A/42.13/media/AnimSets at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:868)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:889)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: General      f:0 st:225,152,028> AdvancedAnimator$1.visitFileFailed> Exception thrown
+	java.nio.file.NoSuchFileException: /data/game/steamapps/workshop/content/108600/2566953935/mods/86oshkoshP19A/42.13/media/actiongroups at UnixException.translateToIOException(null:-1).
+	Stack trace:
+		java.base/sun.nio.fs.UnixException.translateToIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixException.rethrowAsIOException(Unknown Source)
+		java.base/sun.nio.fs.UnixFileAttributeViews$Basic.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.UnixFileSystemProvider.readAttributes(Unknown Source)
+		java.base/sun.nio.fs.LinuxFileSystemProvider.readAttributes(Unknown Source)
+		java.base/java.nio.file.Files.readAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.getAttributes(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.visit(Unknown Source)
+		java.base/java.nio.file.FileTreeWalker.walk(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		java.base/java.nio.file.Files.walkFileTree(Unknown Source)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.searchFolders(AdvancedAnimator.java:805)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.loadModMedia(AdvancedAnimator.java:869)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.collectModFiles(AdvancedAnimator.java:889)
+		zombie.core.skinnedmodel.advancedanimation.AdvancedAnimator.load(AdvancedAnimator.java:928)
+		zombie.network.GameServer.doMinimumInit(GameServer.java:1548)
+		zombie.network.GameServer.main(GameServer.java:816)
+ERROR: Sound        f:0 st:225,153,028 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_1
+ERROR: Sound        f:0 st:225,153,029 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_2
+ERROR: Sound        f:0 st:225,153,029 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_3
+ERROR: Sound        f:0 st:225,153,029 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_5
+ERROR: Sound        f:0 st:225,153,029 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_4
+ERROR: Sound        f:0 st:225,153,029 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_6
+ERROR: Sound        f:0 st:225,153,029 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_24
+ERROR: Sound        f:0 st:225,153,029 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_25
+ERROR: Sound        f:0 st:225,153,029 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_26
+ERROR: Sound        f:0 st:225,153,029 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_27
+ERROR: Sound        f:0 st:225,153,029 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_28
+ERROR: Sound        f:0 st:225,153,029 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object carpentry_02_41
+ERROR: Sound        f:0 st:225,153,029 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object carpentry_02_40
+ERROR: Sound        f:0 st:225,153,029 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object carpentry_02_45
+ERROR: Sound        f:0 st:225,153,029 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object carpentry_02_44
+ERROR: Sound        f:0 st:225,153,029 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object carpentry_02_49
+ERROR: Sound        f:0 st:225,153,029 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object carpentry_02_48
+ERROR: Sound        f:0 st:225,153,029 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_32
+ERROR: Sound        f:0 st:225,153,029 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_33
+ERROR: Sound        f:0 st:225,153,029 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_34
+ERROR: Sound        f:0 st:225,153,029 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_35
+ERROR: Sound        f:0 st:225,153,029 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_36
+ERROR: Sound        f:0 st:225,153,029 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_41
+ERROR: Sound        f:0 st:225,153,029 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_40
+ERROR: Sound        f:0 st:225,153,029 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_42
+ERROR: Sound        f:0 st:225,153,030 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_56
+ERROR: Sound        f:0 st:225,153,030 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_57
+ERROR: Sound        f:0 st:225,153,030 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_58
+ERROR: Sound        f:0 st:225,153,030 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_59
+ERROR: Sound        f:0 st:225,153,030 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_60
+ERROR: Sound        f:0 st:225,153,030 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_64
+ERROR: Sound        f:0 st:225,153,030 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_65
+ERROR: Sound        f:0 st:225,153,030 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_66
+ERROR: Sound        f:0 st:225,153,030 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_67
+ERROR: Sound        f:0 st:225,153,030 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_68
+ERROR: Sound        f:0 st:225,153,030 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_73
+ERROR: Sound        f:0 st:225,153,030 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_72
+ERROR: Sound        f:0 st:225,153,030 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_75
+ERROR: Sound        f:0 st:225,153,030 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_8
+ERROR: Sound        f:0 st:225,153,030 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_9
+ERROR: Sound        f:0 st:225,153,030 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_10
+ERROR: Sound        f:0 st:225,153,030 at BrokenFences.addBrokenTiles         > Missing ThumpSound for breakable object fencing_01_11
+ERROR: General      f:0 st:225,153,276 at CraftRecipeComponentScript.getIconTexture> CraftRecipeComponentScript: Recipe Piano missing UiConfigScript - falling back to SpriteConfigScript first world object face for recipe icon.
+ERROR: WorldGen     f:0 st:225,154,514> IsoPropertyType.lookupOrDefaultStr> Exception thrown
+	zombie.core.properties.IsoPropertyType$IsoPropertyTypeNotFoundException: Property Name not found: WindowShape at IsoPropertyType.lookup(IsoPropertyType.java:277). Message: Property Name not found: WindowShape
+	Stack trace:
+		zombie.core.properties.IsoPropertyType.lookup(IsoPropertyType.java:277)
+		zombie.core.properties.IsoPropertyType.lookupOrDefaultStr(IsoPropertyType.java:285)
+		zombie.core.TilePropertyAliasMap.register(TilePropertyAliasMap.java:54)
+		zombie.core.TilePropertyAliasMap.Generate(TilePropertyAliasMap.java:27)
+		zombie.iso.IsoWorld.GenerateTilePropertyLookupTables(IsoWorld.java:1348)
+		zombie.iso.IsoWorld.init(IsoWorld.java:2274)
+		zombie.network.GameServer.main(GameServer.java:829)
+ERROR: Lua          f:0 st:225,161,705 at Lua(Vanilla).handleMannequinZone    > ERROR: Mannequin zone missing properties in media/maps/Muldraugh, KY/objects.lua coords: 13583, 1299, 0
+ERROR: General      f:0 st:225,162,466 at Basements.mergeRoomsOntoMetaCell    > duplicate RoomDef.metaID for room at 10707,9484,0
+ERROR: General      f:0 st:225,162,625 at IsoMetaGrid.load                    > invalid room metaID #231 in cell 25,33 while reading map_meta.bin
+ERROR: General      f:0 st:225,162,625 at IsoMetaGrid.load                    > invalid room metaID #327914 in cell 25,33 while reading map_meta.bin
+ERROR: General      f:0 st:225,162,625 at IsoMetaGrid.load                    > invalid room metaID #327911 in cell 25,33 while reading map_meta.bin
+ERROR: General      f:0 st:225,162,625 at IsoMetaGrid.load                    > invalid room metaID #655594 in cell 25,33 while reading map_meta.bin
+[S_API FAIL] Tried to access Steam interface SteamNetworkingUtils004 before SteamAPI_Init succeeded.
+LOG  : General      f:0 st:225,165,638> AnimNode.Parse threw an exception reading file: /data/game/steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/AnimSets/player-vehicle/aim/damn_aim_down_rifle.xml
+ERROR: General      f:0 st:225,165,640> AnimNode.Parse> Exception thrown
+	zombie.util.PZXmlParserException: Exception thrown while parsing XML file "steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/animsets/player-vehicle/aim/damn_aim_down.xml"
+  Caused by:
+    java.io.FileNotFoundException: steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/animsets/player-vehicle/aim/damn_aim_down.xml (No such file or directory) at PZXmlUtil.parseXml(PZXmlUtil.java:56).
+	Stack trace:
+	Caused by: java.io.FileNotFoundException: steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/animsets/player-vehicle/aim/damn_aim_down.xml (No such file or directory)
+		java.base/java.io.FileInputStream.open0(Native Method)
+		java.base/java.io.FileInputStream.open(Unknown Source)
+		java.base/java.io.FileInputStream.<init>(Unknown Source)
+		java.base/java.io.FileInputStream.<init>(Unknown Source)
+		zombie.util.PZXmlUtil.parseXmlInternal(PZXmlUtil.java:294)
+		zombie.util.PZXmlUtil.parseXml(PZXmlUtil.java:54)
+		zombie.util.PZXmlUtil.parseXml(PZXmlUtil.java:56)
+		zombie.util.PZXmlUtil.parseXml(PZXmlUtil.java:75)
+		zombie.util.PZXmlUtil.parse(PZXmlUtil.java:385)
+		zombie.core.skinnedmodel.advancedanimation.AnimNode.Parse(AnimNode.java:225)
+		zombie.core.skinnedmodel.advancedanimation.AnimNodeAssetManager.startLoading(AnimNodeAssetManager.java:14)
+		zombie.asset.AssetManager.doLoad(AssetManager.java:150)
+		zombie.asset.AssetManager.load(AssetManager.java:71)
+		zombie.asset.AssetManager.load(AssetManager.java:55)
+		zombie.core.skinnedmodel.advancedanimation.AnimState.Parse(AnimState.java:90)
+		zombie.core.skinnedmodel.advancedanimation.AnimationSet.Load(AnimationSet.java:65)
+		zombie.core.skinnedmodel.advancedanimation.AnimationSet.GetAnimationSet(AnimationSet.java:26)
+		zombie.Lua.LuaManager$GlobalObject.refreshAnimSets(LuaManager.java:5308)
+		zombie.network.GameServer.main(GameServer.java:908)
+LOG  : General      f:0 st:225,165,641> AnimNode.Parse threw an exception reading file: /data/game/steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/AnimSets/player-vehicle/aim/damn_aim_down_handgun.xml
+ERROR: General      f:0 st:225,165,642> AnimNode.Parse> Exception thrown
+	zombie.util.PZXmlParserException: Exception thrown while parsing XML file "steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/animsets/player-vehicle/aim/damn_aim_down.xml"
+  Caused by:
+    java.io.FileNotFoundException: steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/animsets/player-vehicle/aim/damn_aim_down.xml (No such file or directory) at PZXmlUtil.parseXml(PZXmlUtil.java:56).
+	Stack trace:
+	Caused by: java.io.FileNotFoundException: steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/animsets/player-vehicle/aim/damn_aim_down.xml (No such file or directory)
+		java.base/java.io.FileInputStream.open0(Native Method)
+		java.base/java.io.FileInputStream.open(Unknown Source)
+		java.base/java.io.FileInputStream.<init>(Unknown Source)
+		java.base/java.io.FileInputStream.<init>(Unknown Source)
+		zombie.util.PZXmlUtil.parseXmlInternal(PZXmlUtil.java:294)
+		zombie.util.PZXmlUtil.parseXml(PZXmlUtil.java:54)
+		zombie.util.PZXmlUtil.parseXml(PZXmlUtil.java:56)
+		zombie.util.PZXmlUtil.parseXml(PZXmlUtil.java:75)
+		zombie.util.PZXmlUtil.parse(PZXmlUtil.java:385)
+		zombie.core.skinnedmodel.advancedanimation.AnimNode.Parse(AnimNode.java:225)
+		zombie.core.skinnedmodel.advancedanimation.AnimNodeAssetManager.startLoading(AnimNodeAssetManager.java:14)
+		zombie.asset.AssetManager.doLoad(AssetManager.java:150)
+		zombie.asset.AssetManager.load(AssetManager.java:71)
+		zombie.asset.AssetManager.load(AssetManager.java:55)
+		zombie.core.skinnedmodel.advancedanimation.AnimState.Parse(AnimState.java:90)
+		zombie.core.skinnedmodel.advancedanimation.AnimationSet.Load(AnimationSet.java:65)
+		zombie.core.skinnedmodel.advancedanimation.AnimationSet.GetAnimationSet(AnimationSet.java:26)
+		zombie.Lua.LuaManager$GlobalObject.refreshAnimSets(LuaManager.java:5308)
+		zombie.network.GameServer.main(GameServer.java:908)
+LOG  : General      f:0 st:225,165,643> AnimNode.Parse threw an exception reading file: /data/game/steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/AnimSets/player-vehicle/aim/damn_aim_handgun.xml
+ERROR: General      f:0 st:225,165,643> AnimNode.Parse> Exception thrown
+	zombie.util.PZXmlParserException: Exception thrown while parsing XML file "steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/animsets/player-vehicle/aim/damn_aim_default.xml"
+  Caused by:
+    java.io.FileNotFoundException: steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/animsets/player-vehicle/aim/damn_aim_default.xml (No such file or directory) at PZXmlUtil.parseXml(PZXmlUtil.java:56).
+	Stack trace:
+	Caused by: java.io.FileNotFoundException: steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/animsets/player-vehicle/aim/damn_aim_default.xml (No such file or directory)
+		java.base/java.io.FileInputStream.open0(Native Method)
+		java.base/java.io.FileInputStream.open(Unknown Source)
+		java.base/java.io.FileInputStream.<init>(Unknown Source)
+		java.base/java.io.FileInputStream.<init>(Unknown Source)
+		zombie.util.PZXmlUtil.parseXmlInternal(PZXmlUtil.java:294)
+		zombie.util.PZXmlUtil.parseXml(PZXmlUtil.java:54)
+		zombie.util.PZXmlUtil.parseXml(PZXmlUtil.java:56)
+		zombie.util.PZXmlUtil.parseXml(PZXmlUtil.java:75)
+		zombie.util.PZXmlUtil.parse(PZXmlUtil.java:385)
+		zombie.core.skinnedmodel.advancedanimation.AnimNode.Parse(AnimNode.java:225)
+		zombie.core.skinnedmodel.advancedanimation.AnimNodeAssetManager.startLoading(AnimNodeAssetManager.java:14)
+		zombie.asset.AssetManager.doLoad(AssetManager.java:150)
+		zombie.asset.AssetManager.load(AssetManager.java:71)
+		zombie.asset.AssetManager.load(AssetManager.java:55)
+		zombie.core.skinnedmodel.advancedanimation.AnimState.Parse(AnimState.java:90)
+		zombie.core.skinnedmodel.advancedanimation.AnimationSet.Load(AnimationSet.java:65)
+		zombie.core.skinnedmodel.advancedanimation.AnimationSet.GetAnimationSet(AnimationSet.java:26)
+		zombie.Lua.LuaManager$GlobalObject.refreshAnimSets(LuaManager.java:5308)
+		zombie.network.GameServer.main(GameServer.java:908)
+LOG  : General      f:0 st:225,165,643> AnimNode.Parse threw an exception reading file: /data/game/steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/AnimSets/player-vehicle/aim/damn_aim_2handed.xml
+ERROR: General      f:0 st:225,165,643> AnimNode.Parse> Exception thrown
+	zombie.util.PZXmlParserException: Exception thrown while parsing XML file "steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/animsets/player-vehicle/aim/damn_aim_default.xml"
+  Caused by:
+    java.io.FileNotFoundException: steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/animsets/player-vehicle/aim/damn_aim_default.xml (No such file or directory) at PZXmlUtil.parseXml(PZXmlUtil.java:56).
+	Stack trace:
+	Caused by: java.io.FileNotFoundException: steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/animsets/player-vehicle/aim/damn_aim_default.xml (No such file or directory)
+		java.base/java.io.FileInputStream.open0(Native Method)
+		java.base/java.io.FileInputStream.open(Unknown Source)
+		java.base/java.io.FileInputStream.<init>(Unknown Source)
+		java.base/java.io.FileInputStream.<init>(Unknown Source)
+		zombie.util.PZXmlUtil.parseXmlInternal(PZXmlUtil.java:294)
+		zombie.util.PZXmlUtil.parseXml(PZXmlUtil.java:54)
+		zombie.util.PZXmlUtil.parseXml(PZXmlUtil.java:56)
+		zombie.util.PZXmlUtil.parseXml(PZXmlUtil.java:75)
+		zombie.util.PZXmlUtil.parse(PZXmlUtil.java:385)
+		zombie.core.skinnedmodel.advancedanimation.AnimNode.Parse(AnimNode.java:225)
+		zombie.core.skinnedmodel.advancedanimation.AnimNodeAssetManager.startLoading(AnimNodeAssetManager.java:14)
+		zombie.asset.AssetManager.doLoad(AssetManager.java:150)
+		zombie.asset.AssetManager.load(AssetManager.java:71)
+		zombie.asset.AssetManager.load(AssetManager.java:55)
+		zombie.core.skinnedmodel.advancedanimation.AnimState.Parse(AnimState.java:90)
+		zombie.core.skinnedmodel.advancedanimation.AnimationSet.Load(AnimationSet.java:65)
+		zombie.core.skinnedmodel.advancedanimation.AnimationSet.GetAnimationSet(AnimationSet.java:26)
+		zombie.Lua.LuaManager$GlobalObject.refreshAnimSets(LuaManager.java:5308)
+		zombie.network.GameServer.main(GameServer.java:908)
+LOG  : General      f:0 st:225,165,644> AnimNode.Parse threw an exception reading file: /data/game/steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/AnimSets/player-vehicle/aim/damn_aim_down_2handed.xml
+ERROR: General      f:0 st:225,165,644> AnimNode.Parse> Exception thrown
+	zombie.util.PZXmlParserException: Exception thrown while parsing XML file "steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/animsets/player-vehicle/aim/damn_aim_down.xml"
+  Caused by:
+    java.io.FileNotFoundException: steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/animsets/player-vehicle/aim/damn_aim_down.xml (No such file or directory) at PZXmlUtil.parseXml(PZXmlUtil.java:56).
+	Stack trace:
+	Caused by: java.io.FileNotFoundException: steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/animsets/player-vehicle/aim/damn_aim_down.xml (No such file or directory)
+		java.base/java.io.FileInputStream.open0(Native Method)
+		java.base/java.io.FileInputStream.open(Unknown Source)
+		java.base/java.io.FileInputStream.<init>(Unknown Source)
+		java.base/java.io.FileInputStream.<init>(Unknown Source)
+		zombie.util.PZXmlUtil.parseXmlInternal(PZXmlUtil.java:294)
+		zombie.util.PZXmlUtil.parseXml(PZXmlUtil.java:54)
+		zombie.util.PZXmlUtil.parseXml(PZXmlUtil.java:56)
+		zombie.util.PZXmlUtil.parseXml(PZXmlUtil.java:75)
+		zombie.util.PZXmlUtil.parse(PZXmlUtil.java:385)
+		zombie.core.skinnedmodel.advancedanimation.AnimNode.Parse(AnimNode.java:225)
+		zombie.core.skinnedmodel.advancedanimation.AnimNodeAssetManager.startLoading(AnimNodeAssetManager.java:14)
+		zombie.asset.AssetManager.doLoad(AssetManager.java:150)
+		zombie.asset.AssetManager.load(AssetManager.java:71)
+		zombie.asset.AssetManager.load(AssetManager.java:55)
+		zombie.core.skinnedmodel.advancedanimation.AnimState.Parse(AnimState.java:90)
+		zombie.core.skinnedmodel.advancedanimation.AnimationSet.Load(AnimationSet.java:65)
+		zombie.core.skinnedmodel.advancedanimation.AnimationSet.GetAnimationSet(AnimationSet.java:26)
+		zombie.Lua.LuaManager$GlobalObject.refreshAnimSets(LuaManager.java:5308)
+		zombie.network.GameServer.main(GameServer.java:908)
+LOG  : General      f:0 st:225,165,644> AnimNode.Parse threw an exception reading file: /data/game/steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/AnimSets/player-vehicle/aim/damn_aim_down_heavy.xml
+ERROR: General      f:0 st:225,165,644> AnimNode.Parse> Exception thrown
+	zombie.util.PZXmlParserException: Exception thrown while parsing XML file "steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/animsets/player-vehicle/aim/damn_aim_down.xml"
+  Caused by:
+    java.io.FileNotFoundException: steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/animsets/player-vehicle/aim/damn_aim_down.xml (No such file or directory) at PZXmlUtil.parseXml(PZXmlUtil.java:56).
+	Stack trace:
+	Caused by: java.io.FileNotFoundException: steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/animsets/player-vehicle/aim/damn_aim_down.xml (No such file or directory)
+		java.base/java.io.FileInputStream.open0(Native Method)
+		java.base/java.io.FileInputStream.open(Unknown Source)
+		java.base/java.io.FileInputStream.<init>(Unknown Source)
+		java.base/java.io.FileInputStream.<init>(Unknown Source)
+		zombie.util.PZXmlUtil.parseXmlInternal(PZXmlUtil.java:294)
+		zombie.util.PZXmlUtil.parseXml(PZXmlUtil.java:54)
+		zombie.util.PZXmlUtil.parseXml(PZXmlUtil.java:56)
+		zombie.util.PZXmlUtil.parseXml(PZXmlUtil.java:75)
+		zombie.util.PZXmlUtil.parse(PZXmlUtil.java:385)
+		zombie.core.skinnedmodel.advancedanimation.AnimNode.Parse(AnimNode.java:225)
+		zombie.core.skinnedmodel.advancedanimation.AnimNodeAssetManager.startLoading(AnimNodeAssetManager.java:14)
+		zombie.asset.AssetManager.doLoad(AssetManager.java:150)
+		zombie.asset.AssetManager.load(AssetManager.java:71)
+		zombie.asset.AssetManager.load(AssetManager.java:55)
+		zombie.core.skinnedmodel.advancedanimation.AnimState.Parse(AnimState.java:90)
+		zombie.core.skinnedmodel.advancedanimation.AnimationSet.Load(AnimationSet.java:65)
+		zombie.core.skinnedmodel.advancedanimation.AnimationSet.GetAnimationSet(AnimationSet.java:26)
+		zombie.Lua.LuaManager$GlobalObject.refreshAnimSets(LuaManager.java:5308)
+		zombie.network.GameServer.main(GameServer.java:908)
+LOG  : General      f:0 st:225,165,645> AnimNode.Parse threw an exception reading file: /data/game/steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/AnimSets/player-vehicle/aim/damn_aim_rifle.xml
+ERROR: General      f:0 st:225,165,645> AnimNode.Parse> Exception thrown
+	zombie.util.PZXmlParserException: Exception thrown while parsing XML file "steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/animsets/player-vehicle/aim/damn_aim_default.xml"
+  Caused by:
+    java.io.FileNotFoundException: steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/animsets/player-vehicle/aim/damn_aim_default.xml (No such file or directory) at PZXmlUtil.parseXml(PZXmlUtil.java:56).
+	Stack trace:
+	Caused by: java.io.FileNotFoundException: steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/animsets/player-vehicle/aim/damn_aim_default.xml (No such file or directory)
+		java.base/java.io.FileInputStream.open0(Native Method)
+		java.base/java.io.FileInputStream.open(Unknown Source)
+		java.base/java.io.FileInputStream.<init>(Unknown Source)
+		java.base/java.io.FileInputStream.<init>(Unknown Source)
+		zombie.util.PZXmlUtil.parseXmlInternal(PZXmlUtil.java:294)
+		zombie.util.PZXmlUtil.parseXml(PZXmlUtil.java:54)
+		zombie.util.PZXmlUtil.parseXml(PZXmlUtil.java:56)
+		zombie.util.PZXmlUtil.parseXml(PZXmlUtil.java:75)
+		zombie.util.PZXmlUtil.parse(PZXmlUtil.java:385)
+		zombie.core.skinnedmodel.advancedanimation.AnimNode.Parse(AnimNode.java:225)
+		zombie.core.skinnedmodel.advancedanimation.AnimNodeAssetManager.startLoading(AnimNodeAssetManager.java:14)
+		zombie.asset.AssetManager.doLoad(AssetManager.java:150)
+		zombie.asset.AssetManager.load(AssetManager.java:71)
+		zombie.asset.AssetManager.load(AssetManager.java:55)
+		zombie.core.skinnedmodel.advancedanimation.AnimState.Parse(AnimState.java:90)
+		zombie.core.skinnedmodel.advancedanimation.AnimationSet.Load(AnimationSet.java:65)
+		zombie.core.skinnedmodel.advancedanimation.AnimationSet.GetAnimationSet(AnimationSet.java:26)
+		zombie.Lua.LuaManager$GlobalObject.refreshAnimSets(LuaManager.java:5308)
+		zombie.network.GameServer.main(GameServer.java:908)
+LOG  : General      f:0 st:225,165,645> AnimNode.Parse threw an exception reading file: /data/game/steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/AnimSets/player-vehicle/aim/damn_aim_spear.xml
+ERROR: General      f:0 st:225,165,645> AnimNode.Parse> Exception thrown
+	zombie.util.PZXmlParserException: Exception thrown while parsing XML file "steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/animsets/player-vehicle/aim/damn_aim_default.xml"
+  Caused by:
+    java.io.FileNotFoundException: steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/animsets/player-vehicle/aim/damn_aim_default.xml (No such file or directory) at PZXmlUtil.parseXml(PZXmlUtil.java:56).
+	Stack trace:
+	Caused by: java.io.FileNotFoundException: steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/animsets/player-vehicle/aim/damn_aim_default.xml (No such file or directory)
+		java.base/java.io.FileInputStream.open0(Native Method)
+		java.base/java.io.FileInputStream.open(Unknown Source)
+		java.base/java.io.FileInputStream.<init>(Unknown Source)
+		java.base/java.io.FileInputStream.<init>(Unknown Source)
+		zombie.util.PZXmlUtil.parseXmlInternal(PZXmlUtil.java:294)
+		zombie.util.PZXmlUtil.parseXml(PZXmlUtil.java:54)
+		zombie.util.PZXmlUtil.parseXml(PZXmlUtil.java:56)
+		zombie.util.PZXmlUtil.parseXml(PZXmlUtil.java:75)
+		zombie.util.PZXmlUtil.parse(PZXmlUtil.java:385)
+		zombie.core.skinnedmodel.advancedanimation.AnimNode.Parse(AnimNode.java:225)
+		zombie.core.skinnedmodel.advancedanimation.AnimNodeAssetManager.startLoading(AnimNodeAssetManager.java:14)
+		zombie.asset.AssetManager.doLoad(AssetManager.java:150)
+		zombie.asset.AssetManager.load(AssetManager.java:71)
+		zombie.asset.AssetManager.load(AssetManager.java:55)
+		zombie.core.skinnedmodel.advancedanimation.AnimState.Parse(AnimState.java:90)
+		zombie.core.skinnedmodel.advancedanimation.AnimationSet.Load(AnimationSet.java:65)
+		zombie.core.skinnedmodel.advancedanimation.AnimationSet.GetAnimationSet(AnimationSet.java:26)
+		zombie.Lua.LuaManager$GlobalObject.refreshAnimSets(LuaManager.java:5308)
+		zombie.network.GameServer.main(GameServer.java:908)
+LOG  : General      f:0 st:225,165,646> AnimNode.Parse threw an exception reading file: /data/game/steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/AnimSets/player-vehicle/aim/damn_aim_chainsaw.xml
+ERROR: General      f:0 st:225,165,646> AnimNode.Parse> Exception thrown
+	zombie.util.PZXmlParserException: Exception thrown while parsing XML file "steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/animsets/player-vehicle/aim/damn_aim_default.xml"
+  Caused by:
+    java.io.FileNotFoundException: steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/animsets/player-vehicle/aim/damn_aim_default.xml (No such file or directory) at PZXmlUtil.parseXml(PZXmlUtil.java:56).
+	Stack trace:
+	Caused by: java.io.FileNotFoundException: steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/animsets/player-vehicle/aim/damn_aim_default.xml (No such file or directory)
+		java.base/java.io.FileInputStream.open0(Native Method)
+		java.base/java.io.FileInputStream.open(Unknown Source)
+		java.base/java.io.FileInputStream.<init>(Unknown Source)
+		java.base/java.io.FileInputStream.<init>(Unknown Source)
+		zombie.util.PZXmlUtil.parseXmlInternal(PZXmlUtil.java:294)
+		zombie.util.PZXmlUtil.parseXml(PZXmlUtil.java:54)
+		zombie.util.PZXmlUtil.parseXml(PZXmlUtil.java:56)
+		zombie.util.PZXmlUtil.parseXml(PZXmlUtil.java:75)
+		zombie.util.PZXmlUtil.parse(PZXmlUtil.java:385)
+		zombie.core.skinnedmodel.advancedanimation.AnimNode.Parse(AnimNode.java:225)
+		zombie.core.skinnedmodel.advancedanimation.AnimNodeAssetManager.startLoading(AnimNodeAssetManager.java:14)
+		zombie.asset.AssetManager.doLoad(AssetManager.java:150)
+		zombie.asset.AssetManager.load(AssetManager.java:71)
+		zombie.asset.AssetManager.load(AssetManager.java:55)
+		zombie.core.skinnedmodel.advancedanimation.AnimState.Parse(AnimState.java:90)
+		zombie.core.skinnedmodel.advancedanimation.AnimationSet.Load(AnimationSet.java:65)
+		zombie.core.skinnedmodel.advancedanimation.AnimationSet.GetAnimationSet(AnimationSet.java:26)
+		zombie.Lua.LuaManager$GlobalObject.refreshAnimSets(LuaManager.java:5308)
+		zombie.network.GameServer.main(GameServer.java:908)
+LOG  : General      f:0 st:225,165,646> AnimNode.Parse threw an exception reading file: /data/game/steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/AnimSets/player-vehicle/aim/damn_aim_down_spear.xml
+ERROR: General      f:0 st:225,165,646> AnimNode.Parse> Exception thrown
+	zombie.util.PZXmlParserException: Exception thrown while parsing XML file "steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/animsets/player-vehicle/aim/damn_aim_down.xml"
+  Caused by:
+    java.io.FileNotFoundException: steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/animsets/player-vehicle/aim/damn_aim_down.xml (No such file or directory) at PZXmlUtil.parseXml(PZXmlUtil.java:56).
+	Stack trace:
+	Caused by: java.io.FileNotFoundException: steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/animsets/player-vehicle/aim/damn_aim_down.xml (No such file or directory)
+		java.base/java.io.FileInputStream.open0(Native Method)
+		java.base/java.io.FileInputStream.open(Unknown Source)
+		java.base/java.io.FileInputStream.<init>(Unknown Source)
+		java.base/java.io.FileInputStream.<init>(Unknown Source)
+		zombie.util.PZXmlUtil.parseXmlInternal(PZXmlUtil.java:294)
+		zombie.util.PZXmlUtil.parseXml(PZXmlUtil.java:54)
+		zombie.util.PZXmlUtil.parseXml(PZXmlUtil.java:56)
+		zombie.util.PZXmlUtil.parseXml(PZXmlUtil.java:75)
+		zombie.util.PZXmlUtil.parse(PZXmlUtil.java:385)
+		zombie.core.skinnedmodel.advancedanimation.AnimNode.Parse(AnimNode.java:225)
+		zombie.core.skinnedmodel.advancedanimation.AnimNodeAssetManager.startLoading(AnimNodeAssetManager.java:14)
+		zombie.asset.AssetManager.doLoad(AssetManager.java:150)
+		zombie.asset.AssetManager.load(AssetManager.java:71)
+		zombie.asset.AssetManager.load(AssetManager.java:55)
+		zombie.core.skinnedmodel.advancedanimation.AnimState.Parse(AnimState.java:90)
+		zombie.core.skinnedmodel.advancedanimation.AnimationSet.Load(AnimationSet.java:65)
+		zombie.core.skinnedmodel.advancedanimation.AnimationSet.GetAnimationSet(AnimationSet.java:26)
+		zombie.Lua.LuaManager$GlobalObject.refreshAnimSets(LuaManager.java:5308)
+		zombie.network.GameServer.main(GameServer.java:908)
+LOG  : General      f:0 st:225,165,647> AnimNode.Parse threw an exception reading file: /data/game/steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/AnimSets/player-vehicle/aim/damn_aim_heavy.xml
+ERROR: General      f:0 st:225,165,647> AnimNode.Parse> Exception thrown
+	zombie.util.PZXmlParserException: Exception thrown while parsing XML file "steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/animsets/player-vehicle/aim/damn_aim_default.xml"
+  Caused by:
+    java.io.FileNotFoundException: steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/animsets/player-vehicle/aim/damn_aim_default.xml (No such file or directory) at PZXmlUtil.parseXml(PZXmlUtil.java:56).
+	Stack trace:
+	Caused by: java.io.FileNotFoundException: steamapps/workshop/content/108600/3171167894/mods/damnlib/common/media/animsets/player-vehicle/aim/damn_aim_default.xml (No such file or directory)
+		java.base/java.io.FileInputStream.open0(Native Method)
+		java.base/java.io.FileInputStream.open(Unknown Source)
+		java.base/java.io.FileInputStream.<init>(Unknown Source)
+		java.base/java.io.FileInputStream.<init>(Unknown Source)
+		zombie.util.PZXmlUtil.parseXmlInternal(PZXmlUtil.java:294)
+		zombie.util.PZXmlUtil.parseXml(PZXmlUtil.java:54)
+		zombie.util.PZXmlUtil.parseXml(PZXmlUtil.java:56)
+		zombie.util.PZXmlUtil.parseXml(PZXmlUtil.java:75)
+		zombie.util.PZXmlUtil.parse(PZXmlUtil.java:385)
+		zombie.core.skinnedmodel.advancedanimation.AnimNode.Parse(AnimNode.java:225)
+		zombie.core.skinnedmodel.advancedanimation.AnimNodeAssetManager.startLoading(AnimNodeAssetManager.java:14)
+		zombie.asset.AssetManager.doLoad(AssetManager.java:150)
+		zombie.asset.AssetManager.load(AssetManager.java:71)
+		zombie.asset.AssetManager.load(AssetManager.java:55)
+		zombie.core.skinnedmodel.advancedanimation.AnimState.Parse(AnimState.java:90)
+		zombie.core.skinnedmodel.advancedanimation.AnimationSet.Load(AnimationSet.java:65)
+		zombie.core.skinnedmodel.advancedanimation.AnimationSet.GetAnimationSet(AnimationSet.java:26)
+		zombie.Lua.LuaManager$GlobalObject.refreshAnimSets(LuaManager.java:5308)
+		zombie.network.GameServer.main(GameServer.java:908)
