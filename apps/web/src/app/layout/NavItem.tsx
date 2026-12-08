@@ -25,7 +25,9 @@ function NavItem({ icon, label, to, badge }: NavItemProps) {
         <span className="ml-auto font-mono text-[11px] font-medium text-mark-changed">
           <span className="sr-only">, </span>
           {badge}
-          <span className="sr-only"> mudanças pendentes</span>
+          <span className="sr-only">
+            {badge === 1 ? ' mudança pendente' : ' mudanças pendentes'}
+          </span>
         </span>
       )}
     </>

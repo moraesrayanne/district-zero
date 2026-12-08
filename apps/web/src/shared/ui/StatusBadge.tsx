@@ -46,8 +46,10 @@ function StatusBadge({ status, size = 'md', className, ...props }: StatusBadgePr
       className={cn(
         badgeVariants({ size }),
         TONE_CLASSES[statusTone[status]],
-        // "Sem comunicação" is a state of the dashboard, not of the game: dashed, not solid.
-        status === 'offline' && 'border-dashed border-border-hover',
+        // "Sem comunicação" is a state of the dashboard, not of the game. The catalog (sm) draws it
+        // dashed; the Painel (md, lg) draws it solid.
+        status === 'offline' && 'border-border-hover',
+        status === 'offline' && size === 'sm' && 'border-dashed',
         className,
       )}
       {...props}

@@ -358,3 +358,156 @@ export function StatusMark({
     </svg>
   );
 }
+
+const POWER_PATH = 'M8 1.5v6M4.5 3.8a5.5 5.5 0 1 0 7 0';
+const RESTART_PATH = 'M13.5 8a5.5 5.5 0 1 1-1.8-4.1M13.5 2v3.2h-3.2';
+
+// The glyphs of the power buttons. "Ligar" and "Desligar" share the power symbol, as in the design.
+export function PowerIcon({
+  size = 14,
+  strokeWidth = 1.7,
+  ...props
+}: SvgProps & { size?: number; strokeWidth?: number }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="flex-none"
+      {...props}
+    >
+      <path d={POWER_PATH} />
+    </svg>
+  );
+}
+
+export function RestartIcon({ size = 14, ...props }: SvgProps & { size?: number }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="flex-none"
+      {...props}
+    >
+      <path d={RESTART_PATH} />
+    </svg>
+  );
+}
+
+// A finished step: a filled disc in the color of the tone with a check cut out of it.
+export function StepDoneIcon({
+  size = 14,
+  color,
+  ...props
+}: SvgProps & { size?: number; color: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width={size}
+      height={size}
+      viewBox="0 0 14 14"
+      className="flex-none"
+      {...props}
+    >
+      <circle cx="7" cy="7" r="6" fill={color} />
+      <path d="M4.3 7.2l1.8 1.8 3.6-3.8" fill="none" stroke="var(--dz-bg)" strokeWidth="1.6" />
+    </svg>
+  );
+}
+
+// A step that has not started: an empty ring.
+export function StepTodoIcon({ size = 14, ...props }: SvgProps & { size?: number }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width={size}
+      height={size}
+      viewBox="0 0 14 14"
+      className="flex-none"
+      {...props}
+    >
+      <circle cx="7" cy="7" r="5.5" fill="none" stroke="var(--dz-text-subtle)" strokeWidth="1.4" />
+    </svg>
+  );
+}
+
+export function ChevronToggleIcon({ open, ...props }: SvgProps & { open: boolean }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width="14"
+      height="14"
+      viewBox="0 0 14 14"
+      fill="none"
+      stroke="var(--dz-pending-text)"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
+      <path d={open ? 'M3.5 8.75L7 5.25l3.5 3.5' : 'M3.5 5.25L7 8.75l3.5-3.5'} />
+    </svg>
+  );
+}
+
+export function CheckRingIcon({ size = 16, ...props }: SvgProps & { size?: number }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="var(--dz-text-muted)"
+      strokeWidth="1.5"
+      className="flex-none"
+      {...props}
+    >
+      <circle cx="8" cy="8" r="6.5" />
+      <path d="M5.2 8.2l1.9 1.9 3.8-4" />
+    </svg>
+  );
+}
+
+export function ClockIcon({ size = 14, ...props }: SvgProps & { size?: number }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="var(--dz-text-muted)"
+      strokeWidth="1.5"
+      className="flex-none"
+      {...props}
+    >
+      <circle cx="8" cy="8" r="6.5" />
+      <path d="M8 4.5V8l2.5 1.5" />
+    </svg>
+  );
+}
+
+// A small spinner for "waiting for something outside the screen" lines (not the button loading).
+export function WaitSpinner({ size = 10 }: { size?: number }) {
+  return (
+    <span
+      aria-hidden
+      style={{ width: size, height: size }}
+      className="box-content animate-dz-spin rounded-full border-2 border-text-muted border-r-transparent [animation-duration:1s] motion-reduce:animate-none"
+    />
+  );
+}

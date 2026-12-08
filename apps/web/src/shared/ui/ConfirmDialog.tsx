@@ -49,6 +49,9 @@ interface ConfirmDialogProps {
   confirmLabel: string;
   cancelLabel?: string;
   tone?: 'default' | 'danger';
+  // Extra classes for the confirm button, for the action that has a color of its own (starting
+  // the server is green).
+  confirmClassName?: string;
   // Who is playing right now: listed so the person sees who will be disconnected.
   players?: ConfirmPlayer[];
   // The pending changes that the action will apply, with their authors.
@@ -118,12 +121,9 @@ function PendingList({ items, mobile }: { items: ConfirmPendingItem[]; mobile: b
         <span aria-hidden className="mt-1.5 size-2 shrink-0 rounded-full bg-mark-changed" />
         <span>
           Vai aplicar:{' '}
-          {items.map(({ who, text }, index) => (
-            <span key={`${who}-${text}`}>
-              {index > 0 && ' e '}
-              <b className="font-semibold">{who}</b> {text}
-            </span>
-          ))}
+          <b className="font-semibold">
+            {items.map(({ who, text }) => `${who} ${text}`).join(' e ')}.
+          </b>
         </span>
       </div>
     );
@@ -160,6 +160,7 @@ function ConfirmContent({
   confirmLabel,
   cancelLabel = 'Cancelar',
   tone = 'default',
+  confirmClassName,
   players,
   pendingItems,
   onConfirm,
@@ -221,7 +222,7 @@ function ConfirmContent({
     <Button
       size={size}
       variant={tone === 'danger' ? 'danger' : 'primary'}
-      className={tone === 'danger' ? SOLID_DANGER : undefined}
+      className={cn(tone === 'danger' && SOLID_DANGER, confirmClassName)}
       aria-disabled={pending || undefined}
       loading={pending}
       onClick={() => void handleConfirm()}

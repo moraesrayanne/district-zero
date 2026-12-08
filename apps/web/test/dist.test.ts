@@ -50,6 +50,13 @@ function findExternalUrls(content: string): string[] {
 // Text that only the gallery (src/app/dev/UiGallery.tsx) has.
 const GALLERY_MARKER = 'Página só de desenvolvimento';
 
+// Text that only the dev scenario picker of the Painel (src/features/dashboard/dev) has: its
+// heading, and a line of the sample failure log that no other file mentions.
+const SCENARIO_MARKERS = ['Cenário de desenvolvimento', 'requires "damnlib"'];
+
+// A name only the sample server of the Painel has: the mock is on by default, so it ships.
+const SAMPLE_DATA_MARKER = "'69 Ford Mustang";
+
 // What MSW leaves in a bundle (or in public/) when a test file leaks into production code.
 const MSW_MARKER = /@mswjs|setupServer|mockServiceWorker/;
 
@@ -102,6 +109,26 @@ describe('production build', () => {
       .map((path) => relative(DIST_DIR, path));
 
     expect(offenders).toEqual([]);
+  });
+
+  it('does not contain the development-only scenario picker of the Painel', () => {
+    const offenders = files
+      .filter((path) => ['.html', '.js', '.css'].includes(extname(path)))
+      .filter((path) => {
+        const content = readFileSync(path, 'utf8');
+        return SCENARIO_MARKERS.some((marker) => content.includes(marker));
+      })
+      .map((path) => relative(DIST_DIR, path));
+
+    expect(offenders).toEqual([]);
+  });
+
+  it('ships the sample data of the Painel, which is the default until the API is connected', () => {
+    const shipped = files
+      .filter((path) => extname(path) === '.js')
+      .some((path) => readFileSync(path, 'utf8').includes(SAMPLE_DATA_MARKER));
+
+    expect(shipped).toBe(true);
   });
 
   it('does not contain MSW or its service worker', () => {

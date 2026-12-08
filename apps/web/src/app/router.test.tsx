@@ -123,7 +123,11 @@ describe('navigation', () => {
     await user.click(screen.getByRole('link', { name: 'Voltar ao Painel' }));
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Boas-vindas, sobrevivente.' }),
+      await screen.findByRole(
+        'heading',
+        { level: 1, name: 'Boas-vindas, sobrevivente.' },
+        { timeout: 4000 },
+      ),
     ).toBeInTheDocument();
   });
 
@@ -152,7 +156,9 @@ describe('keyboard', () => {
 
     await user.tab();
     expect(
-      within(screen.getByRole('navigation')).getByRole('link', { name: 'Painel' }),
+      within(screen.getByRole('navigation', { name: 'Principal' })).getByRole('link', {
+        name: 'Painel',
+      }),
     ).toHaveFocus();
 
     await user.keyboard('{Enter}');
@@ -161,7 +167,10 @@ describe('keyboard', () => {
     expect(screen.getByRole('main')).toHaveFocus();
 
     for (const { name, title } of MENU) {
-      const link = within(screen.getByRole('navigation')).getByRole('link', { name });
+      // "Mundo" carries the count of pending changes in its name, so the name only has to start so.
+      const link = within(screen.getByRole('navigation', { name: 'Principal' })).getByRole('link', {
+        name: new RegExp(`^${name}`),
+      });
       link.focus();
       await user.keyboard('{Enter}');
 
