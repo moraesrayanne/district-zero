@@ -50,10 +50,6 @@ function findExternalUrls(content: string): string[] {
 // Text that only the gallery (src/app/dev/UiGallery.tsx) has.
 const GALLERY_MARKER = 'Página só de desenvolvimento';
 
-// Text that only the dev scenario picker of the Painel (src/features/dashboard/dev) has: its
-// heading, and a line of the sample failure log that no other file mentions.
-const SCENARIO_MARKERS = ['Cenário de desenvolvimento', 'requires "damnlib"'];
-
 // A name only the sample server of the Painel has: the mock is on by default, so it ships.
 const SAMPLE_DATA_MARKER = "'69 Ford Mustang";
 
@@ -127,18 +123,6 @@ describe('production build', () => {
     const offenders = files
       .filter((path) => ['.html', '.js', '.css'].includes(extname(path)))
       .filter((path) => readFileSync(path, 'utf8').includes(GALLERY_MARKER))
-      .map((path) => relative(DIST_DIR, path));
-
-    expect(offenders).toEqual([]);
-  });
-
-  it('does not contain the development-only scenario picker of the Painel', () => {
-    const offenders = files
-      .filter((path) => ['.html', '.js', '.css'].includes(extname(path)))
-      .filter((path) => {
-        const content = readFileSync(path, 'utf8');
-        return SCENARIO_MARKERS.some((marker) => content.includes(marker));
-      })
       .map((path) => relative(DIST_DIR, path));
 
     expect(offenders).toEqual([]);

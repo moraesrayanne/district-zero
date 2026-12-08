@@ -30,7 +30,6 @@ import type { DashboardSnapshot } from '../types';
 
 import { DashboardAlerts } from './DashboardAlerts';
 import { DashboardSkeleton } from './DashboardSkeleton';
-import { DevScenarios } from './DevScenarios';
 import { HistoryCard } from './HistoryCard';
 import { LogCard } from './LogCard';
 import { StartFailurePanel } from './StartFailurePanel';
@@ -159,7 +158,6 @@ export function DashboardPage() {
     return (
       <>
         <DashboardSkeleton />
-        <DevScenarios />
       </>
     );
   }
@@ -348,7 +346,6 @@ export function DashboardPage() {
           />
         </ShellFooter>
         {dialogs}
-        <DevScenarios />
       </>
     );
   }
@@ -403,7 +400,6 @@ export function DashboardPage() {
       <HistoryCard snapshot={snapshot} metric={metric} onMetricChange={setMetric} />
       <Shortcuts snapshot={snapshot} />
       {dialogs}
-      <DevScenarios />
     </>
   );
 }

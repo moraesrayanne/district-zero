@@ -49,7 +49,7 @@ próxima recarga.
 3. Abra `http://localhost:5173`: sem sessão, o app mostra o login.
 
 O Painel tem a sua própria chave, `VITE_DASHBOARD_MOCK`. Ligada (o padrão no desenvolvimento), ele
-mostra o servidor de exemplo do design, com o seletor de cenários. Para ver o servidor real da API
+mostra o servidor de exemplo do design. Para ver o servidor real da API
 local (estado, jogadores, ligar, desligar e reiniciar), desligue-a junto com a sessão de exemplo, por
 exemplo em `apps/web/.env.development.local`: `VITE_DEV_FAKE_SESSION=false` e
 `VITE_DASHBOARD_MOCK=false`. As métricas continuam de exemplo nos dois modos. O build de produção

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { PageHeader } from '@/app/layout/PageHeader';
 import { EmptyState } from '@/shared/ui/EmptyState';
@@ -12,10 +12,6 @@ import { useServerLog } from '../hooks/useServerLog';
 import type { LogFilter, LogLine } from '../types';
 
 import { LogLineRow } from './LogLineRow';
-
-// The picker of sample states is for development: the condition stays inline, so the build drops
-// the import (and the scenarios) in production.
-const ScenarioPicker = import.meta.env.DEV ? lazy(() => import('../dev/ScenarioPicker')) : null;
 
 const FILTERS = [
   { value: 'all', label: 'Tudo' },
@@ -207,11 +203,6 @@ export function LogPage() {
           </button>
         )}
       </div>
-      {ScenarioPicker && (
-        <Suspense fallback={null}>
-          <ScenarioPicker />
-        </Suspense>
-      )}
     </div>
   );
 }
