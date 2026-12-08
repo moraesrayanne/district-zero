@@ -21,19 +21,19 @@ const TONES: Record<
     icon: <InfoCircleIcon />,
     className: 'border-mark-changed bg-mark-changed-bg',
     title: 'text-[13.5px]',
-    description: 'text-[12.5px] text-pending-text',
+    description: 'text-[12.5px] text-pending-text md:mt-0',
   },
   neutral: {
     icon: <InfoCircleIcon stroke="var(--dz-mark-caution)" />,
     className: 'border-border-hover bg-surface-2',
     title: 'text-[13.5px]',
-    description: 'text-[12.5px] text-text-muted',
+    description: 'text-[12.5px] text-text-muted md:mt-0',
   },
   conflict: {
     icon: <SwapIcon />,
     className: 'border-mark-changed bg-surface-2',
     title: 'text-[13.5px]',
-    description: 'text-[12.5px] text-text-muted',
+    description: 'text-[12.5px] text-text-muted md:mt-0',
   },
 };
 

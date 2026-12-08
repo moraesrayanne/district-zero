@@ -33,9 +33,14 @@ describe('StatusBadge', () => {
     expect(new Set(shapes).size).toBeGreaterThanOrEqual(5);
   });
 
-  it('draws the lost connection with a dashed outline', () => {
-    render(<StatusBadge status="offline" />);
+  it('draws the lost connection solid in the Painel and dashed in the catalog', () => {
+    const { rerender } = render(<StatusBadge status="offline" />);
+    expect(screen.getByText('Sem comunicação')).not.toHaveClass('border-dashed');
 
+    rerender(<StatusBadge status="offline" size="lg" />);
+    expect(screen.getByText('Sem comunicação')).not.toHaveClass('border-dashed');
+
+    rerender(<StatusBadge status="offline" size="sm" />);
     expect(screen.getByText('Sem comunicação')).toHaveClass('border-dashed');
   });
 

@@ -96,6 +96,14 @@
   --dz-pending-text: #a3b4d1;
   --dz-pending-divider: #1c2840;
   --dz-logo-fg: #0a0a0b;
+  --dz-pending-muted: #8a9bb8; /* detail and time of a pending change */
+  --dz-pending-action: #c9d6ee; /* ghost buttons on the pending-changes card */
+  --dz-pending-action-border: #33456b;
+  --dz-pending-hover: #18233a;
+  --dz-state-on-solid-fg: #05140b; /* text on the solid green power button */
+  --dz-surface-sunken: #111113; /* shortcut hover, chart band of a powered-off period */
+  --dz-log-bg: #0c0c0d;
+  --dz-chart-grid: #1e1e22;
 
   /* The variables the shadcn components expect, pointing at the tokens above. */
   --background: var(--dz-bg);
@@ -188,6 +196,14 @@
   --color-danger-solid-fg: var(--dz-danger-solid-fg);
   --color-pending-text: var(--dz-pending-text);
   --color-pending-divider: var(--dz-pending-divider);
+  --color-pending-muted: var(--dz-pending-muted);
+  --color-pending-action: var(--dz-pending-action);
+  --color-pending-action-border: var(--dz-pending-action-border);
+  --color-pending-hover: var(--dz-pending-hover);
+  --color-state-on-solid-fg: var(--dz-state-on-solid-fg);
+  --color-surface-sunken: var(--dz-surface-sunken);
+  --color-log-bg: var(--dz-log-bg);
+  --color-chart-grid: var(--dz-chart-grid);
 
   --color-hover: var(--dz-hover);
   --color-surface-footer: var(--dz-surface-footer);
@@ -238,6 +254,17 @@
 
   --font-sans: var(--dz-font-sans);
   --font-mono: var(--dz-font-mono);
+
+  /*
+   * The design writes `font: 600 14px 'Geist'` with no line height, so every text sits at its
+   * natural height. The named sizes (text-sm...) would add Tailwind's own; these keep them equal.
+   */
+  --text-xs--line-height: normal;
+  --text-sm--line-height: normal;
+  --text-base--line-height: normal;
+  --text-lg--line-height: normal;
+  --text-xl--line-height: normal;
+  --text-2xl--line-height: normal;
 
   --animate-dz-spin: dz-spin 0.9s linear infinite;
   --animate-dz-pulse: dz-pulse 1.4s infinite;

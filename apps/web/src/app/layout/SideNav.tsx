@@ -1,5 +1,6 @@
 import { Link, useRouter } from '@tanstack/react-router';
 
+import { usePendingCount } from '@/features/dashboard';
 import { Logo, NavIcon, SignOutIcon, type NavIconName } from '@/shared/ui/icons';
 
 import { NavItem } from './NavItem';
@@ -25,6 +26,7 @@ export function SideNav() {
   const router = useRouter();
   const user = useSessionUser();
   const signOut = useSignOut();
+  const pendingCount = usePendingCount();
 
   return (
     <aside className="sticky top-0 flex h-dvh w-[212px] flex-none flex-col gap-[3px] border-r border-border bg-surface-1 px-3 py-[18px]">
@@ -41,6 +43,9 @@ export function SideNav() {
                 to={to}
                 icon={<NavIcon name={icon} />}
                 label={router.routesByPath[to].options.staticData?.title ?? ''}
+                // Pending changes are waiting on the world options and the mods; the Painel
+                // marks them on "Mundo", as DZ Sidebar does.
+                badge={to === '/world' ? pendingCount : undefined}
               />
             </li>
           ))}
