@@ -10,29 +10,29 @@ import { NavItem } from './NavItem';
 import { APP_NAME } from './page-titles';
 
 interface NavEntry {
-  to: '/' | '/mods' | '/world' | '/activity';
+  to: '/' | '/mods' | '/world' | '/activity' | '/backups' | '/log';
   icon: NavIconName;
   // A screen outside the first version: while it is closed it moves to "Em breve".
   screen?: GatedScreen;
+  // Areas of a later phase (E12 and E13): the design keeps them under "Em breve" even when they
+  // open (with the sample screens on), so they never join the main list.
+  later?: boolean;
 }
 
 const NAV_ITEMS: readonly NavEntry[] = [
   { to: '/', icon: 'painel' },
   { to: '/mods', icon: 'mods', screen: 'mods' },
   { to: '/world', icon: 'mundo', screen: 'world' },
-  { to: '/activity', icon: 'atividade' },
+  { to: '/activity', icon: 'atividade', screen: 'activity' },
+  { to: '/backups', icon: 'backups', screen: 'backups', later: true },
+  { to: '/log', icon: 'log', screen: 'log', later: true },
 ];
 
 function isOpen({ screen }: NavEntry): boolean {
   return !screen || isScreenOpen(screen);
 }
 
-// Areas of a later phase (E12 and E13): they show in the menu but do not open yet. The screens
-// outside the first version join them while they are closed (app/features.ts).
-const LATER_ITEMS = [
-  { label: 'Backups', icon: 'backups' },
-  { label: 'Log', icon: 'log' },
-] as const satisfies readonly { label: string; icon: NavIconName }[];
+const FOOTER_ITEM = 'flex min-w-0 flex-1 items-center gap-2.5 rounded-[8px] p-2 text-left';
 
 // 212 px, as in DZ Sidebar. The labels come from each route's staticData, so they live in one
 // place. The phone has no menu: its header (MobileHeader) takes its place.
@@ -42,6 +42,22 @@ export function SideNav() {
   const { signOut, isSigningOut } = useLogout();
   const pendingCount = usePendingCount();
   const labelOf = (to: NavEntry['to']) => router.routesByPath[to].options.staticData?.title ?? '';
+  const accountOpen = isScreenOpen('account');
+
+  const userBlock = (
+    <>
+      <span
+        aria-hidden
+        className="grid size-7 flex-none place-items-center rounded-full bg-avatar text-xs font-semibold"
+      >
+        {user?.username.charAt(0).toUpperCase()}
+      </span>
+      <span className="min-w-0">
+        <span className="block truncate text-[13px] font-medium">{user?.username}</span>
+        {accountOpen && <span className="block text-[11.5px] text-text-muted">Conta e 2FA</span>}
+      </span>
+    </>
+  );
 
   return (
     <aside className="sticky top-0 flex h-dvh w-[212px] flex-none flex-col gap-[3px] border-r border-border bg-surface-1 px-3 py-[18px]">
@@ -52,7 +68,7 @@ export function SideNav() {
 
       <nav aria-label="Principal" className="flex flex-col gap-[3px]">
         <ul className="contents">
-          {NAV_ITEMS.filter(isOpen).map(({ to, icon }) => (
+          {NAV_ITEMS.filter((entry) => !entry.later && isOpen(entry)).map(({ to, icon }) => (
             <li key={to}>
               <NavItem
                 to={to}
@@ -67,36 +83,30 @@ export function SideNav() {
         </ul>
         <p className="px-2.5 pt-4 pb-1.5 text-[11px] font-medium text-text-faint">Em breve</p>
         <ul className="contents">
-          {NAV_ITEMS.filter((entry) => !isOpen(entry)).map(({ to, icon }) => (
-            <li key={to}>
-              <NavItem icon={<NavIcon name={icon} />} label={labelOf(to)} />
-            </li>
-          ))}
-          {LATER_ITEMS.map(({ label, icon }) => (
-            <li key={label}>
-              <NavItem icon={<NavIcon name={icon} />} label={label} />
+          {NAV_ITEMS.filter((entry) => entry.later || !isOpen(entry)).map((entry) => (
+            <li key={entry.to}>
+              <NavItem
+                to={isOpen(entry) ? entry.to : undefined}
+                icon={<NavIcon name={entry.icon} />}
+                label={labelOf(entry.to)}
+              />
             </li>
           ))}
         </ul>
       </nav>
 
       <div className="mt-auto flex items-center gap-1 border-t border-border pt-2.5">
-        <Link
-          to="/account"
-          title="Minha conta"
-          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[8px] p-2 text-left hover:bg-hover aria-[current=page]:bg-surface-3"
-        >
-          <span
-            aria-hidden
-            className="grid size-7 flex-none place-items-center rounded-full bg-avatar text-xs font-semibold"
+        {accountOpen ? (
+          <Link
+            to="/account"
+            title="Minha conta"
+            className={`${FOOTER_ITEM} hover:bg-hover aria-[current=page]:bg-surface-3`}
           >
-            {user?.username.charAt(0).toUpperCase()}
-          </span>
-          <span className="min-w-0">
-            <span className="block truncate text-[13px] font-medium">{user?.username}</span>
-            <span className="block text-[11.5px] text-text-muted">Conta e 2FA</span>
-          </span>
-        </Link>
+            {userBlock}
+          </Link>
+        ) : (
+          <div className={FOOTER_ITEM}>{userBlock}</div>
+        )}
         <button
           type="button"
           aria-label="Sair"

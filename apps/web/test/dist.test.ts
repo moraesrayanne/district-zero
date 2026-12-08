@@ -57,14 +57,21 @@ const SCENARIO_MARKERS = ['Cenário de desenvolvimento', 'requires "damnlib"'];
 // A name only the sample server of the Painel has: the mock is on by default, so it ships.
 const SAMPLE_DATA_MARKER = "'69 Ford Mustang";
 
-// Text of the Mods and Mundo screens: the two screens and their sample data are outside the first
-// version, so none of it may ship while VITE_SAMPLE_SCREENS is off (the production build).
+// Text of the screens outside the first version (Mods, Mundo, Atividade, Conta, Backups and Log):
+// the screens and their sample data must not ship while VITE_SAMPLE_SCREENS is off (the
+// production build).
 const GATED_SCREEN_MARKERS = [
   'Item Condition Overlay',
   'Skill Recovery Journal',
   'Instalar por ID',
   'Multiplicador de sorteios de loot',
   'Só alteradas do padrão',
+  'Quando alguém ligar o servidor, instalar um mod',
+  'Safari no iPhone',
+  'Encerrar as outras',
+  'Restaurar um backup e criar backups manuais',
+  'a leitura continua por trás',
+  'IS_Main.lua',
 ];
 
 // The notice the development-only sample session prints (src/features/auth/dev-session.ts): if it
@@ -137,7 +144,7 @@ describe('production build', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('does not contain the Mods and Mundo screens or their sample data', () => {
+  it('does not contain the screens outside the first version or their sample data', () => {
     const offenders = files
       .filter((path) => ['.html', '.js', '.css'].includes(extname(path)))
       .flatMap((path) => {

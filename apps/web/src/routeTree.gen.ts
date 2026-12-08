@@ -12,6 +12,8 @@ import { Route as rootRouteImport } from './routes/__root';
 import { Route as IndexRouteImport } from './routes/index';
 import { Route as AccountRouteImport } from './routes/account';
 import { Route as ActivityRouteImport } from './routes/activity';
+import { Route as BackupsRouteImport } from './routes/backups';
+import { Route as LogRouteImport } from './routes/log';
 import { Route as ModsRouteImport } from './routes/mods';
 import { Route as WorldRouteImport } from './routes/world';
 import { Route as DevUiRouteImport } from './routes/dev.ui';
@@ -32,6 +34,16 @@ const AccountRoute = AccountRouteImport.update({
 const ActivityRoute = ActivityRouteImport.update({
   id: '/activity',
   path: '/activity',
+  getParentRoute: () => rootRouteImport,
+} as any);
+const BackupsRoute = BackupsRouteImport.update({
+  id: '/backups',
+  path: '/backups',
+  getParentRoute: () => rootRouteImport,
+} as any);
+const LogRoute = LogRouteImport.update({
+  id: '/log',
+  path: '/log',
   getParentRoute: () => rootRouteImport,
 } as any);
 const ModsRoute = ModsRouteImport.update({
@@ -69,6 +81,8 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute;
   '/account': typeof AccountRoute;
   '/activity': typeof ActivityRoute;
+  '/backups': typeof BackupsRoute;
+  '/log': typeof LogRoute;
   '/mods': typeof ModsRoute;
   '/world': typeof WorldRoute;
   '/dev/ui': typeof DevUiRoute;
@@ -80,6 +94,8 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute;
   '/account': typeof AccountRoute;
   '/activity': typeof ActivityRoute;
+  '/backups': typeof BackupsRoute;
+  '/log': typeof LogRoute;
   '/mods': typeof ModsRoute;
   '/world': typeof WorldRoute;
   '/dev/ui': typeof DevUiRoute;
@@ -92,6 +108,8 @@ export interface FileRoutesById {
   '/': typeof IndexRoute;
   '/account': typeof AccountRoute;
   '/activity': typeof ActivityRoute;
+  '/backups': typeof BackupsRoute;
+  '/log': typeof LogRoute;
   '/mods': typeof ModsRoute;
   '/world': typeof WorldRoute;
   '/dev/ui': typeof DevUiRoute;
@@ -105,6 +123,8 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/activity'
+    | '/backups'
+    | '/log'
     | '/mods'
     | '/world'
     | '/dev/ui'
@@ -116,6 +136,8 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/activity'
+    | '/backups'
+    | '/log'
     | '/mods'
     | '/world'
     | '/dev/ui'
@@ -127,6 +149,8 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/activity'
+    | '/backups'
+    | '/log'
     | '/mods'
     | '/world'
     | '/dev/ui'
@@ -139,6 +163,8 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute;
   AccountRoute: typeof AccountRoute;
   ActivityRoute: typeof ActivityRoute;
+  BackupsRoute: typeof BackupsRoute;
+  LogRoute: typeof LogRoute;
   ModsRoute: typeof ModsRoute;
   WorldRoute: typeof WorldRoute;
   DevUiRoute: typeof DevUiRoute;
@@ -168,6 +194,20 @@ declare module '@tanstack/react-router' {
       path: '/activity';
       fullPath: '/activity';
       preLoaderRoute: typeof ActivityRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    '/backups': {
+      id: '/backups';
+      path: '/backups';
+      fullPath: '/backups';
+      preLoaderRoute: typeof BackupsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    '/log': {
+      id: '/log';
+      path: '/log';
+      fullPath: '/log';
+      preLoaderRoute: typeof LogRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     '/mods': {
@@ -219,6 +259,8 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountRoute: AccountRoute,
   ActivityRoute: ActivityRoute,
+  BackupsRoute: BackupsRoute,
+  LogRoute: LogRoute,
   ModsRoute: ModsRoute,
   WorldRoute: WorldRoute,
   DevUiRoute: DevUiRoute,

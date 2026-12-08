@@ -29,7 +29,8 @@ describe('SideNav footer', () => {
     const nav = screen.getByRole('navigation', { name: 'Principal' });
 
     expect(within(nav).getByText('Em breve')).toBeInTheDocument();
-    expect(within(nav).getAllByRole('link')).toHaveLength(4);
+    // The four main areas, then Backups and Log, which open with the sample screens on.
+    expect(within(nav).getAllByRole('link')).toHaveLength(6);
   });
 });
 

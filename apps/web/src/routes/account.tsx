@@ -1,14 +1,24 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { Suspense } from 'react';
 
+import { requireScreen } from '@/app/guards/require-screen';
 import { requireSession } from '@/app/guards/require-session';
-import { PlaceholderScreen } from '@/app/layout/PlaceholderScreen';
+import { AccountPage } from '@/features/account';
+
+function AccountPageRoute() {
+  return (
+    <Suspense fallback={null}>
+      <AccountPage />
+    </Suspense>
+  );
+}
 
 export const Route = createFileRoute('/account')({
   staticData: { title: 'Conta', desktopOnly: true, layout: 'app' },
-  beforeLoad: requireSession,
-  component: AccountPage,
+  // Outside the first version: while the screen is closed, the address leads back to the Painel.
+  beforeLoad: async (context) => {
+    requireScreen('account');
+    await requireSession(context);
+  },
+  component: AccountPageRoute,
 });
-
-function AccountPage() {
-  return <PlaceholderScreen>Tela da conta em construção.</PlaceholderScreen>;
-}

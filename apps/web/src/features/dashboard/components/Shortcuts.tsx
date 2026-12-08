@@ -37,6 +37,7 @@ function shortcutsOf(snapshot: DashboardSnapshot): Shortcut[] {
     {
       to: '/activity',
       icon: 'atividade',
+      screen: 'activity',
       title: 'Atividade',
       sub: `${lastActivity.summary} · ${formatRelative(lastActivity.at, new Date(now))}`,
     },
