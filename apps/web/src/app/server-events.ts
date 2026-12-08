@@ -18,6 +18,8 @@ export const serverEventHandlers: ServerEventHandlers = {
   // it yet.
   'server.state': () => undefined,
   'server.progress': () => undefined,
+  // The Painel (E6-05) and the shutdown confirmation read the list here; no screen does yet.
+  players: () => undefined,
 };
 
 export function handleServerEvent(

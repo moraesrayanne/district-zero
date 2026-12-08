@@ -17,4 +17,13 @@ export {
   type Requester,
 } from './executor';
 export { createOperationsRepository } from './operations-repository';
+export {
+  createPlayersRoutes,
+  createPlayersService,
+  type GameRun,
+  type GameRunInfo,
+  type PlayersService,
+  type UserLogRead,
+  type UserLogSource,
+} from './players';
 export { noHooks, type OperationContext, type OperationHooks } from './ports';

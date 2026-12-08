@@ -18,6 +18,7 @@ import { type Clock } from '../../platform/clock';
 import { type EventBus } from '../../platform/events';
 import { type Logger } from '../../platform/logger';
 import { type ActivityService } from '../activity';
+import { type GameRun } from './players/ports';
 import { type BackupStatusPort, type ControllerPort, type OperationPort } from './ports';
 import { type ObservationsRepository } from './repository';
 
@@ -84,6 +85,8 @@ export interface Supervisor {
   dispatch(event: SupervisorEvent): void;
   // Every marker read from the game log, in order, without opening a second log stream.
   onMarker(listener: (marker: LogMarker) => void): () => void;
+  // What the players service needs to know about the container: whether it runs and since when.
+  gameRun(): GameRun;
   // The last lines of the current startup. Memory only: they can hold player names and IPs.
   recentLines(): readonly string[];
 }
@@ -425,6 +428,17 @@ export function createSupervisor(deps: SupervisorDeps): Supervisor {
       markerListeners.add(listener);
       return () => {
         markerListeners.delete(listener);
+      };
+    },
+    gameRun() {
+      const container = state.container;
+      if (state.status === 'offline' || container === null) return { kind: 'unknown' };
+      if (!container.running) return { kind: 'stopped' };
+      if (container.startedAt === null) return { kind: 'unknown' };
+      return {
+        kind: 'running',
+        startedAt: new Date(container.startedAt),
+        loading: state.status === 'starting' || state.status === 'updating',
       };
     },
     recentLines: () => [...lines],
