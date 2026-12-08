@@ -1,0 +1,17 @@
+# Overlay for the integration test through Caddy (deploy/test/caddy.test.ts), in CI and on the
+# machine of whoever develops: the API runs with the simulator instead of the controller and the
+# game, and Caddy answers on dz.localhost with a certificate from its own internal authority.
+#
+# Compose reads the variables of compose.yaml before merging the files, so the shell (or
+# deploy/.env) still has to provide DZ_DOMAIN=dz.localhost, DZ_PUBLIC_ORIGIN=https://dz.localhost
+# and the other required ones; the CI job shows them. Then:
+#   docker compose -f deploy/compose.yaml -f deploy/compose.sim.yaml up --build --wait caddy
+#   yarn test:caddy
+# E11-02 completes this overlay with the sample game folders.
+services:
+  api:
+    environment:
+      # The configuration refuses the simulator in production, and "development" would load
+      # pino-pretty, which the image does not have: "test" is the value that needs neither.
+      NODE_ENV: test
+      DZ_CONTROLLER_MODE: simulated

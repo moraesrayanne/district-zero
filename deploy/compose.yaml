@@ -16,21 +16,29 @@ services:
       context: ..
       dockerfile: apps/web/Dockerfile
     image: dz-web
-    # The only service that publishes a port (PRD 11.6).
+    # The only service that publishes ports (PRD 11.6): 80 (certificate challenge and redirect to
+    # HTTPS) and 443. TCP only, since the Caddyfile turns HTTP/3 off.
     ports:
-      - '${DZ_HTTP_PORT:-80}:80'
+      - '80:80'
+      - '443:443'
+    environment:
+      # The address of the dashboard, without scheme (the site address in the Caddyfile).
+      DZ_DOMAIN: ${DZ_DOMAIN:?Set DZ_DOMAIN in deploy/.env (see deploy/.env.example)}
     networks: [edge]
     depends_on:
       api:
         condition: service_healthy
     mem_limit: 64m
     cpus: 0.25
-    # Caddy writes its state to /data and /config even over plain HTTP.
+    # Caddy writes its state (the certificates included) to /data and /config. In a tmpfs they are
+    # lost at every restart, which is fine for a local name but not for a public domain (it would
+    # hit the Let's Encrypt limits): the data volume comes with E11-02.
     tmpfs: [/data, /config]
-    # Root loses the capability to bind port 80 once ALL is dropped.
+    # Root loses the capability to bind ports 80 and 443 once ALL is dropped.
     cap_add: [NET_BIND_SERVICE]
     healthcheck:
-      test: ['CMD', 'wget', '--quiet', '--spider', 'http://127.0.0.1/']
+      # The listener that the Caddyfile opens only inside the container for this.
+      test: ['CMD', 'wget', '--quiet', '--spider', 'http://127.0.0.1:8081/health']
       interval: 10s
       timeout: 3s
       retries: 5

@@ -21,5 +21,6 @@ RUN yarn workspace @dz/web build
 
 FROM caddy:2-alpine
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
-RUN caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+# The domain comes from the environment at run time; any name does for the check.
+RUN DZ_DOMAIN=dz.localhost caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 COPY --from=build /app/apps/web/dist /srv

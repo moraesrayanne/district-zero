@@ -18,7 +18,8 @@
     "build": "yarn workspaces foreach --all --topological --parallel run build",
     "dev": "yarn workspaces foreach --all --parallel --interlaced --jobs unlimited --include @dz/api --include @dz/web run dev",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "test:caddy": "vitest run --config deploy/test/vitest.config.ts"
   },
   "packageManager": "yarn@4.19.0",
   "dependenciesMeta": {
@@ -33,6 +34,7 @@
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.11",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
     "eslint-import-resolver-typescript": "^4.4.6",
@@ -44,6 +46,7 @@
     "lefthook": "^2.3.1",
     "prettier": "^3.10.2",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.74.0"
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
   }
 }
