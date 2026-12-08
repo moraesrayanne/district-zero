@@ -47,7 +47,7 @@ export default function ScenarioPicker() {
   return (
     <aside
       aria-label={HEADING}
-      className="fixed bottom-3 left-3 z-40 flex w-[260px] flex-col gap-2 rounded-md border border-border-strong bg-surface-3 p-3 shadow-1 max-md:bottom-[104px] max-md:left-2"
+      className="fixed bottom-3 right-3 z-40 flex w-[260px] flex-col gap-2 rounded-md border border-border-strong bg-surface-3 p-3 shadow-1 max-md:bottom-[104px] max-md:right-2"
     >
       <p className="font-mono text-[11px] text-text-muted">{HEADING}</p>
       <label className="flex flex-col gap-1 text-xs text-text-muted">
