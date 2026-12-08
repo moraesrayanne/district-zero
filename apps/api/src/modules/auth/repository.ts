@@ -1,4 +1,4 @@
-import { and, eq, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import { and, eq, gt, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import { type Db } from '../../platform/db';
 import { UsernameTakenError } from './errors';
 import { sessions, users } from './schema';
@@ -47,6 +47,16 @@ export interface UserRepository {
     newHash: string,
     now: Date,
   ): Promise<boolean>;
+  // First access, password step: stores the new hash, turns `must_change_password` off, drops the
+  // temporary password's expiry and stamps `password_changed_at`, only while the stored hash is
+  // still `previousHash` and the account still must change it. False means another request got
+  // there first (or the password was changed in the meantime), so a temporary password is spent once.
+  completePasswordChange(userId: number, change: PasswordChange): Promise<boolean>;
+  // Promotes the pending secret to the confirmed one in a single statement: records the accepted
+  // step, clears the pending secret and zeroes the failure counter and the lock. Only if the
+  // pending secret is still `pendingSecret`, has not expired and the step is newer than the one
+  // on record; false otherwise, and nothing changes.
+  confirmPendingTotp(userId: number, confirmation: TotpConfirmation): Promise<boolean>;
   // Takes the account back to the state of a new one, all in one transaction: the given
   // temporary password, no 2FA (confirmed or pending), no failed attempts or lock, and every open
   // session ended. Returns how many sessions it ended; undefined if no such user.
@@ -57,6 +67,18 @@ export interface CredentialsReset {
   passwordHash: string;
   temporaryPasswordExpiresAt: Date;
   sessionRevokedReason: string;
+  now: Date;
+}
+
+export interface PasswordChange {
+  previousHash: string;
+  newHash: string;
+  now: Date;
+}
+
+export interface TotpConfirmation {
+  pendingSecret: string;
+  step: number;
   now: Date;
 }
 
@@ -178,6 +200,52 @@ export function createUserRepository(db: Db): UserRepository {
         .update(users)
         .set({ passwordHash: newHash, updatedAt: now })
         .where(and(eq(users.id, userId), eq(users.passwordHash, previousHash)))
+        .returning({ id: users.id });
+      return rows.length > 0;
+    },
+
+    async completePasswordChange(userId, { previousHash, newHash, now }) {
+      const rows = await db
+        .update(users)
+        .set({
+          passwordHash: newHash,
+          mustChangePassword: false,
+          temporaryPasswordExpiresAt: null,
+          passwordChangedAt: now,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(users.id, userId),
+            eq(users.passwordHash, previousHash),
+            eq(users.mustChangePassword, true),
+          ),
+        )
+        .returning({ id: users.id });
+      return rows.length > 0;
+    },
+
+    async confirmPendingTotp(userId, { pendingSecret, step, now }) {
+      // One conditional UPDATE: the checks and the writes cannot be split by another request.
+      const rows = await db
+        .update(users)
+        .set({
+          totpSecret: pendingSecret,
+          totpLastStep: step,
+          totpPendingSecret: null,
+          totpPendingExpiresAt: null,
+          failedAttempts: 0,
+          lockedUntil: null,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(users.id, userId),
+            eq(users.totpPendingSecret, pendingSecret),
+            gt(users.totpPendingExpiresAt, now),
+            or(isNull(users.totpLastStep), lt(users.totpLastStep, step)),
+          ),
+        )
         .returning({ id: users.id });
       return rows.length > 0;
     },

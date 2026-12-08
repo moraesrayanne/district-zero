@@ -1,4 +1,9 @@
 import {
+  FirstAccessPasswordBody,
+  FirstAccessPasswordResponse,
+  FirstAccessTotpConfirmBody,
+  FirstAccessTotpConfirmResponse,
+  FirstAccessTotpResponse,
   LoginBody,
   LoginResponse,
   SessionResponse,
@@ -11,6 +16,7 @@ import { type FastifyRequest } from 'fastify';
 import { type FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { AppError } from '../../core/errors/app-error';
 import { type ActivityService } from '../activity';
+import { type FirstAccessService } from './first-access-service';
 import { type LoginService } from './login-service';
 import { clearSessionCookie, setSessionCookie } from './session-cookie';
 import { type SessionOrigin, type SessionsService } from './sessions';
@@ -24,10 +30,11 @@ export const AUTH_RATE_LIMIT = { max: 10, timeWindowMs: 60 * 1000 } as const;
 export interface AuthRoutesDeps {
   sessions: SessionsService;
   login: LoginService;
+  firstAccess: FirstAccessService;
   activity: Pick<ActivityService, 'record'>;
 }
 
-// The first-access routes (E3-06) are covered here too, so nobody has to remember to opt in.
+// The first-access routes are covered by prefix, so nobody has to remember to opt in.
 function isRateLimited(url: string): boolean {
   const path = url.split('?')[0] ?? url;
   return (
@@ -56,9 +63,14 @@ async function stateOf(
   return { state: 'active', user: { id: session.userId, username: session.username } };
 }
 
+// The service ended the session in these two cases; the browser stops carrying it.
+const endsSession = (error: unknown) =>
+  error instanceof AppError && (error.code === 'ACCOUNT_LOCKED' || error.code === 'UNAUTHORIZED');
+
 export function createAuthRoutes({
   sessions,
   login,
+  firstAccess,
   activity,
 }: AuthRoutesDeps): FastifyPluginAsyncZod {
   return async (app) => {
@@ -126,11 +138,75 @@ export function createAuthRoutes({
           setSessionCookie(reply, result.session);
           return { state: 'active', user: result.user };
         } catch (error) {
-          // The service ended the session in these two cases; the browser stops carrying it.
-          const ended =
-            error instanceof AppError &&
-            (error.code === 'ACCOUNT_LOCKED' || error.code === 'UNAUTHORIZED');
-          if (ended) clearSessionCookie(reply);
+          if (endsSession(error)) clearSessionCookie(reply);
+          throw error;
+        }
+      },
+    );
+
+    app.post(
+      '/api/auth/first-access/password',
+      {
+        config: { access: 'first_access' },
+        schema: { body: FirstAccessPasswordBody, response: { 200: FirstAccessPasswordResponse } },
+      },
+      async (request, reply): Promise<SessionState> => {
+        const { session } = request;
+        if (!session) throw new AppError('UNAUTHORIZED', 'Sign in to continue');
+
+        try {
+          await firstAccess.changePassword(session, request.body.newPassword);
+        } catch (error) {
+          if (endsSession(error)) clearSessionCookie(reply);
+          throw error;
+        }
+        return { state: 'first_access', step: 'totp' };
+      },
+    );
+
+    // A POST because it may create the pending secret; the secret is in no other answer.
+    app.post(
+      '/api/auth/first-access/totp',
+      {
+        config: { access: 'first_access' },
+        schema: { response: { 200: FirstAccessTotpResponse } },
+      },
+      async (request, reply) => {
+        const { session } = request;
+        if (!session) throw new AppError('UNAUTHORIZED', 'Sign in to continue');
+
+        // The answer carries the secret: no browser or proxy may keep a copy.
+        void reply.header('cache-control', 'no-store');
+        try {
+          return await firstAccess.startTotp(session);
+        } catch (error) {
+          if (endsSession(error)) clearSessionCookie(reply);
+          throw error;
+        }
+      },
+    );
+
+    app.post(
+      '/api/auth/first-access/totp/confirm',
+      {
+        config: { access: 'first_access' },
+        schema: {
+          body: FirstAccessTotpConfirmBody,
+          response: { 200: FirstAccessTotpConfirmResponse },
+        },
+      },
+      async (request, reply): Promise<SessionState> => {
+        const { session } = request;
+        if (!session) throw new AppError('UNAUTHORIZED', 'Sign in to continue');
+
+        try {
+          const result = await firstAccess.confirmTotp(session, request.body.code, {
+            origin: originOf(request),
+          });
+          setSessionCookie(reply, result.session);
+          return { state: 'active', user: result.user };
+        } catch (error) {
+          if (endsSession(error)) clearSessionCookie(reply);
           throw error;
         }
       },

@@ -4,8 +4,10 @@ import { createActivity, type ActivityService } from '../modules/activity';
 import {
   createAuth,
   createAuthRoutes,
+  createFirstAccess,
   createLogin,
   createSessions,
+  type FirstAccessService,
   type LoginService,
   type SessionsService,
 } from '../modules/auth';
@@ -30,6 +32,7 @@ export interface ModuleDeps {
   activity: ActivityService;
   sessions: SessionsService;
   login: LoginService;
+  firstAccess: FirstAccessService;
   controller: ControllerPort;
   writeGuard: WriteGuard;
 }
@@ -59,6 +62,7 @@ export async function createApp(config: Config) {
     cipher: createSecretCipher(config.totpKey),
   });
   const login = createLogin(database.db, { auth, sessions, hasher, clock, activity, logger });
+  const firstAccess = createFirstAccess(database.db, { auth, sessions, hasher, clock, activity });
   const controller = await createControllerAdapter(config, { logger, clock });
   // A failure does not stop the start (the panel must open to show the problem): it only blocks
   // the writes, until the API restarts.
@@ -76,6 +80,7 @@ export async function createApp(config: Config) {
         activity,
         sessions,
         login,
+        firstAccess,
         controller: controller.port,
         writeGuard,
       }),
