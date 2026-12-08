@@ -7,8 +7,10 @@ export const ACTIVITY_ACTIONS = [
   'auth.login_failed',
   'auth.locked',
   'auth.logout',
+  'auth.first_access_completed',
   'server.start',
   'mod.install',
+  'backup.lock_recovered',
   'user.created',
   'user.reset',
 ] as const;

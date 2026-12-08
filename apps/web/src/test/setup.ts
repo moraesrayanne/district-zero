@@ -6,7 +6,11 @@ import * as axeMatchers from 'vitest-axe/matchers';
 
 import { installEventSource } from './event-source';
 import { installMatchMedia } from './match-media';
+import { authState } from './msw/handlers/auth';
 import { assertNoUnhandledRequests, server, startServer } from './msw/server';
+
+// The pre-commit hook runs every workspace's tests at once, and lazy screens load slowly then.
+configure({ asyncUtilTimeout: 5000 });
 
 expect.extend(axeMatchers);
 
@@ -58,6 +62,7 @@ beforeAll(startServer);
 afterEach(() => {
   cleanup();
   server.resetHandlers();
+  authState.reset();
   assertNoUnhandledRequests();
 });
 

@@ -1,5 +1,6 @@
 import { Link, useRouter } from '@tanstack/react-router';
 
+import { useLogout, useSessionUser } from '@/features/auth';
 import { usePendingCount } from '@/features/dashboard';
 import { Logo, NavIcon, SignOutIcon, type NavIconName } from '@/shared/ui/icons';
 
@@ -7,7 +8,6 @@ import { isScreenOpen, type GatedScreen } from '../features';
 
 import { NavItem } from './NavItem';
 import { APP_NAME } from './page-titles';
-import { useSessionUser, useSignOut } from './useSessionUser';
 
 interface NavEntry {
   to: '/' | '/mods' | '/world' | '/activity';
@@ -39,7 +39,7 @@ const LATER_ITEMS = [
 export function SideNav() {
   const router = useRouter();
   const user = useSessionUser();
-  const signOut = useSignOut();
+  const { signOut, isSigningOut } = useLogout();
   const pendingCount = usePendingCount();
   const labelOf = (to: NavEntry['to']) => router.routesByPath[to].options.staticData?.title ?? '';
 
@@ -101,7 +101,8 @@ export function SideNav() {
           type="button"
           aria-label="Sair"
           title="Sair"
-          onClick={() => void signOut()}
+          disabled={isSigningOut}
+          onClick={signOut}
           className="grid size-8 flex-none cursor-pointer place-items-center rounded-[8px] text-text-muted hover:bg-hover hover:text-text"
         >
           <SignOutIcon />

@@ -1,25 +1,16 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import type { SessionSource } from '@/app/guards/session';
 import { installMatchMedia } from '@/test/match-media';
+import { spyOnLogout } from '@/test/msw';
 import { renderApp } from '@/test/render-app';
-
-beforeEach(() => {
-  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network down')));
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 describe('SideNav footer', () => {
   it('shows who is signed in, links to the account and signs out', async () => {
     const user = userEvent.setup();
-    const signOut = vi.fn(() => Promise.resolve());
-    const session: SessionSource = { get: () => Promise.resolve({ username: 'admin' }), signOut };
-    const { router } = await renderApp('/', { session });
+    const logout = spyOnLogout();
+    const { router } = await renderApp('/');
 
     const account = await screen.findByRole('link', { name: /Conta e 2FA/ });
     expect(account).toHaveTextContent('admin');
@@ -27,7 +18,7 @@ describe('SideNav footer', () => {
 
     await user.click(screen.getByRole('button', { name: 'Sair' }));
 
-    expect(signOut).toHaveBeenCalledTimes(1);
+    expect(logout).toHaveBeenCalledTimes(1);
     expect(await screen.findByRole('heading', { level: 1, name: 'Entrar' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/login');
   });

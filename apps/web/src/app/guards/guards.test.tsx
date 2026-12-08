@@ -1,27 +1,22 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createQueryClient } from '@/app/query-client';
 import { ApiError } from '@/shared/api/errors';
 import { notifyUnauthorized } from '@/shared/api/unauthorized';
 import { axe } from '@/test/axe';
 import { installMatchMedia, setViewportWidth } from '@/test/match-media';
+import { authState } from '@/test/msw';
 import { renderApp } from '@/test/render-app';
 
 import type { SessionSource } from './session';
 
 const NOTICE = 'Esta área só está disponível no computador';
 const PAINEL = 'Boas-vindas, sobrevivente.';
-const signOut = () => Promise.resolve();
-const noSession: SessionSource = { get: () => Promise.resolve(null), signOut };
-
-beforeEach(() => {
-  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network down')));
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
+const noSession: SessionSource = { get: () => Promise.resolve({ state: 'anonymous' }) };
+const activeSession = (username = 'teste'): SessionSource => ({
+  get: () => Promise.resolve({ state: 'active', user: { id: 1, username } }),
 });
 
 describe('DesktopOnlyNotice', () => {
@@ -127,9 +122,7 @@ describe('requireSession', () => {
   });
 
   it('lets the person in when there is a session', async () => {
-    await renderApp('/mods', {
-      session: { get: () => Promise.resolve({ username: 'teste' }), signOut },
-    });
+    await renderApp('/mods', { session: activeSession() });
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Mods' })).toBeInTheDocument();
   });
@@ -168,13 +161,13 @@ describe('requireSession', () => {
   );
 
   it('goes back to where the person was once the session exists', async () => {
-    let session: Awaited<ReturnType<SessionSource['get']>> = null;
-    const source: SessionSource = { get: () => Promise.resolve(session), signOut };
+    let session: Awaited<ReturnType<SessionSource['get']>> = { state: 'anonymous' };
+    const source: SessionSource = { get: () => Promise.resolve(session) };
     const { router } = await renderApp('/mods', { session: source });
     await screen.findByRole('heading', { level: 1, name: 'Entrar' });
 
     // What the login screen (E3-10) does after signing in.
-    session = { username: 'teste' };
+    session = { state: 'active', user: { id: 1, username: 'teste' } };
     await router.navigate({ to: router.state.location.search.redirect ?? '/' });
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Mods' })).toBeInTheDocument();
@@ -188,6 +181,7 @@ describe('401 from the API', () => {
     queryClient.setQueryData(['teste'], { secret: true });
     const navigate = vi.spyOn(router, 'navigate');
 
+    authState.signedOut();
     notifyUnauthorized();
     notifyUnauthorized();
     notifyUnauthorized();
@@ -204,6 +198,7 @@ describe('401 from the API', () => {
     const { router } = await renderApp('/account', { queryClient });
     await screen.findByRole('heading', { level: 1, name: 'Conta' });
 
+    authState.signedOut();
     await queryClient
       .fetchQuery({
         queryKey: ['me'],
@@ -218,6 +213,7 @@ describe('401 from the API', () => {
   });
 
   it('does nothing on the login, where a 401 is part of the flow', async () => {
+    authState.signedOut();
     const { router } = await renderApp('/login?redirect=/mods');
     await screen.findByRole('heading', { level: 1, name: 'Entrar' });
     const navigate = vi.spyOn(router, 'navigate');
@@ -232,11 +228,15 @@ describe('401 from the API', () => {
     const { router } = await renderApp('/mods');
     await screen.findByRole('heading', { level: 1, name: 'Mods' });
 
+    authState.signedOut();
     notifyUnauthorized();
     await screen.findByRole('heading', { level: 1, name: 'Entrar' });
-    await router.navigate({ to: '/activity' });
+    // Signing in again (what the login screen does), then the session ends once more.
+    authState.reset();
+    await router.navigate({ href: '/activity' });
     await screen.findByRole('heading', { level: 1, name: 'Atividade' });
 
+    authState.signedOut();
     notifyUnauthorized();
 
     await waitFor(() => {

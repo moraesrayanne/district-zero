@@ -1,12 +1,17 @@
 import { createRouter, type RouterHistory } from '@tanstack/react-router';
 
-import { sessionStub } from './guards/session-stub';
+import { createSessionSource } from '@/features/auth';
+
 import type { SessionSource } from './guards/session';
 import { NotFoundPage } from './layout/NotFoundPage';
 import { RouteError } from './layout/RouteError';
+import { queryClient } from './query-client';
 import { routeTree } from '../routeTree.gen';
 
-export function createAppRouter(history?: RouterHistory, session: SessionSource = sessionStub) {
+export function createAppRouter(
+  history?: RouterHistory,
+  session: SessionSource = createSessionSource(queryClient),
+) {
   return createRouter({
     routeTree,
     history,

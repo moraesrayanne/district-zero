@@ -105,6 +105,45 @@ export function MonitorIcon({ size = 24, ...props }: SvgProps & { size?: number 
   );
 }
 
+// The 20 px marks that sit in the boxed icon of a notice screen (DZ Login: expired and locked).
+export function NoticeClockIcon(props: SvgProps) {
+  return (
+    <svg
+      aria-hidden="true"
+      width="20"
+      height="20"
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
+      <path d="M10 3.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM10 6.5V10l2.5 1.5" />
+    </svg>
+  );
+}
+
+export function NoticeLockIcon(props: SvgProps) {
+  return (
+    <svg
+      aria-hidden="true"
+      width="20"
+      height="20"
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
+      <path d="M5 9V7a5 5 0 0 1 10 0v2M4 9h12v8H4zM10 12.5v1.5" />
+    </svg>
+  );
+}
+
 // A filled circle with a mark inside: the error and success marks of fields, toasts and logs.
 export function ErrorMarkIcon({ size = 14, ...props }: SvgProps & { size?: number }) {
   return (

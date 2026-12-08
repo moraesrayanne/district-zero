@@ -89,6 +89,7 @@
   --dz-avatar: #2a2a30;
   --dz-skeleton: #1f1f23;
   --dz-overlay: rgba(5, 5, 6, 0.72);
+  --dz-glow: rgba(237, 237, 239, 0.05); /* the soft light behind the login screens */
   --dz-danger-title: #ffe1e1;
   --dz-danger-text: #f2b8b8;
   --dz-danger-hover-fg: #fbb4b4;
@@ -225,6 +226,7 @@
   --color-avatar: var(--dz-avatar);
   --color-skeleton: var(--dz-skeleton);
   --color-overlay: var(--dz-overlay);
+  --color-glow: var(--dz-glow);
   --color-logo-fg: var(--dz-logo-fg);
 
   /* shadcn names, so components added later keep working. */

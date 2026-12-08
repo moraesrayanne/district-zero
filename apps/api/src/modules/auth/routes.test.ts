@@ -3,15 +3,21 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 import { buildApp } from '../../app/http';
 import { type ActivityService } from '../activity';
 import { createSecurityFixture, type SecurityFixture } from '../../app/test-support';
+import { type FirstAccessService } from './first-access-service';
 import { type LoginService } from './login-service';
 import { CLEANUP_INTERVAL_MS, createAuthRoutes } from './routes';
 
 const DAY = 24 * 60 * 60 * 1000;
 
-// The login has its own test file; these routes do not touch it.
+// The login and the first access have their own test files; these routes do not touch them.
 const login: LoginService = {
   login: () => Promise.reject(new Error('not used')),
   completeLogin: () => Promise.reject(new Error('not used')),
+};
+const firstAccess: FirstAccessService = {
+  changePassword: () => Promise.reject(new Error('not used')),
+  startTotp: () => Promise.reject(new Error('not used')),
+  confirmTotp: () => Promise.reject(new Error('not used')),
 };
 
 let fixture: SecurityFixture;
@@ -23,7 +29,9 @@ beforeEach(async () => {
   fixture = createSecurityFixture();
   record = vi.fn<ActivityService['record']>(() => Promise.resolve());
   app = buildApp({
-    routes: [createAuthRoutes({ sessions: fixture.sessions, login, activity: { record } })],
+    routes: [
+      createAuthRoutes({ sessions: fixture.sessions, login, firstAccess, activity: { record } }),
+    ],
     protection: fixture.protection,
   });
   userId = fixture.addUser('ana');
@@ -169,6 +177,7 @@ describe('the cleanup of old sessions', () => {
         createAuthRoutes({
           sessions: { ...fixture.sessions, deleteStale },
           login,
+          firstAccess,
           activity: { record },
         }),
       ],
@@ -194,6 +203,7 @@ describe('the cleanup of old sessions', () => {
         createAuthRoutes({
           sessions: { ...fixture.sessions, deleteStale },
           login,
+          firstAccess,
           activity: { record },
         }),
       ],

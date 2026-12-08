@@ -23,6 +23,7 @@ export const ERROR_CODES = [
   'SESSION_EXPIRED',
   'FIRST_ACCESS_REQUIRED',
   'CSRF_REJECTED',
+  'BACKUP_RUNNING',
 ] as const;
 
 export const ErrorCode = z.enum(ERROR_CODES);
@@ -39,6 +40,10 @@ export type ValidationIssue = z.infer<typeof ValidationIssue>;
 // The `details` of ACCOUNT_LOCKED, so the interface can say until when.
 export const AccountLockedDetails = z.strictObject({ lockedUntil: z.iso.datetime() });
 export type AccountLockedDetails = z.infer<typeof AccountLockedDetails>;
+
+// The `details` of BACKUP_RUNNING: since when the daily backup holds the lock.
+export const BackupRunningDetails = z.strictObject({ since: z.iso.datetime() });
+export type BackupRunningDetails = z.infer<typeof BackupRunningDetails>;
 
 export const ErrorResponse = z.object({
   code: ErrorCode,

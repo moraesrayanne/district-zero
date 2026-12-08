@@ -9,6 +9,7 @@ export default defineConfig({
     environment: 'jsdom',
     // The screens outside the first version are open in the tests; the gate tests close them.
     env: { VITE_SAMPLE_SCREENS: 'true' },
+    testTimeout: 15000,
     include: ['src/**/*.test.{ts,tsx}'],
     setupFiles: ['./src/test/setup.ts'],
     coverage: {

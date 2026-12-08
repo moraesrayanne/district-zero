@@ -6,12 +6,10 @@ import { renderApp } from '@/test/render-app';
 // The production configuration: the screens outside the first version are closed.
 beforeEach(() => {
   vi.stubEnv('VITE_SAMPLE_SCREENS', 'false');
-  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network down')));
 });
 
 afterEach(() => {
   vi.unstubAllEnvs();
-  vi.unstubAllGlobals();
 });
 
 describe('screens outside the first version, with the production configuration', () => {

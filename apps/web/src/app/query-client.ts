@@ -14,7 +14,8 @@ export function shouldRetry(failureCount: number, error: unknown): boolean {
 }
 
 function handleError(error: unknown) {
-  if (isApiError(error) && error.status === 401) notifyUnauthorized();
+  if (!isApiError(error) || error.status !== 401) return;
+  notifyUnauthorized({ expired: error.code === 'SESSION_EXPIRED' });
 }
 
 // Mutations are not retried (the TanStack default): repeating a POST could do it twice.

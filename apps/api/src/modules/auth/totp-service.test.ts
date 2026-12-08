@@ -111,12 +111,23 @@ describe('startTotpEnrollment', () => {
     expect(activity).not.toContain(code());
   });
 
-  it('replaces an earlier pending secret', async () => {
+  it('returns the same secret while the pending one has not expired', async () => {
+    const first = await auth.startTotpEnrollment(userId);
+    const stored = row().totp_pending_secret;
+    clock.advance(PENDING_TOTP_TTL_MS - 1);
+
+    expect(await auth.startTotpEnrollment(userId)).toEqual(first);
+    expect(row().totp_pending_secret).toBe(stored);
+  });
+
+  it('replaces the pending secret once it has expired', async () => {
     await auth.startTotpEnrollment(userId);
     const first = row().totp_pending_secret;
+    clock.advance(PENDING_TOTP_TTL_MS);
     await auth.startTotpEnrollment(userId);
 
     expect(row().totp_pending_secret).not.toBe(first);
+    expect(row().totp_pending_expires_at).toBe(clock.now().getTime() + PENDING_TOTP_TTL_MS);
   });
 
   it('fails for an unknown user', async () => {
@@ -155,6 +166,56 @@ describe('verifyTotpCode against the pending secret', () => {
     await auth.startTotpEnrollment(userId);
 
     expect(await auth.verifyTotpCode(userId, code(), 'confirmed')).toBe('no_secret');
+  });
+});
+
+describe('confirmTotpEnrollment', () => {
+  it('makes the pending secret the confirmed one, in one step', async () => {
+    await auth.startTotpEnrollment(userId);
+    const stored = row().totp_pending_secret;
+    database.client.prepare('UPDATE users SET failed_attempts = 3 WHERE id = ?').run(userId);
+
+    expect(await auth.confirmTotpEnrollment(userId, code())).toBe('confirmed');
+
+    expect(row().totp_secret).toBe(stored);
+    expect(row().totp_pending_secret).toBeNull();
+    expect(row().totp_pending_expires_at).toBeNull();
+    expect(row().totp_last_step).toBe(timeStep(clock.now()));
+    expect(row().failed_attempts).toBe(0);
+  });
+
+  it('keeps the pending secret after a wrong code', async () => {
+    await auth.startTotpEnrollment(userId);
+    const wrong = code(5) === code() ? code(6) : code(5);
+
+    expect(await auth.confirmTotpEnrollment(userId, wrong)).toBe('invalid');
+
+    expect(row().totp_secret).toBeNull();
+    expect(row().totp_pending_secret).not.toBeNull();
+  });
+
+  it('has nothing to confirm without a pending secret or after it expired', async () => {
+    expect(await auth.confirmTotpEnrollment(userId, code())).toBe('no_secret');
+
+    await auth.startTotpEnrollment(userId);
+    clock.advance(PENDING_TOTP_TTL_MS);
+
+    expect(await auth.confirmTotpEnrollment(userId, code())).toBe('no_secret');
+    expect(row().totp_secret).toBeNull();
+  });
+
+  it('refuses a code of a step that was already accepted', async () => {
+    await auth.startTotpEnrollment(userId);
+    database.client
+      .prepare('UPDATE users SET totp_last_step = ? WHERE id = ?')
+      .run(timeStep(clock.now()), userId);
+
+    expect(await auth.confirmTotpEnrollment(userId, code())).toBe('invalid');
+    expect(row().totp_secret).toBeNull();
+  });
+
+  it('fails for an unknown user', async () => {
+    await expect(auth.confirmTotpEnrollment(999, code())).rejects.toBeInstanceOf(UserNotFoundError);
   });
 });
 

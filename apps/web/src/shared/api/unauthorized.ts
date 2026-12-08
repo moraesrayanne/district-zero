@@ -1,4 +1,9 @@
-type Listener = () => void;
+// `expired` is true when the API said the session ended (SESSION_EXPIRED), not that it never began.
+export interface UnauthorizedInfo {
+  expired: boolean;
+}
+
+type Listener = (info: UnauthorizedInfo) => void;
 
 const listeners = new Set<Listener>();
 
@@ -10,6 +15,6 @@ export function onUnauthorized(listener: Listener): () => void {
   };
 }
 
-export function notifyUnauthorized() {
-  for (const listener of [...listeners]) listener();
+export function notifyUnauthorized(info: UnauthorizedInfo = { expired: false }) {
+  for (const listener of [...listeners]) listener(info);
 }

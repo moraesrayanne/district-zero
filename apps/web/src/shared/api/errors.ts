@@ -31,6 +31,8 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   SESSION_EXPIRED: 'Sua sessão expirou. Entre de novo.',
   FIRST_ACCESS_REQUIRED: 'Termine o primeiro acesso antes de continuar.',
   CSRF_REJECTED: 'A página perdeu a validade. Recarregue e tente de novo.',
+  BACKUP_RUNNING:
+    'O backup diário está rodando. Aguarde ele terminar para ligar, desligar ou salvar.',
   NETWORK_ERROR: 'Sem conexão com o painel. Confira sua internet e tente de novo.',
   SERVICE_UNAVAILABLE: 'O painel está fora do ar no momento. Tente de novo em instantes.',
 };
