@@ -11,6 +11,9 @@ export type ServerEventHandlers = {
 export const serverEventHandlers: ServerEventHandlers = {
   // Nothing to update: the stream marks the connection alive on any message.
   heartbeat: () => undefined,
+  // The Activity timeline (E10-03) invalidates its query here; until it exists there is nothing
+  // on screen to refresh.
+  activity: () => undefined,
 };
 
 export function handleServerEvent(

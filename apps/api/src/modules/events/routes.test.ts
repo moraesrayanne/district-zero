@@ -1,6 +1,6 @@
 import http, { type ClientRequest, type IncomingMessage } from 'node:http';
 import { type AddressInfo } from 'node:net';
-import { DzEvent } from '@dz/shared/events';
+import { HeartbeatEvent } from '@dz/shared/events';
 import { ErrorResponse } from '@dz/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../../app/http';
@@ -88,9 +88,9 @@ describe('GET /api/events', () => {
 
     await received(stream, 'event: heartbeat');
     const data = /event: heartbeat\ndata: (.+)\n\n/.exec(stream.text())?.[1] ?? '';
-    expect(DzEvent.parse({ type: 'heartbeat', data: JSON.parse(data) as unknown }).data.at).toBe(
-      '2026-01-01T12:00:15.000Z',
-    );
+    expect(
+      HeartbeatEvent.parse({ type: 'heartbeat', data: JSON.parse(data) as unknown }).data.at,
+    ).toBe('2026-01-01T12:00:15.000Z');
   });
 
   it('sends the same events to every connected client', async () => {

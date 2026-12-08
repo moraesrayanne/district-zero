@@ -11,4 +11,4 @@
 // - JSON goes in a `text` column with `{ mode: 'json' }` and a type taken from the module's Zod
 //   schema (`.$type<z.infer<typeof Schema>>()`), parsed again where the data comes from outside.
 // - A migration is never edited once it reaches develop; a fix is always a new migration.
-export {};
+export * from '../../modules/activity/schema';

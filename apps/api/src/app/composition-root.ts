@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { createWriteGuard, type WriteGuard } from '../core/write-guard';
+import { createActivity, type ActivityService } from '../modules/activity';
 import { createEventsRoutes } from '../modules/events/routes';
 import { type ControllerPort } from '../modules/server/ports';
 import { createControllerAdapter } from '../platform/controller-client';
@@ -17,6 +18,7 @@ export interface ModuleDeps {
   clock: Clock;
   db: Db;
   events: EventBus;
+  activity: ActivityService;
   controller: ControllerPort;
   writeGuard: WriteGuard;
 }
@@ -36,6 +38,7 @@ export async function createApp(config: Config) {
   const events = new EventBus({
     onListenerError: (error) => logger.error({ err: error }, 'event listener failed'),
   });
+  const activity = createActivity(database.db, { clock, events, logger });
   const controller = await createControllerAdapter(config, { logger, clock });
   // A failure does not stop the start (the panel must open to show the problem): it only blocks
   // the writes, until the API restarts.
@@ -50,6 +53,7 @@ export async function createApp(config: Config) {
         clock,
         db: database.db,
         events,
+        activity,
         controller: controller.port,
         writeGuard,
       }),
