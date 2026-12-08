@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { ERROR_CODES, ErrorCode, ErrorResponse, ValidationIssue } from './errors';
+import {
+  AccountLockedDetails,
+  ERROR_CODES,
+  ErrorCode,
+  ErrorResponse,
+  ValidationIssue,
+} from './errors';
 
 describe('ErrorCode', () => {
   it.each(ERROR_CODES)('accepts %s', (code) => {
@@ -44,4 +50,19 @@ describe('ValidationIssue', () => {
   it('rejects an issue without a path', () => {
     expect(ValidationIssue.safeParse({ issue: 'too_small' }).success).toBe(false);
   });
+});
+
+describe('AccountLockedDetails', () => {
+  it('accepts the end of the lock in ISO UTC', () => {
+    expect(
+      AccountLockedDetails.safeParse({ lockedUntil: '2026-12-07T17:35:00.000Z' }).success,
+    ).toBe(true);
+  });
+
+  it.each([{}, { lockedUntil: '14:35' }, { lockedUntil: '2026-12-07T14:35:00-03:00' }])(
+    'rejects %j',
+    (value) => {
+      expect(AccountLockedDetails.safeParse(value).success).toBe(false);
+    },
+  );
 });

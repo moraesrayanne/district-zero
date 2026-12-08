@@ -1,4 +1,4 @@
-import { ErrorResponse, ValidationIssue, type ErrorCode } from '@dz/shared';
+import { AccountLockedDetails, ErrorResponse, ValidationIssue, type ErrorCode } from '@dz/shared';
 import { z } from 'zod';
 
 // The API never sends these: the client creates them when there is no ErrorResponse to read.
@@ -21,9 +21,32 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   CONTROLLER_UNAVAILABLE:
     'Não conseguimos falar com o servidor do jogo. Tente de novo em instantes.',
   INTERNAL_ERROR: 'Algo deu errado do nosso lado. Tente de novo em instantes.',
+  INVALID_CREDENTIALS: 'Usuário ou senha incorretos.',
+  INVALID_CODE: 'Código incorreto ou já usado. Confira o aplicativo e tente de novo.',
+  TEMPORARY_PASSWORD_EXPIRED:
+    'A senha temporária venceu. Peça a quem administra o servidor para gerar outra.',
+  PASSWORD_REUSED: 'A senha nova não pode ser igual à atual nem à temporária.',
+  INVALID_PASSWORD: 'Senha incorreta.',
+  ACCOUNT_LOCKED: 'Muitas tentativas erradas. Tente de novo mais tarde.',
+  SESSION_EXPIRED: 'Sua sessão expirou. Entre de novo.',
+  FIRST_ACCESS_REQUIRED: 'Termine o primeiro acesso antes de continuar.',
+  CSRF_REJECTED: 'A página perdeu a validade. Recarregue e tente de novo.',
   NETWORK_ERROR: 'Sem conexão com o painel. Confira sua internet e tente de novo.',
   SERVICE_UNAVAILABLE: 'O painel está fora do ar no momento. Tente de novo em instantes.',
 };
+
+const LOCKED_TIME = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: 'America/Sao_Paulo',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+function messageFor(code: ApiErrorCode, details: unknown): string {
+  if (code !== 'ACCOUNT_LOCKED') return ERROR_MESSAGES[code];
+  const parsed = AccountLockedDetails.safeParse(details);
+  if (!parsed.success) return ERROR_MESSAGES[code];
+  return `Muitas tentativas erradas. Tente de novo às ${LOCKED_TIME.format(new Date(parsed.data.lockedUntil))}.`;
+}
 
 // Never carries the request body (it may hold a password) nor the message the API sent.
 export class ApiError extends Error {
@@ -32,7 +55,7 @@ export class ApiError extends Error {
   readonly details: unknown;
 
   constructor(status: number, code: ApiErrorCode, details?: unknown) {
-    super(ERROR_MESSAGES[code]);
+    super(messageFor(code, details));
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
