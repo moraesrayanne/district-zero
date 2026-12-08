@@ -148,5 +148,5 @@ são poucas as funcionalidades que gravam arquivos, isso acontece uma ou duas ve
 4. [ ] Teste do controller com Testcontainers no CI.
 5. [x] Autoverificação das pastas montadas na inicialização da API.
 6. [ ] Testar uma restauração completa do backup antes da primeira janela de validação.
-7. [ ] Escrever o checklist da janela de validação no runbook.
+7. [x] Escrever o checklist da janela de validação no runbook ([release.md](../runbook/release.md)).
 8. [ ] (Opcional) Compose do ambiente local com jogo real (`deploy/compose.local-game.yaml`).

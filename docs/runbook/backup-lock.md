@@ -10,7 +10,7 @@ script é a issue #102 (E9-01), feita numa ação combinada na VPS.
 
 > [!NOTE]
 > Este documento é a referência dos dois lados. Se o protocolo mudar, mude aqui primeiro e depois
-> no código e no script. A #114 (E11-03) o incorpora ao runbook de operação.
+> no código e no script. O [runbook de publicação](release.md) (#114, E11-03) o referencia.
 
 ## Onde fica
 

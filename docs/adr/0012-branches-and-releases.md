@@ -91,7 +91,11 @@ Como a janela roda código que ainda não está na `main`, duas regras protegem 
 
 - antes de subir o candidato, uma cópia consistente do banco do dashboard (`sqlite3 .backup`);
 - migrações do banco só **acrescentam** (colunas e tabelas novas), nunca removem ou renomeiam
-  dentro da mesma release, para a versão anterior continuar funcionando com o banco novo.
+  dentro da mesma release, para limitar o que se perde e facilitar a restauração. Mesmo assim, a
+  API recusa subir com um banco que tem uma migração que ela não conhece (E1-04): voltar para a tag
+  anterior depois de uma migração **restaura a cópia do banco** feita antes da publicação. O que se
+  perde são as sessões e a Atividade desde a cópia (e contas criadas depois dela). O passo a passo
+  está em [`docs/runbook/release.md`](../runbook/release.md), seção "Voltar atrás".
 
 ## Opções consideradas
 
