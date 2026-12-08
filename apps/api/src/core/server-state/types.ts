@@ -1,0 +1,34 @@
+import type { Author, OperationKind, SelfCheckResult, ServerState, ServerStatus } from '@dz/shared';
+import type { LogMarker } from '../log-markers';
+
+// What the controller saw the last time it looked at the container.
+export interface ObservedContainer {
+  running: boolean;
+  startedAt: string | null;
+  restartCount: number;
+}
+
+// The public state plus what the function needs to remember between two events.
+export type InternalState = ServerState & {
+  container: ObservedContainer | null;
+  // The status before the dashboard lost contact: the next observation starts from it.
+  resume: Exclude<ServerStatus, 'offline'>;
+};
+
+export type ServerEvent =
+  | ({ type: 'container.observed'; exitCode: number | null } & ObservedContainer)
+  | { type: 'log.marker'; marker: LogMarker }
+  | {
+      type: 'operation.started';
+      id: number;
+      kind: OperationKind;
+      // The first step of the plan, so an operation never exists without one.
+      step: string;
+      requestedBy: Author;
+    }
+  | { type: 'operation.step'; step: string }
+  | { type: 'operation.finished'; ok: boolean }
+  | { type: 'start.timed_out' }
+  | { type: 'controller.unreachable' }
+  | { type: 'backup.changed'; running: boolean; since: string | null }
+  | { type: 'writes.checked'; result: SelfCheckResult };

@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { ServerProgress, ServerState } from './api/server';
+import { START_STEPS } from './domain/server-status';
 
 // One stream for everything the dashboard shows live (ADR-0005). Each task that owns an event
 // adds its schema to DzEvent; the wire format is `event: <type>` + `data: <JSON of data>`.
@@ -16,7 +18,26 @@ export const ActivityEvent = z.object({
 });
 export type ActivityEvent = z.infer<typeof ActivityEvent>;
 
-export const DzEvent = z.discriminatedUnion('type', [HeartbeatEvent, ActivityEvent]);
+// The whole state is small, so the web app writes it straight into its cache.
+export const ServerStateEvent = z.object({
+  type: z.literal('server.state'),
+  data: ServerState,
+});
+export type ServerStateEvent = z.infer<typeof ServerStateEvent>;
+
+// Apart from `server.state` because the percent of a download changes many times a minute.
+export const ServerProgressEvent = z.object({
+  type: z.literal('server.progress'),
+  data: z.strictObject({ step: z.enum(START_STEPS), ...ServerProgress.shape }),
+});
+export type ServerProgressEvent = z.infer<typeof ServerProgressEvent>;
+
+export const DzEvent = z.discriminatedUnion('type', [
+  HeartbeatEvent,
+  ActivityEvent,
+  ServerStateEvent,
+  ServerProgressEvent,
+]);
 export type DzEvent = z.infer<typeof DzEvent>;
 
 export type DzEventType = DzEvent['type'];

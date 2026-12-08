@@ -14,6 +14,10 @@ export const serverEventHandlers: ServerEventHandlers = {
   // The Activity timeline (E10-03) invalidates its query here; until it exists there is nothing
   // on screen to refresh.
   activity: () => undefined,
+  // The Painel (E5-10, E5-12) writes the server state into the query cache here; no screen reads
+  // it yet.
+  'server.state': () => undefined,
+  'server.progress': () => undefined,
 };
 
 export function handleServerEvent(
