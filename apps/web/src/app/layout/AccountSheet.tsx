@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 
+import { useLogout } from '@/features/auth';
 import { MonitorIcon } from '@/shared/ui/icons';
 import { Button } from '@/shared/ui/primitives/button';
 import {
@@ -12,8 +13,6 @@ import {
   DrawerTitle,
 } from '@/shared/ui/primitives/drawer';
 
-import { useSignOut } from './useSessionUser';
-
 interface AccountSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -23,7 +22,7 @@ interface AccountSheetProps {
 // The avatar menu of the phone: who is signed in, where the account settings live, and Sair.
 // Password, 2FA and sessions are desktop-only areas, so the sheet only says where they are.
 export function AccountSheet({ open, onOpenChange, username }: AccountSheetProps) {
-  const signOut = useSignOut();
+  const { signOut, isSigningOut } = useLogout();
   const cancelRef = useRef<HTMLButtonElement>(null);
 
   return (
@@ -57,7 +56,7 @@ export function AccountSheet({ open, onOpenChange, username }: AccountSheetProps
           <p>Senha, 2FA e sessões ficam em Conta, no computador.</p>
         </div>
         <DrawerFooter>
-          <Button size="lg" variant="danger" onClick={() => void signOut()}>
+          <Button size="lg" variant="danger" loading={isSigningOut} onClick={signOut}>
             Sair
           </Button>
           <DrawerClose asChild>

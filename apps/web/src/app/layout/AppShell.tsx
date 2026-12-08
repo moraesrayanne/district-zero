@@ -1,6 +1,7 @@
 import { useRef, useState, type MouseEvent, type ReactNode } from 'react';
 
 import { handleServerEvent } from '@/app/server-events';
+import { useHasActiveSession } from '@/features/auth';
 import { DASHBOARD_MOCK } from '@/features/dashboard';
 import { useIsMobile } from '@/shared/hooks/useIsMobile';
 import { useServerEvents } from '@/shared/hooks/useServerEvents';
@@ -17,8 +18,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const mainRef = useRef<HTMLElement>(null);
   const [footer, setFooter] = useState<HTMLElement | null>(null);
   const isMobile = useIsMobile();
-  // The sample mode has no server: no stream to open and no "sem comunicação" to show.
-  useServerEvents(handleServerEvent, { enabled: !DASHBOARD_MOCK });
+  const signedIn = useHasActiveSession();
+  // The stream opens only with an active session. The sample mode has no server: no stream to
+  // open and no "sem comunicação" to show.
+  useServerEvents(handleServerEvent, { enabled: signedIn && !DASHBOARD_MOCK });
 
   // A plain #hash link would also work in a browser, but it moves the router's location.
   const skipToContent = (event: MouseEvent) => {

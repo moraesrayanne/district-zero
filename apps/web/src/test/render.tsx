@@ -20,8 +20,7 @@ export function createTestQueryClient() {
 const STATIC_DATA = { title: '', desktopOnly: false, layout: 'app' } as const;
 
 const signedIn: SessionSource = {
-  get: () => Promise.resolve({ username: 'admin' }),
-  signOut: () => Promise.resolve(),
+  get: () => Promise.resolve({ state: 'active', user: { id: 1, username: 'admin' } }),
 };
 
 interface RenderWithProvidersOptions {

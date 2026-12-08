@@ -23,7 +23,6 @@ class RecordingEventSource {
 beforeEach(() => {
   opened.length = 0;
   vi.stubGlobal('EventSource', RecordingEventSource);
-  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('no API in the sample mode')));
 });
 
 afterEach(() => {

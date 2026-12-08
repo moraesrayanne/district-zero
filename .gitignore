@@ -11,6 +11,8 @@ coverage/
 .env
 .env.*
 !.env.example
+# Only a switch for `yarn dev`, never a secret (see apps/web/README.md)
+!apps/web/.env.development
 
 apps/api/.dev-data/
 

@@ -1,9 +1,9 @@
 import { lazy, Suspense, useState } from 'react';
 
+import { useSessionUser } from '@/features/auth';
 import { Logo } from '@/shared/ui/icons';
 
 import { APP_NAME } from './page-titles';
-import { useSessionUser } from './useSessionUser';
 
 // The sheet loads on the first tap: the dialog code is not worth the Painel's first load.
 const AccountSheet = lazy(() =>

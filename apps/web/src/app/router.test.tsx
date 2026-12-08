@@ -1,9 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { configureAxe } from 'vitest-axe';
 
 import { installMatchMedia } from '@/test/match-media';
+import { authState } from '@/test/msw';
 import { renderApp } from '@/test/render-app';
 
 // jsdom computes no colors, so the contrast rule can only produce noise; theme.test.ts covers it.
@@ -18,21 +19,26 @@ const MENU = [
 
 const ROUTES_OUTSIDE_MENU = [{ path: '/account', title: 'Conta' }];
 
-const ROUTES = [
+// `signedOut` and `awaitingCode` set the session the simulated API answers with.
+const ROUTES: { path: string; title: string; before?: () => void }[] = [
   ...MENU.map(({ path, title }) => ({ path, title })),
   ...ROUTES_OUTSIDE_MENU,
-  { path: '/login', title: 'Entrar' },
-  { path: '/login/2fa', title: 'Verificação em duas etapas' },
+  {
+    path: '/login',
+    title: 'Entrar',
+    before: () => {
+      authState.signedOut();
+    },
+  },
+  {
+    path: '/login/2fa',
+    title: 'Verificação em duas etapas',
+    before: () => {
+      authState.set({ state: 'totp_required' });
+    },
+  },
   { path: '/first-access/password', title: 'Primeiro acesso' },
 ];
-
-beforeEach(() => {
-  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network down')));
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 describe('SideNav', () => {
   it('lists the routes of the MVP and marks the current one', async () => {
@@ -132,6 +138,7 @@ describe('navigation', () => {
   });
 
   it('shows the login and first access routes without the menu', async () => {
+    authState.signedOut();
     await renderApp('/login');
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Entrar' })).toBeInTheDocument();
@@ -180,7 +187,8 @@ describe('keyboard', () => {
 });
 
 describe('accessibility', () => {
-  it.each(ROUTES)('has no violations on $path', async ({ path, title }) => {
+  it.each(ROUTES)('has no violations on $path', async ({ path, title, before }) => {
+    before?.();
     const { container } = await renderApp(path);
     await screen.findByRole('heading', { level: 1, name: title });
 

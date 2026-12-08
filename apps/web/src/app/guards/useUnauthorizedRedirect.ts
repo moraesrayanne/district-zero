@@ -19,7 +19,7 @@ export function useUnauthorizedRedirect(router: AnyRouter, queryClient: QueryCli
   useEffect(() => {
     let navigating = false;
 
-    const unsubscribe = onUnauthorized(() => {
+    const unsubscribe = onUnauthorized(({ expired }) => {
       if (navigating) return;
       if (isPublicPath(router.state.location.pathname)) return;
 
@@ -28,7 +28,10 @@ export function useUnauthorizedRedirect(router: AnyRouter, queryClient: QueryCli
       void router
         .navigate({
           to: '/login',
-          search: { redirect: safeRedirect(router.state.location.href) },
+          search: {
+            redirect: safeRedirect(router.state.location.href),
+            reason: expired ? 'expired' : undefined,
+          },
           replace: true,
         })
         .finally(() => {

@@ -5,6 +5,7 @@ import { render } from '@testing-library/react';
 import { Providers } from '@/app/providers';
 import type { SessionSource } from '@/app/guards/session';
 import { createAppRouter } from '@/app/router';
+import { createSessionSource } from '@/features/auth';
 
 import { createTestQueryClient } from './render';
 
@@ -17,7 +18,11 @@ export async function renderApp(
   path = '/',
   { session, queryClient = createTestQueryClient() }: RenderAppOptions = {},
 ) {
-  const router = createAppRouter(createMemoryHistory({ initialEntries: [path] }), session);
+  // Without a source of its own, the app reads the session from the simulated API (msw/handlers/auth).
+  const router = createAppRouter(
+    createMemoryHistory({ initialEntries: [path] }),
+    session ?? createSessionSource(queryClient),
+  );
   await router.load();
 
   return {

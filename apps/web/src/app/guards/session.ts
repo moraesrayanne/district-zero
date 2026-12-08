@@ -1,9 +1,7 @@
-export interface Session {
-  username: string;
-}
+import type { SessionState } from '@dz/shared';
 
-// The router context carries this. E3-10 replaces the provisional source with the real query.
+// The router context carries this. The real source reads the session query (features/auth); a
+// test can hand over any other.
 export interface SessionSource {
-  get(): Promise<Session | null>;
-  signOut(): Promise<void>;
+  get(): Promise<SessionState>;
 }
