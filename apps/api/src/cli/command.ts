@@ -1,5 +1,6 @@
 import { type Clock } from '../platform/clock';
 import { type Config } from '../platform/config';
+import { type AuthService } from '../modules/auth';
 import { type Db } from '../platform/db';
 import { type Logger } from '../platform/logger';
 import { type Output } from './output';
@@ -11,6 +12,7 @@ export interface CliContext {
   logger: Logger;
   clock: Clock;
   db: Db;
+  auth: AuthService;
   output: Output;
   version: string;
 }
@@ -27,13 +29,21 @@ export interface CommandOption {
   description: string;
 }
 
+// A required argument that comes by position (`create-user <usuário>`), in order.
+export interface CommandPositional {
+  name: string;
+  description: string;
+}
+
 export interface CommandArgs {
   values: Readonly<Record<string, string | boolean | undefined>>;
+  positionals: readonly string[];
 }
 
 export interface Command {
   name: string;
   summary: string;
+  positionals?: readonly CommandPositional[];
   options?: Readonly<Record<string, CommandOption>>;
   run(context: CliContext, args: CommandArgs): void | Promise<void>;
 }

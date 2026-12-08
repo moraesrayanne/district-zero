@@ -114,7 +114,9 @@ classe inteira de falhas do build Docker. Por isso o risco foi aceito, com as ve
   migrações revisáveis nos PRs.
 - Fica mais difícil: acompanhar duas coisas ainda em RC (`node:sqlite` e Drizzle 1.0); as pastas de
   migração precisam ser copiadas para a imagem (o `migrate()` lê os arquivos em tempo de execução).
-- O único módulo nativo que sobra é o do argon2 (E3-03).
+- O único módulo nativo que sobrava era o do argon2. A E3-02 o dispensou: o hash de senha usa o
+  `crypto.argon2` do Node, que a documentação do Node 26 não marca como experimental. A API não
+  tem módulo nativo.
 - A API é síncrona no acesso ao banco, como seria com o better-sqlite3: consultas lentas bloqueiam
   o processo, então ficam curtas e com índices.
 - Rever quando o `node:sqlite` virar "Stable" na documentação do Node e o Drizzle 1.0 virar a

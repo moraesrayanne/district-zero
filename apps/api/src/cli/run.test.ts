@@ -22,6 +22,12 @@ const hello: Command = {
   options: { name: { type: 'string', description: 'Quem recebe o olá.' } },
   run: ({ output }, { values }) => output.line(`Olá, ${String(values.name ?? 'mundo')}`),
 };
+const greet: Command = {
+  name: 'greet',
+  summary: 'Cumprimenta alguém.',
+  positionals: [{ name: 'pessoa', description: 'Quem recebe o cumprimento.' }],
+  run: ({ output }, { positionals }) => output.line(`Oi, ${positionals.join(',')}`),
+};
 const boom: Command = {
   name: 'boom',
   summary: 'Falha de propósito.',
@@ -91,6 +97,33 @@ describe('runCli', () => {
 
     expect(await run('hello', '--name')).toBe(2);
     expect(await run('hello', 'sobrando')).toBe(2);
+  });
+
+  it('hands the positional arguments to the command', async () => {
+    const { run, output } = setup([greet]);
+
+    expect(await run('greet', 'ana', '--log-level', 'debug')).toBe(0);
+
+    expect(output.stdout()).toBe('Oi, ana\n');
+  });
+
+  it('exits 2 when a required positional is missing or there is one too many', async () => {
+    const { run, output, open } = setup([greet]);
+
+    expect(await run('greet')).toBe(2);
+    expect(output.stderr()).toContain('Falta informar: pessoa.');
+    expect(await run('greet', 'ana', 'bia')).toBe(2);
+    expect(output.stderr()).toContain('Argumento a mais.');
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('lists the positionals in the usage line and in the help of the command', async () => {
+    const { run, output } = setup([greet]);
+
+    expect(await run('greet', '--help')).toBe(0);
+
+    expect(output.stdout()).toContain('Uso: cli greet <pessoa> [opções]');
+    expect(output.stdout()).toContain('Quem recebe o cumprimento.');
   });
 
   it('shows the options of a command on <command> --help', async () => {
