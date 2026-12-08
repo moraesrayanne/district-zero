@@ -31,6 +31,7 @@ district-zero/
 │   └── .env.example                 todas as variáveis, só com valores de exemplo
 │
 ├── docs/                            PRD, arquitetura, ADRs, backlog (em pt-BR)
+│   ├── quality.md                   metas da §9: como medir (Lighthouse, navegadores, acessibilidade) e os resultados
 │   └── design/                      cópia do projeto de design (Specs, Design System e telas, *.dc.html)
 │
 ├── .github/

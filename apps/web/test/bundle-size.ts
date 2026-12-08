@@ -19,16 +19,27 @@ function staticClosure(manifest: Manifest, key: string, seen = new Set<string>()
   return seen;
 }
 
-// JavaScript files loaded by one route: the app entry plus the route's own split chunk.
-export function routeScriptFiles(manifest: Manifest, routeFile: string): string[] {
+// JavaScript files loaded by one route: the app entry, the route's own split chunk and the page
+// the route shows (a lazy import of the entry, so the route chunk does not list it).
+export function routeScriptFiles(
+  manifest: Manifest,
+  routeFile: string,
+  pageFiles: readonly string[] = [],
+): string[] {
   const entryKey = Object.keys(manifest).find((key) => manifest[key]?.isEntry);
   const routeKey = Object.keys(manifest).find((key) => manifest[key]?.src?.startsWith(routeFile));
   if (!entryKey) throw new Error('Manifest has no entry chunk');
   if (!routeKey) throw new Error(`Manifest has no chunk for "${routeFile}"`);
 
+  const pageKeys = pageFiles.map((pageFile) => {
+    const key = Object.keys(manifest).find((candidate) => manifest[candidate]?.src === pageFile);
+    if (!key) throw new Error(`Manifest has no chunk for "${pageFile}"`);
+    return key;
+  });
   const keys = new Set([
     ...staticClosure(manifest, entryKey),
     ...staticClosure(manifest, routeKey),
+    ...pageKeys.flatMap((key) => [...staticClosure(manifest, key)]),
   ]);
   return [...keys].map((key) => manifest[key]!.file);
 }

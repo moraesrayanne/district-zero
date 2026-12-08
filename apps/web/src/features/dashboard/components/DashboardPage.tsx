@@ -1,11 +1,12 @@
 import { PlayersOnlineDetails, type OnlinePlayers, type ServerStatus } from '@dz/shared';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { isApiError } from '@/shared/api/errors';
 import { PageHeader } from '@/app/layout/PageHeader';
 import { ShellFooter } from '@/app/layout/ShellFooter';
 import { useIsMobile } from '@/shared/hooks/useIsMobile';
 import { useConnectionStatus } from '@/shared/hooks/useServerEvents';
+import { markPanelReady } from '@/shared/utils/performance';
 import { AutoShutdownCard } from '@/shared/ui/AutoShutdownCard';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
 import { EmptyState } from '@/shared/ui/EmptyState';
@@ -134,6 +135,10 @@ export function DashboardPage() {
   // The status when the dialog opened: if it moves under the person's feet, the dialog says so.
   const [openedAt, setOpenedAt] = useState<ServerStatus | null>(null);
   const snapshot = useLiveSnapshot(query.data);
+  const hasState = snapshot !== undefined;
+  useEffect(() => {
+    if (hasState) markPanelReady();
+  }, [hasState]);
   const startFailure = useStartFailure(snapshot?.status === 'failed');
   useStatusToasts(snapshot);
 

@@ -1,0 +1,108 @@
+# Qualidade: metas da §9 do PRD, como são medidas e os resultados
+
+Este documento registra, para cada meta de desempenho, compatibilidade e acessibilidade da §9 do
+[PRD](prd-dashboard.md), **como** ela é verificada, **onde**, e o **resultado** com data e versão.
+Quem for medir de novo segue os roteiros daqui, para que duas medições sejam comparáveis. O PR de
+release aponta para este arquivo; ele é atualizado a cada release.
+
+Origem: issue #118 (E11-07), [ADR-0007](adr/0007-frontend-spa-architecture.md) e
+[ADR-0013](adr/0013-defer-e2e-tests.md) (sem testes E2E por enquanto: o que precisa de navegador
+é medido ou conferido à mão).
+
+## 1. O que o CI já verifica (sem navegador)
+
+| Meta                                  | Verificação                                                                                                       | Onde fica                                    | Limite                                              |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | --------------------------------------------------- |
+| Estado do servidor na tela em até 5 s | A API com o simulador, relógio real: uma mudança de estado chega em `/api/events`                                 | `apps/api/src/app/performance-goals.test.ts` | 4,5 s (o meio segundo que sobra é da tela desenhar) |
+| Painel em até 2 s no 4G               | Orçamento do JavaScript que a rota `/` carrega (entrada, rota e página do Painel), em gzip                        | `apps/web/test/bundle-size.test.ts`          | 225 KB (medido 203,9 KB em 2026-12-08, mais 10%)    |
+| Acessibilidade (WCAG 2.x A e AA)      | `vitest-axe` em todas as rotas, no computador e no celular; um teste falha se uma rota nova ficar sem verificação | `apps/web/src/app/a11y-routes.test.tsx`      | sem violações                                       |
+| Contraste de cores                    | O `jsdom` não calcula cores: o teste dos pares de tokens cobre o contraste                                        | `apps/web/src/shared/ui/theme.test.ts`       | pares do Specs                                      |
+| Marca de carregamento                 | O Painel marca `dz:panel-ready` quando o estado do servidor aparece pela primeira vez                             | `apps/web/src/shared/utils/performance.ts`   | usada na medição da seção 2                         |
+
+O orçamento do bundle sobe só por decisão explícita: quem fizer o JavaScript crescer troca o número
+no mesmo PR e explica o motivo. O limite de 2 s de gravação com o servidor desligado fica para
+quando existir a primeira gravação de verdade (instalar um mod, épico E8), como teste do mesmo tipo
+do de 5 s.
+
+## 2. Painel em até 2 s no 4G (manual, Lighthouse)
+
+**Métrica:** tempo do início da navegação até a marca `dz:panel-ready` (o estado do servidor
+aparece no Painel). O Lighthouse mostra a marca em "User Timing marks and measures".
+
+**Condições (sempre as mesmas):**
+
+- sessão já iniciada, cache vazio, janela anônima, sem extensões;
+- Lighthouse no modo "Navigation" (Navegação), tela de computador e depois de celular;
+- limitação de rede "4G lento": 150 ms de latência e 1,6 Mbps de download; CPU 4 vezes mais lenta;
+- o build de produção servido pelo Caddy (é ele quem comprime, usa HTTP/2 e guarda em cache).
+
+**Roteiro:**
+
+1. Suba o compose com o simulador: `docker compose -f deploy/compose.yaml -f deploy/compose.sim.yaml up --build`.
+2. Abra `https://dz.localhost` numa janela anônima do Chrome e entre com um usuário criado pela CLI.
+3. Abra as ferramentas do desenvolvedor, aba Lighthouse; marque só "Performance"; escolha o
+   dispositivo; em "Throttling" use o perfil de 4G lento e CPU 4x mais lenta; rode "Analyze".
+4. Em "Trace" ou nos "User Timing", leia `dz:panel-ready`. Repita 5 vezes e registre a **mediana**.
+5. Anote a versão do Chrome, do dashboard (commit ou tag) e o ambiente.
+6. A segunda visita (arquivos em cache) é registrada só como referência.
+7. Repita em produção, na janela de validação (#117), com os aparelhos reais.
+
+Se o resultado oscilar, registre a oscilação e aumente o número de execuções; a meta (2 s) não muda.
+
+| Ambiente                      | Aparelho e navegador | Mediana de 5                   | Segunda visita | Data | Versão |
+| ----------------------------- | -------------------- | ------------------------------ | -------------- | ---- | ------ |
+| Compose local com o simulador | Chrome (computador)  | a medir                        | a medir        |      |        |
+| Compose local com o simulador | Chrome, modo celular | a medir                        | a medir        |      |        |
+| Produção                      | Aparelhos reais      | a medir na janela de validação |                |      |        |
+
+## 3. Navegadores e aparelhos (manual)
+
+**Meta (§9):** no computador, as duas versões mais recentes de Chrome, Firefox, Safari e Edge; no
+celular, Chrome e Safari. O alvo do build é o padrão do Vite 8 (`baseline-widely-available`):
+Chrome e Edge 111, Firefox 114 e Safari 16.4 (iOS 16.4), todos mais antigos que as versões da meta.
+Os recursos de CSS do Tailwind v4 exigem versões desse nível ou mais novas.
+
+**Roteiro, para cada navegador:**
+
+1. Abrir o login e entrar (com a verificação em duas etapas, se estiver ligada).
+2. Abrir o Painel: o estado, as etapas, os jogadores e as métricas aparecem; o selo e a frase
+   conferem com o design.
+3. Fazer uma ação: Ligar e, depois, Desligar (com e sem jogadores online, no simulador).
+4. Conferir o layout: no celular, o rodapé fixo não cobre o último elemento (role até o fim) e os
+   botões têm pelo menos 44 x 44 px; girar para 768 px ou mais troca para o layout de computador.
+5. Abrir o console: nenhum erro e nenhuma violação de CSP.
+6. Conferir o log completo de uma falha ao ligar (cenário `hang` do simulador) numa aba nova.
+
+| Navegador            | Onde                                    | Resultado  | Data | Versão |
+| -------------------- | --------------------------------------- | ---------- | ---- | ------ |
+| Chrome (computador)  | Compose local                           | a conferir |      |        |
+| Edge (computador)    | Compose local                           | a conferir |      |        |
+| Firefox (computador) | Compose local                           | a conferir |      |        |
+| Safari (computador)  | Janela de validação (precisa de um Mac) | a conferir |      |        |
+| Chrome (Android)     | Janela de validação, aparelho real      | a conferir |      |        |
+| Safari (iPhone)      | Janela de validação, aparelho real      | a conferir |      |        |
+
+## 4. Acessibilidade: o que o `vitest-axe` não cobre (manual)
+
+- **Auditoria do Lighthouse** (categoria "Accessibility") no Painel, no login e na Conta: sem
+  achados de contraste nem de nomes acessíveis.
+- **Passada só com o teclado** por todas as telas: a ordem do Tab faz sentido, o foco é sempre
+  visível (o `jsdom` não calcula estilos), diálogos e folhas prendem e devolvem o foco, Esc fecha.
+- **Zoom de 200%** e largura de 320 px: nada fica cortado nem atrás do rodapé fixo do celular.
+- **Leitor de tela** (NVDA no Windows, VoiceOver no iPhone): o estado do servidor é anunciado ao
+  mudar, e só ao mudar.
+
+| Verificação              | Onde                | Resultado  | Data | Versão |
+| ------------------------ | ------------------- | ---------- | ---- | ------ |
+| Auditoria do Lighthouse  | Compose local       | a conferir |      |        |
+| Passada só com o teclado | Compose local       | a conferir |      |        |
+| Zoom de 200% e 320 px    | Compose local       | a conferir |      |        |
+| Leitor de tela           | Janela de validação | a conferir |      |        |
+
+## 5. Resultados já registrados
+
+| Data       | Meta                                     | Resultado                                                                         | Como                                                             |
+| ---------- | ---------------------------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| 2026-12-08 | Bundle da rota `/`                       | 203,9 KB em gzip (entrada, rota e página do Painel)                               | `yarn workspace @dz/web build` e o cálculo do teste de orçamento |
+| 2026-12-08 | Painel no celular, 375 x 812 e 320 x 640 | Último elemento acima do rodapé; botão de 52 px de altura; sem rolagem horizontal | navegador embutido, modo de exemplo (PR #197)                    |
+| 2026-12-08 | Estado em até 5 s                        | Passa com folga: a mudança chega em `/api/events` bem antes de 4,5 s              | `apps/api/src/app/performance-goals.test.ts`, no CI              |
