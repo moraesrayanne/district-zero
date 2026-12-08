@@ -84,6 +84,10 @@ function createRig(players: OnlinePlayers = NOBODY) {
         supervisor: { state: () => ({}) as never },
         executor: { run },
         players: { refresh },
+        startFailure: {
+          current: () => Promise.resolve(null),
+          fullLog: () => Promise.reject(new Error('not used here')),
+        },
       }),
     ],
     protection: fixture.protection,
@@ -239,6 +243,17 @@ describe('who may use the three routes', () => {
     expect(rig.run).not.toHaveBeenCalled();
   });
 
+  it.each(['/api/server/start-failure', '/api/server/start-failure/log'])(
+    'answers 401 to GET %s without a session',
+    async (url) => {
+      const rig = createRig();
+
+      const response = await rig.app.inject({ method: 'GET', url });
+
+      expect(response.statusCode).toBe(401);
+    },
+  );
+
   it('refuses a request without the header of the panel', async () => {
     const rig = createRig();
 
@@ -324,6 +339,10 @@ describe('with the real executor and the simulator', () => {
           supervisor,
           executor,
           players: { refresh: () => Promise.resolve(NOBODY) },
+          startFailure: {
+            current: () => Promise.resolve(null),
+            fullLog: () => Promise.reject(new Error('not used here')),
+          },
         }),
       ],
       protection: fixture.protection,

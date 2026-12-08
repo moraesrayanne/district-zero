@@ -96,19 +96,19 @@ Cada requisito indica a fase de entrega: **F1** (MVP), **F2** ou **F3**. O plano
 
 #### 6.2.3 Estados do servidor
 
-| Estado          | Descrição                                                                                                                                                                                         |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Desligado       | O contêiner do jogo está parado.                                                                                                                                                                  |
-| Atualizando     | O SteamCMD está baixando atualizações do jogo ou dos mods antes de iniciar. Pode levar vários minutos.                                                                                            |
-| Ligando         | O jogo está carregando. O progresso é exibido em etapas, a partir do log, até a linha `SERVER STARTED`.                                                                                           |
-| Ligado          | O servidor aceita conexões.                                                                                                                                                                       |
-| Desligando      | O jogo está salvando o mundo e encerrando (até 2 minutos).                                                                                                                                        |
-| Falhou ao ligar | A linha `SERVER STARTED` não apareceu dentro do tempo limite. A tela mostra as últimas linhas do log, um atalho para o log completo e a ação **"Desfazer as últimas mudanças e tentar de novo"**. |
-| Com problema    | O contêiner parou ou reiniciou sem uma ação do dashboard.                                                                                                                                         |
+| Estado          | Descrição                                                                                                                                                                                                                                     |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Desligado       | O contêiner do jogo está parado.                                                                                                                                                                                                              |
+| Atualizando     | O SteamCMD está baixando atualizações do jogo ou dos mods antes de iniciar. Pode levar vários minutos.                                                                                                                                        |
+| Ligando         | O jogo está carregando. O progresso é exibido em etapas, a partir do log, até a linha `SERVER STARTED`.                                                                                                                                       |
+| Ligado          | O servidor aceita conexões.                                                                                                                                                                                                                   |
+| Desligando      | O jogo está salvando o mundo e encerrando (até 2 minutos).                                                                                                                                                                                    |
+| Falhou ao ligar | A linha `SERVER STARTED` não apareceu dentro do tempo limite, ou o jogo encerrou durante a inicialização. A tela mostra as últimas linhas do log, um atalho para o log completo e a ação **"Desfazer as últimas mudanças e tentar de novo"**. |
+| Com problema    | O contêiner parou ou reiniciou sem uma ação do dashboard.                                                                                                                                                                                     |
 
 A ação "Desfazer as últimas mudanças e tentar de novo" devolve as chaves alteradas pelo dashboard no último ciclo aos valores anteriores, nos dois arquivos (`district.ini` e `SandboxVars.lua`), e tenta ligar de novo. Ela pede a senha e fica registrada na Atividade. Voltar a versões mais antigas continua sendo feito por SSH.
 
-Tempos limite propostos (em aberto): 10 minutos sem atualização; 30 minutos quando o log mostra um download em andamento.
+Tempos limite (decididos): 10 minutos quando o log não mostrou nenhum download; 30 minutos quando mostrou um download do jogo ou de um mod. O prazo é fixo e conta do momento em que o dashboard manda o contêiner ligar, e não do último sinal do log. Só vale para uma tentativa feita pelo dashboard (ligar, reiniciar ou recuperar); um servidor ligado por fora não tem prazo. Se o jogo encerrar durante a inicialização, a falha aparece na hora, sem esperar o prazo. O dashboard não desliga o contêiner sozinho quando o prazo vence, porque um download lento ainda pode terminar. Se `SERVER STARTED` aparecer depois, o estado volta para "Ligado" e a Atividade registra o atraso. A tela mostra as últimas 100 linhas do log da tentativa, sem senhas, e abre o log completo em uma nova aba.
 
 #### 6.2.4 Alertas do Painel
 
@@ -457,7 +457,7 @@ Mudanças no servidor que a implementação exige. Cada uma é feita na hora da 
 | --- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | Proxy reverso exclusivo do dashboard ou compartilhado com outros serviços da VPS. | Caddy próprio no compose do dashboard; unificar depois, se fizer sentido.                                                           |
 | 2   | Licença do repositório público.                                                   | Decidido: MIT. Fontes e ícones só com licença livre.                                                                                |
-| 3   | Tempos limite do estado "Falhou ao ligar".                                        | 10 minutos sem atualização; 30 minutos com download em andamento.                                                                   |
+| 3   | Tempos limite do estado "Falhou ao ligar".                                        | Decidido: 10 minutos sem download; 30 minutos com download em andamento, contados do início da tentativa (seção 6.2.3).             |
 | 4   | Como detectar uma nova versão do jogo.                                            | Comparar o `buildid` do `appmanifest` instalado com o mais recente informado pelo SteamCMD. Se não for viável, o alerta sai do MVP. |
 | 5   | Como acionar "Criar backup agora" com segurança (F3).                             | A definir.                                                                                                                          |
 | 6   | Fase da ação "Verificar atualizações" dos mods.                                   | Decidido: F2, como aviso automático (sem botão). O SteamCMD já atualiza os mods a cada inicialização; o MVP não precisa dele.       |

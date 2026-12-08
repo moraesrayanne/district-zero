@@ -21,12 +21,14 @@ import {
   createPlayersRoutes,
   createPlayersService,
   createServerRoutes,
+  createStartFailureService,
   createSupervisor,
   noHooks,
   type ControllerPort,
   type Executor,
   type OperationPort,
   type PlayersService,
+  type StartFailureService,
   type Supervisor,
 } from '../modules/server';
 import { createControllerAdapter } from '../platform/controller-client';
@@ -55,6 +57,7 @@ export interface ModuleDeps {
   supervisor: Supervisor;
   executor: Executor;
   players: PlayersService;
+  startFailure: StartFailureService;
 }
 
 type ModuleFactory = (deps: ModuleDeps) => RoutePlugin;
@@ -101,6 +104,7 @@ export async function createApp(config: Config) {
   });
   // The supervisor reads the current operation from the executor, which in turn needs the
   // supervisor to publish what it does: the port closes the loop.
+  const operationsRepository = createOperationsRepository(database.db);
   const operationPort: OperationPort = { currentOperation: () => executor.currentOperation() };
   const supervisor = createSupervisor({
     controller: controller.port,
@@ -109,6 +113,7 @@ export async function createApp(config: Config) {
     activity,
     observations: createObservationsRepository(database.db),
     operations: operationPort,
+    attempts: operationsRepository,
     backup: backupLock,
     writeGuard,
     logger,
@@ -120,7 +125,7 @@ export async function createApp(config: Config) {
     controller: controller.port,
     supervisor,
     backupLock,
-    operations: createOperationsRepository(database.db),
+    operations: operationsRepository,
     hooks: noHooks,
     activity,
     clock,
@@ -133,6 +138,12 @@ export async function createApp(config: Config) {
     clock,
     events,
     logger,
+  });
+
+  const startFailure = createStartFailureService({
+    supervisor,
+    failures: operationsRepository,
+    controller: controller.port,
   });
 
   const routes = [
@@ -153,6 +164,7 @@ export async function createApp(config: Config) {
         supervisor,
         executor,
         players,
+        startFailure,
       }),
     ),
   ];

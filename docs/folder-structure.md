@@ -134,9 +134,9 @@ apps/api/src/
 │   ├── lua/                        (F2) lê e grava o SandboxVars.lua
 │   ├── mod-order/                  ordem por dependência, mapa antes de "Muldraugh, KY"
 │   ├── errors/                     `AppError`: erro com código, lançado pelos módulos
-│   ├── server-state/               máquina de estados (evento → estado)
+│   ├── server-state/               máquina de estados (evento → estado) e o prazo de "Falhou ao ligar"
 │   ├── app-manifest/               lê o `appmanifest_380870.acf` (KeyValues): build, data, ramo
-│   ├── log-markers/                reconhece SteamCMD, etapas, SERVER STARTED, mods
+│   ├── log-markers/                reconhece SteamCMD, etapas, SERVER STARTED, mods; sanitiza linhas de log
 │   └── user-log/                   `*_user.txt` → entradas e saídas, e quem está online
 │
 ├── platform/                       adaptadores para o mundo de fora

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ServerState } from './server';
+import { ServerState, StartFailureResponse } from './server';
 
 const AT = '2026-12-08T12:00:00.000Z';
 
@@ -79,5 +79,35 @@ describe('ServerState game and onlineSince', () => {
     ['a game with a date that is not ISO', { ...game, updatedAt: 'yesterday' }],
   ])('rejects %s', (_name, bad) => {
     expect(ServerState.safeParse({ ...valid, game: bad }).success).toBe(false);
+  });
+});
+
+describe('StartFailureResponse', () => {
+  const failure = {
+    reason: 'timeout',
+    attemptStartedAt: AT,
+    failedAt: AT,
+    timeoutMinutes: 10,
+    lines: ['a line'],
+    truncated: false,
+  };
+
+  it('accepts no failure and a failure with its lines', () => {
+    expect(StartFailureResponse.safeParse({ failure: null }).success).toBe(true);
+    expect(StartFailureResponse.parse({ failure })).toEqual({ failure });
+  });
+
+  it('accepts an exit, which has no time limit', () => {
+    const exited = { ...failure, reason: 'exited', timeoutMinutes: null };
+
+    expect(StartFailureResponse.safeParse({ failure: exited }).success).toBe(true);
+  });
+
+  it.each([
+    ['another reason', { ...failure, reason: 'crash' }],
+    ['more than 100 lines', { ...failure, lines: Array.from({ length: 101 }, () => 'x') }],
+    ['another field', { ...failure, password: 'x' }],
+  ])('rejects %s', (_name, bad) => {
+    expect(StartFailureResponse.safeParse({ failure: bad }).success).toBe(false);
   });
 });
