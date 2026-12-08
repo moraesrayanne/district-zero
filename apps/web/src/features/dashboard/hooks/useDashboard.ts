@@ -62,16 +62,15 @@ export function useDashboardActions() {
   return { start, restart, stop, discard, discardAll, setAutoShutdown };
 }
 
-// The last lines of the log of a start that failed (E5-08), read when the state gets there. Only
-// the real server has them; the sample brings its own.
-export function useStartFailureLines(enabled: boolean): string[] | undefined {
-  const query = useQuery({
+// Why the start failed and the last lines of its log (E5-08), read when the state gets there. Only
+// the real server has them; the sample brings its own lines.
+export function useStartFailure(enabled: boolean) {
+  return useQuery({
     queryKey: dashboardKeys.startFailure(),
-    queryFn: ({ signal }) => serverApi.startFailure(signal),
+    queryFn: async ({ signal }) => (await serverApi.startFailure(signal)).failure,
     enabled: enabled && !DASHBOARD_MOCK,
     staleTime: Infinity,
   });
-  return query.data?.failure?.lines;
 }
 
 const MINUTE_MS = 60_000;
