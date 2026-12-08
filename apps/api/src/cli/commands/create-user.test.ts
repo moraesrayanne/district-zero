@@ -4,7 +4,7 @@ import { activity } from '../../modules/activity/schema';
 import { createAuth } from '../../modules/auth';
 import { TEMPORARY_PASSWORD_TTL_MS } from '../../modules/auth/service';
 import { createFakeClock } from '../../platform/clock';
-import { createPasswordHasher } from '../../platform/crypto';
+import { createPasswordHasher, createSecretCipher } from '../../platform/crypto';
 import { createTestDatabase, type TestDatabase } from '../../platform/db/test-database';
 import { EventBus } from '../../platform/events';
 import { createCapturedLogger } from '../../platform/logger';
@@ -36,7 +36,8 @@ function setup() {
     events: new EventBus(),
     logger: captured.logger,
   });
-  const auth = createAuth(database.db, { clock, activity: activityService, hasher });
+  const cipher = createSecretCipher(Buffer.alloc(32, 7).toString('base64'));
+  const auth = createAuth(database.db, { clock, activity: activityService, hasher, cipher });
   const session: CliSession = {
     context: {
       auth,

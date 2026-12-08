@@ -32,9 +32,11 @@ export const KNOWN_KEYS = [
   'DZ_CONTROLLER_URL',
   'DZ_CONTROLLER_SECRET',
   'DZ_SIMULATOR_SCENARIO',
+  'DZ_TOTP_KEY',
 ] as const;
 
 export const MIN_SECRET_LENGTH = 32;
+export const TOTP_KEY_BYTES = 32;
 export const INVALID_MODE_MESSAGE = `valor inválido; use um de: ${CONTROLLER_MODES.join(', ')}`;
 
 // Error messages never carry the input: a rejected secret must not end up in a log.
@@ -42,6 +44,14 @@ const text = (message: string) => z.string({ error: message });
 const dir = text('deve ser um caminho de pasta').transform((value) => path.resolve(value));
 const oneOf = <const T extends readonly [string, ...string[]]>(values: T) =>
   z.enum(values, { error: `valor inválido; use um de: ${values.join(', ')}` });
+
+// Base64 of exactly 32 bytes, as `openssl rand -base64 32` prints it. The message never carries
+// the value: it is a key.
+const totpKey = text('deve ser uma chave Base64 de 32 bytes (veja o .env.example)').refine(
+  (value) =>
+    /^[A-Za-z0-9+/]{43}=?$/.test(value) && Buffer.from(value, 'base64').length === TOTP_KEY_BYTES,
+  'deve ser uma chave Base64 de 32 bytes (veja o .env.example)',
+);
 
 const common = {
   NODE_ENV: oneOf(NODE_ENVS),
@@ -62,6 +72,7 @@ const common = {
     /^[A-Za-z0-9_-]+$/,
     'use só letras, números, "-" e "_"',
   ),
+  DZ_TOTP_KEY: totpKey,
 };
 
 const realController = z.object({
@@ -111,6 +122,8 @@ export const envSchema = z
       run: env.DZ_RUN_DIR,
     },
     serverName: env.DZ_SERVER_NAME,
+    // Base64 text; createSecretCipher decodes it. Never printed: the logger hides `totpKey`.
+    totpKey: env.DZ_TOTP_KEY,
     controller:
       env.DZ_CONTROLLER_MODE === 'real'
         ? {

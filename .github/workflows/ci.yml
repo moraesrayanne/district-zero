@@ -135,6 +135,9 @@ jobs:
         with:
           persist-credentials: false
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # A random key per run, made here: nothing key-like is written in the repository.
+      - name: Make a throwaway TOTP key
+        run: echo "DZ_TOTP_KEY=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
       # The group that owns the socket on the runner, as a deploy/.env would carry it.
       - name: Read the group of the Docker socket
         run: echo "DZ_DOCKER_GID=$(stat -c %g /var/run/docker.sock)" >> "$GITHUB_ENV"

@@ -14,6 +14,9 @@ const SENSITIVE_KEYS = [
   'content',
   'ini',
   'DZ_CONTROLLER_SECRET',
+  'DZ_TOTP_KEY',
+  'totpKey',
+  'otpauthUri',
 ] as const;
 
 // A wildcard stands for exactly one level, so each key is listed at the top level and up to

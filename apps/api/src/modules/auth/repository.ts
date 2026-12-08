@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull, lt, or } from 'drizzle-orm';
 import { type Db } from '../../platform/db';
 import { UsernameTakenError } from './errors';
 import { users } from './schema';
@@ -18,6 +18,17 @@ export interface UserRepository {
   create(user: NewUser): Promise<User>;
   findByUsername(username: string): Promise<User | undefined>;
   findById(id: number): Promise<User | undefined>;
+  // Stores a secret (already encrypted) that waits for its first valid code. False if no such user.
+  setPendingTotpSecret(
+    userId: number,
+    encryptedSecret: string,
+    expiresAt: Date,
+    now: Date,
+  ): Promise<boolean>;
+  // Records the step of an accepted code, only if it is greater than the one on record. One
+  // conditional UPDATE is atomic: of two requests with the same code (in this process or in
+  // another), exactly one gets true.
+  acceptTotpStep(userId: number, step: number): Promise<boolean>;
 }
 
 // SQLITE_CONSTRAINT_UNIQUE (2067) and SQLITE_CONSTRAINT_PRIMARYKEY (1555) are the extended codes.
@@ -54,6 +65,30 @@ export function createUserRepository(db: Db): UserRepository {
     async findById(id) {
       const [row] = await db.select().from(users).where(eq(users.id, id));
       return row;
+    },
+
+    async setPendingTotpSecret(userId, encryptedSecret, expiresAt, now) {
+      const rows = await db
+        .update(users)
+        .set({
+          totpPendingSecret: encryptedSecret,
+          totpPendingExpiresAt: expiresAt,
+          updatedAt: now,
+        })
+        .where(eq(users.id, userId))
+        .returning({ id: users.id });
+      return rows.length > 0;
+    },
+
+    async acceptTotpStep(userId, step) {
+      const rows = await db
+        .update(users)
+        .set({ totpLastStep: step })
+        .where(
+          and(eq(users.id, userId), or(isNull(users.totpLastStep), lt(users.totpLastStep, step))),
+        )
+        .returning({ id: users.id });
+      return rows.length > 0;
     },
   };
 }

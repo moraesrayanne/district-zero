@@ -6,6 +6,7 @@ import {
   envSchema,
   INVALID_MODE_MESSAGE,
   KNOWN_KEYS,
+  TOTP_KEY_BYTES,
 } from './schema';
 
 export type EnvSource = Readonly<Record<string, string | undefined>>;
@@ -20,6 +21,10 @@ const RAW_KEYS: ReadonlySet<string> = new Set(KNOWN_KEYS);
 
 const CONTROLLER_KEYS: ReadonlySet<string> = new Set(['DZ_CONTROLLER_URL', 'DZ_CONTROLLER_SECRET']);
 
+// Not a secret: it is in the Git. It only lets development and tests run without setting up a
+// key, and the load warns whenever it is the one in use. Built from a pattern, not written out.
+const DEV_TOTP_KEY = Buffer.alloc(TOTP_KEY_BYTES, 'dz-dev').toString('base64');
+
 function devDefaults(env: string): Record<string, string> {
   return {
     HOST: '0.0.0.0',
@@ -33,6 +38,7 @@ function devDefaults(env: string): Record<string, string> {
     DZ_RUN_DIR: path.join(DEV_DATA_DIR, 'run'),
     DZ_SERVER_NAME: 'district',
     DZ_CONTROLLER_MODE: 'simulated',
+    DZ_TOTP_KEY: DEV_TOTP_KEY,
   };
 }
 
@@ -114,5 +120,8 @@ export function loadConfig(env: EnvSource): ConfigResult {
   const warnings = findUnknownKeys(env).map(
     (key) => `${key}: variável desconhecida; confira se o nome está certo`,
   );
+  if (raw.DZ_TOTP_KEY === undefined) {
+    warnings.push('DZ_TOTP_KEY: não definida; usando a chave fixa de desenvolvimento');
+  }
   return { ok: true, config: deepFreeze(parsed.data), warnings };
 }

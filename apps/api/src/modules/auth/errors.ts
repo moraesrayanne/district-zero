@@ -11,3 +11,17 @@ export class InvalidUsernameError extends Error {
     this.name = 'InvalidUsernameError';
   }
 }
+
+export class SecretDecryptionError extends Error {
+  constructor(options?: ErrorOptions) {
+    super('the stored secret cannot be decrypted: wrong DZ_TOTP_KEY or damaged data', options);
+    this.name = 'SecretDecryptionError';
+  }
+}
+
+export class UserNotFoundError extends Error {
+  constructor(readonly userId: number) {
+    super('user not found');
+    this.name = 'UserNotFoundError';
+  }
+}

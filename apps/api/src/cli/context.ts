@@ -4,7 +4,7 @@ import { createActivity } from '../modules/activity';
 import { createAuth } from '../modules/auth';
 import { createSystemClock } from '../platform/clock';
 import { type Config } from '../platform/config';
-import { createPasswordHasher } from '../platform/crypto';
+import { createPasswordHasher, createSecretCipher } from '../platform/crypto';
 import { DATABASE_FILE, openDatabase } from '../platform/db';
 import { EventBus } from '../platform/events';
 import { createLogger } from '../platform/logger';
@@ -31,7 +31,12 @@ export function createCliContext(config: Config, options: CliContextOptions): Cl
   // The bus has no listener: the API is another process, so what the CLI records reaches the
   // browser at its next read, not live.
   const activity = createActivity(database.db, { clock, events: new EventBus(), logger });
-  const auth = createAuth(database.db, { clock, activity, hasher: createPasswordHasher() });
+  const auth = createAuth(database.db, {
+    clock,
+    activity,
+    hasher: createPasswordHasher(),
+    cipher: createSecretCipher(config.totpKey),
+  });
 
   return {
     context: {
