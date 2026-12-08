@@ -40,11 +40,20 @@ export function renderHelp(commands: readonly Command[]): string {
 
 export function renderCommandHelp(command: Command): string {
   const options = { ...command.options, ...COMMON_OPTIONS };
+  const positionals = command.positionals ?? [];
+  const usage = [PROGRAM, command.name, ...positionals.map(({ name }) => `<${name}>`), '[opções]'];
   return [
-    `Uso: ${PROGRAM} ${command.name} [opções]`,
+    `Uso: ${usage.join(' ')}`,
     '',
     command.summary,
     '',
+    ...(positionals.length > 0
+      ? [
+          'Argumentos:',
+          ...table(positionals.map(({ name, description }) => [`<${name}>`, description])),
+          '',
+        ]
+      : []),
     'Opções:',
     ...table(Object.entries(options).map(([name, o]) => [describeOption(name, o), o.description])),
   ].join('\n');

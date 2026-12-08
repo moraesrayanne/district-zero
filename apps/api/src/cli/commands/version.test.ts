@@ -43,7 +43,7 @@ async function runVersion(migrationsFolder: string) {
     clock: createSystemClock(),
   } as unknown as CliContext;
   try {
-    await versionCommand.run(context, { values: {} });
+    await versionCommand.run(context, { values: {}, positionals: [] });
   } finally {
     database.close();
   }

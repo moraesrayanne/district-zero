@@ -7,6 +7,7 @@ export const ACTIVITY_ACTIONS = [
   'auth.login_failed',
   'server.start',
   'mod.install',
+  'user.created',
 ] as const;
 
 export const ActivityAction = z.enum(ACTIVITY_ACTIONS);

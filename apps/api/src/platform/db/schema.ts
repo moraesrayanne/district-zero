@@ -12,3 +12,4 @@
 //   schema (`.$type<z.infer<typeof Schema>>()`), parsed again where the data comes from outside.
 // - A migration is never edited once it reaches develop; a fix is always a new migration.
 export * from '../../modules/activity/schema';
+export * from '../../modules/auth/schema';

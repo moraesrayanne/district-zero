@@ -1,8 +1,12 @@
 import path from 'node:path';
 import { type DestinationStream } from 'pino';
+import { createActivity } from '../modules/activity';
+import { createAuth } from '../modules/auth';
 import { createSystemClock } from '../platform/clock';
 import { type Config } from '../platform/config';
+import { createPasswordHasher } from '../platform/crypto';
 import { DATABASE_FILE, openDatabase } from '../platform/db';
+import { EventBus } from '../platform/events';
 import { createLogger } from '../platform/logger';
 import { type CliSession } from './command';
 import { type Output } from './output';
@@ -24,12 +28,18 @@ export function createCliContext(config: Config, options: CliContextOptions): Cl
   const database = openDatabase(path.join(config.dirs.data, DATABASE_FILE), { clock, logger });
   for (const warning of options.warnings ?? []) logger.warn(warning);
 
+  // The bus has no listener: the API is another process, so what the CLI records reaches the
+  // browser at its next read, not live.
+  const activity = createActivity(database.db, { clock, events: new EventBus(), logger });
+  const auth = createAuth(database.db, { clock, activity, hasher: createPasswordHasher() });
+
   return {
     context: {
       config,
       logger,
       clock,
       db: database.db,
+      auth,
       output: options.output,
       version: options.version,
     },

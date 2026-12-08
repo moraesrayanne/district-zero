@@ -269,6 +269,45 @@ jobs:
           out="$(docker compose -f deploy/compose.yaml exec -T api node dist/cli.js version)"
           echo "$out"
           echo "$out" | grep -q 'Última migração aplicada'
+      # The password hash is the argon2 of the Node inside the image (node:crypto, no native module):
+      # in the hardened container the CLI must create the account, and the temporary password it
+      # printed must match the stored hash when argon2 is computed again, apart from our code.
+      - name: Check create-user and argon2 inside the running api
+        env:
+          VERIFY_SCRIPT: |
+            const { DatabaseSync } = require('node:sqlite');
+            const { argon2Sync, timingSafeEqual } = require('node:crypto');
+            const assert = require('node:assert/strict');
+            const db = new DatabaseSync('/dz/data/dashboard.db');
+            const row = db.prepare('SELECT password_hash, must_change_password FROM users WHERE username = ?').get('ci-smoke');
+            db.close();
+            assert.equal(row.must_change_password, 1);
+            const [, algorithm, version, cost, salt, hash] = row.password_hash.split('$');
+            assert.deepEqual([algorithm, version, cost], ['argon2id', 'v=19', 'm=19456,t=2,p=1']);
+            const matches = (password) => {
+              const key = argon2Sync('argon2id', {
+                message: password,
+                nonce: Buffer.from(salt, 'base64'),
+                memory: 19456,
+                passes: 2,
+                parallelism: 1,
+                tagLength: Buffer.from(hash, 'base64').length,
+              });
+              return timingSafeEqual(key, Buffer.from(hash, 'base64'));
+            };
+            assert.equal(matches(process.argv[1]), true, 'the printed password matches the hash');
+            assert.equal(matches(process.argv[1] + 'x'), false, 'a wrong password does not');
+            console.log('argon2id hash verified');
+        run: |
+          set -eu
+          out="$(docker compose -f deploy/compose.yaml exec -T api node dist/cli.js create-user ci-smoke)"
+          password="$(echo "$out" | sed -n 's/^Senha temporária: //p')"
+          echo "$password" | grep -Eq '^[A-HJ-NP-Z2-9]{4}(-[A-HJ-NP-Z2-9]{4}){3}$'
+          docker compose -f deploy/compose.yaml exec -T api node -e "$VERIFY_SCRIPT" "$password"
+          # The same name again is refused with exit code 1.
+          code=0
+          docker compose -f deploy/compose.yaml exec -T api node dist/cli.js create-user ci-smoke > /dev/null 2>&1 || code=$?
+          test "$code" = 1
       # The API migrates its database at start, inside the data volume. A recreated container (not
       # only a restarted one) must find the same data again.
       - name: Check the database in the data volume
