@@ -209,14 +209,14 @@ export class ControllerSimulator implements ControllerPort {
   }
 
   private async shutDown(run: Run): Promise<void> {
-    run.extra.push({ atMs: this.nowMs(), text: game('Saving the world and shutting down') });
+    run.extra.push({ atMs: this.nowMs(), text: game('Shutdown handling started.') });
     await this.sleep(STOP_DURATION_MS);
 
     this.settle();
     // The game may have died by itself while the save was running.
     if (run.endedAtMs !== null) return;
     this.end(run, this.nowMs(), 0);
-    run.extra.push({ atMs: this.nowMs(), text: game('Server stopped') });
+    run.extra.push({ atMs: this.nowMs(), text: game('Shutdown handling finished.') });
   }
 
   private visibleLines(): TimedLine[] {

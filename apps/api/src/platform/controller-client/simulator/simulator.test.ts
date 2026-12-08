@@ -198,8 +198,8 @@ describe('other scenarios', () => {
 
     const all = await texts();
 
-    expect(has(all, 'Downloading item 1000000001')).toBe(true);
-    expect(has(all, 'Download item 1000000001 complete')).toBe(true);
+    expect(has(all, 'DownloadPending ID=1000000001')).toBe(true);
+    expect(has(all, 'onItemDownloaded itemID=1000000001')).toBe(true);
     expect(all.at(-1)).toContain('SERVER STARTED');
   });
 
@@ -241,7 +241,7 @@ describe('other scenarios', () => {
 
     expect(await texts()).toEqual(atStall);
     expect(has(atStall, 'SERVER STARTED')).toBe(false);
-    expect(has(atStall, 'Loading the world')).toBe(true);
+    expect(has(atStall, 'Loading world')).toBe(true);
     await expect(simulator.getState()).resolves.toMatchObject({ running: true });
   });
 

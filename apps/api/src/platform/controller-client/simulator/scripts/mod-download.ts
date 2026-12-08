@@ -1,10 +1,13 @@
-import { fullBoot, SAMPLE_WORKSHOP_ITEM, timeline } from './builder';
+import { fullBoot, game, SAMPLE_WORKSHOP_ITEM, timeline } from './builder';
 import { type Script } from './types';
 
 const download = timeline(0, [
-  [1_000, 'Steam Console Client (c) Valve Corporation'],
-  [3_000, `Downloading item ${SAMPLE_WORKSHOP_ITEM} ...`],
-  [15_000, `Download item ${SAMPLE_WORKSHOP_ITEM} complete.`],
+  [1_000, game('Waiting for response from Steam servers')],
+  [
+    3_000,
+    game(`Workshop: item state CheckItemState -> DownloadPending ID=${SAMPLE_WORKSHOP_ITEM}`),
+  ],
+  [15_000, game(`Workshop: onItemDownloaded itemID=${SAMPLE_WORKSHOP_ITEM} time=14873 ms`)],
 ]);
 
 export const modDownloadScript: Script = {

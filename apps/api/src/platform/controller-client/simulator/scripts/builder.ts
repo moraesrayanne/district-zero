@@ -1,17 +1,18 @@
 import { type ScriptLine } from './types';
 
-// Placeholder lines in the style of the game and SteamCMD, written before the clean samples of
-// the real server (F0-16) existed. Replace the text with the samples when the log markers
-// (E5-01) are written, keeping the same shape.
+// Lines in the format of the real samples (apps/api/test/fixtures/logs/), so the log markers read
+// them the way they read the real server: `LOG  : <category> f:0 st:<ms>> <message>`.
 export const SAMPLE_MODS = ['SampleMapMod', 'SampleVehicleMod'] as const;
 export const SAMPLE_WORKSHOP_ITEM = '1000000001';
 export const SAMPLE_APP_ID = '380870';
 
-export const game = (text: string) => `LOG  : General      > ${text}`;
-export const mod = (text: string) => `LOG  : Mod          > ${text}`;
-export const network = (text: string) => `LOG  : Network      > ${text}`;
-export const failure = (text: string) => `ERROR: General      > ${text}`;
-export const warning = (text: string) => `WARN : Mod          > ${text}`;
+const GAME_PREFIX = 'f:0 st:225,127,893>';
+
+export const game = (text: string) => `LOG  : General      ${GAME_PREFIX} ${text}`;
+export const mod = (text: string) => `LOG  : Mod          ${GAME_PREFIX} ${text}`;
+export const network = (text: string) => `LOG  : Network      ${GAME_PREFIX} ${text}`;
+export const failure = (text: string) => `ERROR: General      ${GAME_PREFIX} ${text}`;
+export const warning = (text: string) => `WARN : Mod          ${GAME_PREFIX} ${text}`;
 
 export type Step = readonly [delayMs: number, text: string] | readonly [number, string, 'stderr'];
 
@@ -46,18 +47,18 @@ export function modLoading(
   mods: readonly string[] = SAMPLE_MODS,
   skip?: string,
 ): Timeline {
-  return timeline(
-    start,
-    mods.map((name): Step => [
+  return timeline(start, [
+    [0, network('Initialising Server Systems...')],
+    ...mods.map((name): Step => [
       2_000,
       name === skip ? warning(`mod not found: ${name}`) : mod(`loading ${name}`),
     ]),
-  );
+  ]);
 }
 
 export function worldLoading(start: number): Timeline {
   return timeline(start, [
-    [3_000, game('Loading the world')],
+    [3_000, network('Loading world...')],
     [20_000, game('Loading map chunks: 25%')],
     [20_000, game('Loading map chunks: 50%')],
     [20_000, game('Loading map chunks: 75%')],
