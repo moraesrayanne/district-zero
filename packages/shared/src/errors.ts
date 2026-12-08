@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { ServerOperation } from './api/server';
+import { SERVER_STATUSES } from './domain/server-status';
 
 // Stable identifiers: the web app translates each one to pt-BR, so a code is never renamed.
 // Later epics append their own (for example SERVER_BUSY).
@@ -24,6 +26,8 @@ export const ERROR_CODES = [
   'FIRST_ACCESS_REQUIRED',
   'CSRF_REJECTED',
   'BACKUP_RUNNING',
+  'SERVER_BUSY',
+  'INVALID_SERVER_STATE',
 ] as const;
 
 export const ErrorCode = z.enum(ERROR_CODES);
@@ -44,6 +48,15 @@ export type AccountLockedDetails = z.infer<typeof AccountLockedDetails>;
 // The `details` of BACKUP_RUNNING: since when the daily backup holds the lock.
 export const BackupRunningDetails = z.strictObject({ since: z.iso.datetime() });
 export type BackupRunningDetails = z.infer<typeof BackupRunningDetails>;
+
+// The `details` of SERVER_BUSY: the operation that holds the only slot. It is null only in the
+// instant between the slot being taken and its row being saved.
+export const ServerBusyDetails = z.strictObject({ operation: ServerOperation.nullable() });
+export type ServerBusyDetails = z.infer<typeof ServerBusyDetails>;
+
+// The `details` of INVALID_SERVER_STATE: the state that does not allow what was asked.
+export const InvalidServerStateDetails = z.strictObject({ status: z.enum(SERVER_STATUSES) });
+export type InvalidServerStateDetails = z.infer<typeof InvalidServerStateDetails>;
 
 export const ErrorResponse = z.object({
   code: ErrorCode,

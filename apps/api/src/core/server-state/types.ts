@@ -25,6 +25,9 @@ export type ServerEvent =
       // The first step of the plan, so an operation never exists without one.
       step: string;
       requestedBy: Author;
+      // The supervisor found the operation already running when it started (the API restarted in
+      // the middle of it): it only shows it, the status keeps what was observed.
+      adopted?: boolean;
     }
   | { type: 'operation.step'; step: string }
   | { type: 'operation.finished'; ok: boolean }

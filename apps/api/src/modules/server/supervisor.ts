@@ -397,12 +397,17 @@ export function createSupervisor(deps: SupervisorDeps): Supervisor {
       await seedFromLastRun();
       const running = operations.currentOperation();
       if (running !== null) {
+        // What the last run saw may be older than the operation's last step (the container was
+        // started in the meantime): the first reading starts afresh, and an operation never takes
+        // that for a restart of the container.
+        state = { ...state, container: null };
         apply({
           type: 'operation.started',
           id: running.id,
           kind: running.kind,
           step: running.step,
           requestedBy: running.requestedBy,
+          adopted: true,
         });
       }
       await tick();
