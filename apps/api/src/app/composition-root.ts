@@ -1,12 +1,20 @@
 import path from 'node:path';
 import { createWriteGuard, type WriteGuard } from '../core/write-guard';
 import { createActivity, type ActivityService } from '../modules/activity';
-import { createAuthRoutes, createSessions, type SessionsService } from '../modules/auth';
+import {
+  createAuth,
+  createAuthRoutes,
+  createLogin,
+  createSessions,
+  type LoginService,
+  type SessionsService,
+} from '../modules/auth';
 import { createEventsRoutes } from '../modules/events/routes';
 import { type ControllerPort } from '../modules/server/ports';
 import { createControllerAdapter } from '../platform/controller-client';
 import { type Config } from '../platform/config';
 import { createSystemClock, type Clock } from '../platform/clock';
+import { createPasswordHasher, createSecretCipher } from '../platform/crypto';
 import { DATABASE_FILE, openDatabase, type Db } from '../platform/db';
 import { EventBus } from '../platform/events';
 import { createLogger, type Logger } from '../platform/logger';
@@ -21,6 +29,7 @@ export interface ModuleDeps {
   events: EventBus;
   activity: ActivityService;
   sessions: SessionsService;
+  login: LoginService;
   controller: ControllerPort;
   writeGuard: WriteGuard;
 }
@@ -42,6 +51,14 @@ export async function createApp(config: Config) {
   });
   const activity = createActivity(database.db, { clock, events, logger });
   const sessions = createSessions(database.db, { clock });
+  const hasher = createPasswordHasher();
+  const auth = createAuth(database.db, {
+    clock,
+    activity,
+    hasher,
+    cipher: createSecretCipher(config.totpKey),
+  });
+  const login = createLogin(database.db, { auth, sessions, hasher, clock, activity, logger });
   const controller = await createControllerAdapter(config, { logger, clock });
   // A failure does not stop the start (the panel must open to show the problem): it only blocks
   // the writes, until the API restarts.
@@ -58,6 +75,7 @@ export async function createApp(config: Config) {
         events,
         activity,
         sessions,
+        login,
         controller: controller.port,
         writeGuard,
       }),

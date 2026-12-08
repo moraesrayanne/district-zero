@@ -1,4 +1,4 @@
-import { and, eq, isNull, lt, or } from 'drizzle-orm';
+import { and, eq, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import { type Db } from '../../platform/db';
 import { UsernameTakenError } from './errors';
 import { users } from './schema';
@@ -29,6 +29,35 @@ export interface UserRepository {
   // conditional UPDATE is atomic: of two requests with the same code (in this process or in
   // another), exactly one gets true.
   acceptTotpStep(userId: number, step: number): Promise<boolean>;
+  // Counts one failed attempt and, on the one that reaches the limit, locks the account and zeroes
+  // the counter, all in one step. A lock that is already running is left as it is (nothing is
+  // counted). Undefined if no such user.
+  registerFailedAttempt(
+    userId: number,
+    now: Date,
+    policy: LockoutPolicy,
+  ): Promise<FailedAttemptResult | undefined>;
+  // A complete login: the counter goes back to zero and no lock remains.
+  clearFailedAttempts(userId: number, now: Date): Promise<void>;
+  // Stores a new hash of the same password, only if the stored hash is still `previousHash`, so a
+  // password changed in the meantime is never overwritten.
+  replacePasswordHash(
+    userId: number,
+    previousHash: string,
+    newHash: string,
+    now: Date,
+  ): Promise<boolean>;
+}
+
+export interface LockoutPolicy {
+  maxFailures: number;
+  lockMs: number;
+}
+
+export interface FailedAttemptResult {
+  // Set while the account is locked, whether this attempt started the lock or an earlier one did.
+  lockedUntil: Date | null;
+  lockStarted: boolean;
 }
 
 // SQLITE_CONSTRAINT_UNIQUE (2067) and SQLITE_CONSTRAINT_PRIMARYKEY (1555) are the extended codes.
@@ -87,6 +116,57 @@ export function createUserRepository(db: Db): UserRepository {
         .where(
           and(eq(users.id, userId), or(isNull(users.totpLastStep), lt(users.totpLastStep, step))),
         )
+        .returning({ id: users.id });
+      return rows.length > 0;
+    },
+
+    registerFailedAttempt(userId, now, { maxFailures, lockMs }) {
+      const reached = sql`${users.failedAttempts} + 1 >= ${maxFailures}`;
+      const lockUntil = now.getTime() + lockMs;
+
+      // The driver is synchronous, so the body is too: nothing of this process runs in between.
+      return Promise.resolve(
+        db.transaction((tx): FailedAttemptResult | undefined => {
+          const [counted] = tx
+            .update(users)
+            .set({
+              failedAttempts: sql`CASE WHEN ${reached} THEN 0 ELSE ${users.failedAttempts} + 1 END`,
+              lockedUntil: sql`CASE WHEN ${reached} THEN ${lockUntil} ELSE ${users.lockedUntil} END`,
+              updatedAt: now,
+            })
+            .where(
+              and(eq(users.id, userId), or(isNull(users.lockedUntil), lte(users.lockedUntil, now))),
+            )
+            .returning({ failedAttempts: users.failedAttempts, lockedUntil: users.lockedUntil })
+            .all();
+          if (counted) {
+            const lockStarted = counted.failedAttempts === 0;
+            return { lockedUntil: lockStarted ? counted.lockedUntil : null, lockStarted };
+          }
+
+          // Not counted: either the user does not exist or another request locked it first.
+          const [current] = tx
+            .select({ lockedUntil: users.lockedUntil })
+            .from(users)
+            .where(eq(users.id, userId))
+            .all();
+          return current && { lockedUntil: current.lockedUntil, lockStarted: false };
+        }),
+      );
+    },
+
+    async clearFailedAttempts(userId, now) {
+      await db
+        .update(users)
+        .set({ failedAttempts: 0, lockedUntil: null, updatedAt: now })
+        .where(eq(users.id, userId));
+    },
+
+    async replacePasswordHash(userId, previousHash, newHash, now) {
+      const rows = await db
+        .update(users)
+        .set({ passwordHash: newHash, updatedAt: now })
+        .where(and(eq(users.id, userId), eq(users.passwordHash, previousHash)))
         .returning({ id: users.id });
       return rows.length > 0;
     },

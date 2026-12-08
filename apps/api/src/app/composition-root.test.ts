@@ -187,13 +187,13 @@ describe('createApp', () => {
   });
 
   describe('protection of every route', () => {
-    // The only routes a visitor without a session may reach (issue E3-07). /api/auth/login joins
-    // the list with the login task.
+    // The only routes a visitor without a session may reach (issues E3-07 and E3-03).
     const PUBLIC_ROUTES = [
       'GET /api/health',
       'HEAD /api/health',
       'GET /api/auth/session',
       'HEAD /api/auth/session',
+      'POST /api/auth/login',
       'POST /api/auth/logout',
     ];
 

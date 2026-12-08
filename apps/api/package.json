@@ -17,6 +17,7 @@
   "dependencies": {
     "@dz/shared": "workspace:*",
     "@fastify/cookie": "^11.1.5",
+    "@fastify/rate-limit": "^11.3.0",
     "drizzle-orm": "1.0.0-rc.6",
     "fastify": "^5.12.8",
     "fastify-plugin": "^6.0.1",

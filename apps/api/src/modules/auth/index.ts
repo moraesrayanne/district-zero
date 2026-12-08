@@ -1,5 +1,6 @@
 import { type Db } from '../../platform/db';
 import { createUserRepository } from './repository';
+import { createLoginService, type LoginService, type LoginServiceDeps } from './login-service';
 import { createAuthService, type AuthService, type AuthServiceDeps } from './service';
 import { createSessionRepository } from './session-repository';
 import { createSessionsService, type SessionsDeps, type SessionsService } from './sessions';
@@ -12,6 +13,7 @@ export {
   UserNotFoundError,
   UsernameTakenError,
 } from './errors';
+export type { LoginService } from './login-service';
 export type { PasswordHasher, SecretCipher } from './ports';
 export { createAuthRoutes } from './routes';
 export type { AuthService, CreatedUser, TotpTarget, TotpVerification } from './service';
@@ -36,4 +38,8 @@ export function createAuth(db: Db, deps: Omit<AuthServiceDeps, 'repository'>): A
 
 export function createSessions(db: Db, deps: Omit<SessionsDeps, 'repository'>): SessionsService {
   return createSessionsService({ ...deps, repository: createSessionRepository(db) });
+}
+
+export function createLogin(db: Db, deps: Omit<LoginServiceDeps, 'repository'>): LoginService {
+  return createLoginService({ ...deps, repository: createUserRepository(db) });
 }
