@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ServerOperation } from './api/server';
+import { OnlinePlayers } from './domain/players';
 import { SERVER_STATUSES } from './domain/server-status';
 
 // Stable identifiers: the web app translates each one to pt-BR, so a code is never renamed.
@@ -28,6 +29,7 @@ export const ERROR_CODES = [
   'BACKUP_RUNNING',
   'SERVER_BUSY',
   'INVALID_SERVER_STATE',
+  'PLAYERS_ONLINE',
 ] as const;
 
 export const ErrorCode = z.enum(ERROR_CODES);
@@ -57,6 +59,11 @@ export type ServerBusyDetails = z.infer<typeof ServerBusyDetails>;
 // The `details` of INVALID_SERVER_STATE: the state that does not allow what was asked.
 export const InvalidServerStateDetails = z.strictObject({ status: z.enum(SERVER_STATUSES) });
 export type InvalidServerStateDetails = z.infer<typeof InvalidServerStateDetails>;
+
+// The `details` of PLAYERS_ONLINE: who is playing, or why the list is not known. The panel shows
+// it in the confirmation and sends the request again with `confirmPlayersOnline: true`.
+export const PlayersOnlineDetails = z.strictObject({ players: OnlinePlayers });
+export type PlayersOnlineDetails = z.infer<typeof PlayersOnlineDetails>;
 
 export const ErrorResponse = z.object({
   code: ErrorCode,
