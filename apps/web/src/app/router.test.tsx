@@ -128,13 +128,12 @@ describe('navigation', () => {
 
     await user.click(screen.getByRole('link', { name: 'Voltar ao Painel' }));
 
-    expect(
-      await screen.findByRole(
-        'heading',
-        { level: 1, name: 'Boas-vindas, sobrevivente.' },
-        { timeout: 4000 },
-      ),
-    ).toBeInTheDocument();
+    // The heading is replaced when the Painel finishes loading, so the check retries as a whole.
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'Boas-vindas, sobrevivente.' }),
+      ).toBeInTheDocument();
+    });
   });
 
   it('shows the login and first access routes without the menu', async () => {

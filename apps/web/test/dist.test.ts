@@ -57,6 +57,16 @@ const SCENARIO_MARKERS = ['Cenário de desenvolvimento', 'requires "damnlib"'];
 // A name only the sample server of the Painel has: the mock is on by default, so it ships.
 const SAMPLE_DATA_MARKER = "'69 Ford Mustang";
 
+// Text of the Mods and Mundo screens: the two screens and their sample data are outside the first
+// version, so none of it may ship while VITE_SAMPLE_SCREENS is off (the production build).
+const GATED_SCREEN_MARKERS = [
+  'Item Condition Overlay',
+  'Skill Recovery Journal',
+  'Instalar por ID',
+  'Multiplicador de sorteios de loot',
+  'Só alteradas do padrão',
+];
+
 // The notice the development-only sample session prints (src/features/auth/dev-session.ts): if it
 // is in the bundle, so is the code that signs the person in without the API.
 const DEV_SESSION_MARKER = 'Sample session on';
@@ -123,6 +133,19 @@ describe('production build', () => {
         return SCENARIO_MARKERS.some((marker) => content.includes(marker));
       })
       .map((path) => relative(DIST_DIR, path));
+
+    expect(offenders).toEqual([]);
+  });
+
+  it('does not contain the Mods and Mundo screens or their sample data', () => {
+    const offenders = files
+      .filter((path) => ['.html', '.js', '.css'].includes(extname(path)))
+      .flatMap((path) => {
+        const content = readFileSync(path, 'utf8');
+        return GATED_SCREEN_MARKERS.filter((marker) => content.includes(marker)).map(
+          (marker) => `${relative(DIST_DIR, path)}: ${marker}`,
+        );
+      });
 
     expect(offenders).toEqual([]);
   });

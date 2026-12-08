@@ -75,6 +75,21 @@ Em [`refs/`](refs/): duas imagens (`draw-*.png`), capturas da prancha do Painel 
 progresso, no desktop e no celular) com marcações desenhadas à mão. São contexto histórico; não
 definem layout nem tokens.
 
+## Telas fora do primeiro corte (Mods e Mundo)
+
+As telas Mods e Mundo já existem no front, fiéis ao design e com dados de exemplo, mas **ficam
+fechadas na produção** (issue #166). O que as liga é a variável `VITE_SAMPLE_SCREENS`:
+
+| Ambiente | Valor | Efeito |
+| --- | --- | --- |
+| Desenvolvimento (`yarn dev`) | `true`, em `apps/web/.env.development` | As telas abrem pelo menu e pelos atalhos do Painel. |
+| Testes (Vitest) | `true`, em `vitest.config.ts` | Os testes das telas rodam; o teste do portão troca para `false`. |
+| Produção (`yarn build`) | ausente, vale `false` | O item do menu vira "Em breve", a rota volta para o Painel e o código e os dados de exemplo das telas nem entram no pacote. |
+
+Para ver as telas num build, use `$env:VITE_SAMPLE_SCREENS='true'; yarn workspace @dz/web build` (só para
+conferência local; o `test:dist` falha de propósito com esse valor). Quando a API de cada tela
+existir (E7 para Mods, E12 para Mundo), o portão dela sai de `apps/web/src/app/features.ts`.
+
 ## Segurança
 
 Antes de publicar, os arquivos foram conferidos contra dados reais. Só restam URLs do Google Fonts

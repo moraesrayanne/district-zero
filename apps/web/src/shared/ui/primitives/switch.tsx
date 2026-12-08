@@ -13,8 +13,20 @@ interface SwitchLabels {
 function Switch({
   className,
   labels = { on: 'Sim', off: 'Não' },
+  labelPlacement = 'start',
   ...props
-}: ComponentProps<typeof SwitchPrimitive.Root> & { labels?: SwitchLabels | null }) {
+}: ComponentProps<typeof SwitchPrimitive.Root> & {
+  labels?: SwitchLabels | null;
+  // Before the track, except on the Mundo rows, where the design puts the text after it.
+  labelPlacement?: 'start' | 'end';
+}) {
+  const text = labels && (
+    <span aria-hidden>
+      <span className="group-data-[state=checked]:hidden">{labels.off}</span>
+      <span className="hidden group-data-[state=checked]:inline">{labels.on}</span>
+    </span>
+  );
+
   return (
     <SwitchPrimitive.Root
       data-slot="switch"
@@ -25,18 +37,14 @@ function Switch({
       )}
       {...props}
     >
-      {labels && (
-        <span aria-hidden>
-          <span className="group-data-[state=checked]:hidden">{labels.off}</span>
-          <span className="hidden group-data-[state=checked]:inline">{labels.on}</span>
-        </span>
-      )}
+      {labelPlacement === 'start' && text}
       <span className="relative block h-5 w-[34px] rounded-[10px] bg-border-strong transition-colors group-data-[state=checked]:bg-primary">
         <SwitchPrimitive.Thumb
           data-slot="switch-thumb"
           className="pointer-events-none absolute top-0.5 left-0.5 block size-4 rounded-full bg-text-muted transition-transform duration-200 group-data-[state=checked]:translate-x-4 group-data-[state=checked]:bg-bg"
         />
       </span>
+      {labelPlacement === 'end' && text}
     </SwitchPrimitive.Root>
   );
 }
