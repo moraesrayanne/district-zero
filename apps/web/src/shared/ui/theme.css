@@ -104,6 +104,15 @@
   --dz-surface-sunken: #111113; /* shortcut hover, chart band of a powered-off period */
   --dz-log-bg: #0c0c0d;
   --dz-chart-grid: #1e1e22;
+  --dz-text-dim: #a1a1aa; /* description under a title, in cards and rows */
+  --dz-mark-changed-fg: #a3c6ff; /* "Alterado" label and counters of the changed mark */
+  --dz-divider: #1d1d21; /* line between table and review rows */
+  --dz-conflict-row: #0d1220; /* review row that holds a conflict */
+  --dz-conflict-bg: #0f1524; /* conflict notice inside the review */
+  --dz-danger-list-text: #f2d0d0; /* list of what a removal can break */
+  --dz-hatch: #202025; /* second stripe of a mod tile and of a read-only field */
+  --dz-hatch-card: #1c1c20; /* second stripe of the Workshop card image */
+  --dz-hatch-locked: #151518; /* second stripe of a read-only field */
 
   /* The variables the shadcn components expect, pointing at the tokens above. */
   --background: var(--dz-bg);
@@ -204,6 +213,12 @@
   --color-surface-sunken: var(--dz-surface-sunken);
   --color-log-bg: var(--dz-log-bg);
   --color-chart-grid: var(--dz-chart-grid);
+  --color-text-dim: var(--dz-text-dim);
+  --color-mark-changed-fg: var(--dz-mark-changed-fg);
+  --color-divider: var(--dz-divider);
+  --color-conflict-row: var(--dz-conflict-row);
+  --color-conflict-bg: var(--dz-conflict-bg);
+  --color-danger-list-text: var(--dz-danger-list-text);
 
   --color-hover: var(--dz-hover);
   --color-surface-footer: var(--dz-surface-footer);

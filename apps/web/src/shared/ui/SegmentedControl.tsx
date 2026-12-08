@@ -19,6 +19,8 @@ interface SegmentedControlProps<T extends string> {
   // The id of the panel the tabs control.
   panelId?: string;
   className?: string;
+  // Classes for every item, for a screen whose design sets a bigger one (the Workshop sort).
+  itemClassName?: string;
 }
 
 function SegmentedControl<T extends string>({
@@ -29,6 +31,7 @@ function SegmentedControl<T extends string>({
   semantics = 'buttons',
   panelId,
   className,
+  itemClassName,
 }: SegmentedControlProps<T>) {
   const refs = useRef(new Map<T, HTMLButtonElement>());
   const tabs = semantics === 'tabs';
@@ -78,6 +81,7 @@ function SegmentedControl<T extends string>({
             className={cn(
               'cursor-pointer rounded-[5px] px-[9px] py-1 text-xs font-medium',
               selected ? 'bg-border text-text' : 'text-text-muted',
+              itemClassName,
             )}
           >
             {item.label}

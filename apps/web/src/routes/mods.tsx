@@ -1,14 +1,24 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { Suspense } from 'react';
 
+import { requireScreen } from '@/app/guards/require-screen';
 import { requireSession } from '@/app/guards/require-session';
-import { PlaceholderScreen } from '@/app/layout/PlaceholderScreen';
+import { ModsPage } from '@/features/mods';
+
+function ModsRoute() {
+  return (
+    <Suspense fallback={null}>
+      <ModsPage />
+    </Suspense>
+  );
+}
 
 export const Route = createFileRoute('/mods')({
   staticData: { title: 'Mods', desktopOnly: true, layout: 'app' },
-  beforeLoad: requireSession,
-  component: ModsPage,
+  // Outside the first version: while the screen is closed, the address leads back to the Painel.
+  beforeLoad: async (context) => {
+    requireScreen('mods');
+    await requireSession(context);
+  },
+  component: ModsRoute,
 });
-
-function ModsPage() {
-  return <PlaceholderScreen>Tela de mods em construção.</PlaceholderScreen>;
-}

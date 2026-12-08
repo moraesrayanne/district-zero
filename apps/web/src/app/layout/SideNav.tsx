@@ -3,18 +3,32 @@ import { Link, useRouter } from '@tanstack/react-router';
 import { usePendingCount } from '@/features/dashboard';
 import { Logo, NavIcon, SignOutIcon, type NavIconName } from '@/shared/ui/icons';
 
+import { isScreenOpen, type GatedScreen } from '../features';
+
 import { NavItem } from './NavItem';
 import { APP_NAME } from './page-titles';
 import { useSessionUser, useSignOut } from './useSessionUser';
 
-const NAV_ITEMS = [
-  { to: '/', icon: 'painel' },
-  { to: '/mods', icon: 'mods' },
-  { to: '/world', icon: 'mundo' },
-  { to: '/activity', icon: 'atividade' },
-] as const satisfies readonly { to: string; icon: NavIconName }[];
+interface NavEntry {
+  to: '/' | '/mods' | '/world' | '/activity';
+  icon: NavIconName;
+  // A screen outside the first version: while it is closed it moves to "Em breve".
+  screen?: GatedScreen;
+}
 
-// Areas of a later phase (E12 and E13): they show in the menu but do not open yet.
+const NAV_ITEMS: readonly NavEntry[] = [
+  { to: '/', icon: 'painel' },
+  { to: '/mods', icon: 'mods', screen: 'mods' },
+  { to: '/world', icon: 'mundo', screen: 'world' },
+  { to: '/activity', icon: 'atividade' },
+];
+
+function isOpen({ screen }: NavEntry): boolean {
+  return !screen || isScreenOpen(screen);
+}
+
+// Areas of a later phase (E12 and E13): they show in the menu but do not open yet. The screens
+// outside the first version join them while they are closed (app/features.ts).
 const LATER_ITEMS = [
   { label: 'Backups', icon: 'backups' },
   { label: 'Log', icon: 'log' },
@@ -27,6 +41,7 @@ export function SideNav() {
   const user = useSessionUser();
   const signOut = useSignOut();
   const pendingCount = usePendingCount();
+  const labelOf = (to: NavEntry['to']) => router.routesByPath[to].options.staticData?.title ?? '';
 
   return (
     <aside className="sticky top-0 flex h-dvh w-[212px] flex-none flex-col gap-[3px] border-r border-border bg-surface-1 px-3 py-[18px]">
@@ -37,12 +52,12 @@ export function SideNav() {
 
       <nav aria-label="Principal" className="flex flex-col gap-[3px]">
         <ul className="contents">
-          {NAV_ITEMS.map(({ to, icon }) => (
+          {NAV_ITEMS.filter(isOpen).map(({ to, icon }) => (
             <li key={to}>
               <NavItem
                 to={to}
                 icon={<NavIcon name={icon} />}
-                label={router.routesByPath[to].options.staticData?.title ?? ''}
+                label={labelOf(to)}
                 // Pending changes are waiting on the world options and the mods; the Painel
                 // marks them on "Mundo", as DZ Sidebar does.
                 badge={to === '/world' ? pendingCount : undefined}
@@ -52,6 +67,11 @@ export function SideNav() {
         </ul>
         <p className="px-2.5 pt-4 pb-1.5 text-[11px] font-medium text-text-faint">Em breve</p>
         <ul className="contents">
+          {NAV_ITEMS.filter((entry) => !isOpen(entry)).map(({ to, icon }) => (
+            <li key={to}>
+              <NavItem icon={<NavIcon name={icon} />} label={labelOf(to)} />
+            </li>
+          ))}
           {LATER_ITEMS.map(({ label, icon }) => (
             <li key={label}>
               <NavItem icon={<NavIcon name={icon} />} label={label} />

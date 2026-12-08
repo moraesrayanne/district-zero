@@ -511,3 +511,190 @@ export function WaitSpinner({ size = 10 }: { size?: number }) {
     />
   );
 }
+
+// The icons of the Mods and Mundo screens, path by path from DZ Mods and DZ Mundo.
+type StrokeIconProps = SvgProps & { size?: number };
+
+function StrokeIcon({
+  size,
+  box,
+  weight,
+  d,
+  ...props
+}: StrokeIconProps & { box: number; weight: number; d: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width={size}
+      height={size}
+      viewBox={`0 0 ${box} ${box}`}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={weight}
+      strokeLinecap="round"
+      className="flex-none"
+      {...props}
+    >
+      <path d={d} />
+    </svg>
+  );
+}
+
+export function SearchIcon({ size = 15, ...props }: StrokeIconProps) {
+  return (
+    <svg
+      aria-hidden="true"
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      className="flex-none"
+      {...props}
+    >
+      <circle cx="7" cy="7" r="4.5" />
+      <path d="M10.5 10.5L14 14" />
+    </svg>
+  );
+}
+
+export function PlusIcon({ size = 14, ...props }: StrokeIconProps) {
+  return <StrokeIcon size={size} box={16} weight={1.6} d="M8 3v10M3 8h10" {...props} />;
+}
+
+export function LockIcon({ size = 13, ...props }: StrokeIconProps) {
+  return (
+    <svg
+      aria-hidden="true"
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      className="flex-none"
+      {...props}
+    >
+      <rect x="3" y="7" width="10" height="7" rx="1.5" />
+      <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
+    </svg>
+  );
+}
+
+// "Não recomendado": a neutral octagon, never the red of an error.
+export function OctagonIcon({ size = 11, ...props }: StrokeIconProps) {
+  return (
+    <svg
+      aria-hidden="true"
+      width={size}
+      height={size}
+      viewBox="0 0 12 12"
+      fill="none"
+      stroke="currentColor"
+      className="flex-none"
+      {...props}
+    >
+      <path d="M3.5 1h5L11 3.5v5L8.5 11h-5L1 8.5v-5z" strokeWidth="1.2" />
+      <path d="M6 3.5v3M6 8.3v.2" strokeWidth="1.3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function ExternalLinkIcon({ size = 11, ...props }: StrokeIconProps) {
+  return (
+    <StrokeIcon
+      size={size}
+      box={12}
+      weight={1.4}
+      d="M5 2H2v8h8V7M7 2h3v3M10 2L5.5 6.5"
+      {...props}
+    />
+  );
+}
+
+export function CheckIcon({ size = 12, ...props }: StrokeIconProps) {
+  return <StrokeIcon size={size} box={12} weight={1.6} d="M2.5 6.2l2.3 2.3 4.7-5" {...props} />;
+}
+
+export function LinkIcon({ size = 12, ...props }: StrokeIconProps) {
+  return (
+    <StrokeIcon
+      size={size}
+      box={12}
+      weight={1.4}
+      d="M5 7a2.5 2.5 0 0 0 3.5 0l2-2a2.5 2.5 0 0 0-3.5-3.5l-.6.6M7 5a2.5 2.5 0 0 0-3.5 0l-2 2A2.5 2.5 0 0 0 5 10.5l.6-.6"
+      {...props}
+    />
+  );
+}
+
+export function RestoreIcon({ size = 12, ...props }: StrokeIconProps) {
+  return (
+    <StrokeIcon
+      size={size}
+      box={16}
+      weight={1.6}
+      d="M2.5 8a5.5 5.5 0 1 0 1.8-4.1M2.5 2v3.2h3.2"
+      {...props}
+    />
+  );
+}
+
+export function CloudOffIcon({ size = 20, ...props }: StrokeIconProps) {
+  return (
+    <StrokeIcon
+      size={size}
+      box={20}
+      weight={1.6}
+      d="M2 2l16 16M6 15h8a3.5 3.5 0 0 0 1.4-6.7M11.5 5.2A5 5 0 0 0 5.1 8.6 3.3 3.3 0 0 0 6 15"
+      {...props}
+    />
+  );
+}
+
+export function DownloadIcon({ size = 12, ...props }: StrokeIconProps) {
+  return (
+    <StrokeIcon
+      size={size}
+      box={12}
+      weight={1.4}
+      d="M6 1.5v6M3.3 5l2.7 2.7L8.7 5M2 10.5h8"
+      {...props}
+    />
+  );
+}
+
+// A small filled triangle: a mod that failed to load, a mod that stops loading.
+export function TriangleMarkIcon({ size = 12, ...props }: StrokeIconProps) {
+  return (
+    <svg
+      aria-hidden="true"
+      width={size}
+      height={size}
+      viewBox="0 0 12 12"
+      className="flex-none"
+      {...props}
+    >
+      <path d="M6 1l5 9H1z" fill="var(--dz-state-fault)" />
+    </svg>
+  );
+}
+
+// A filled circle with a check: loaded, dependency satisfied.
+export function OkMarkIcon({ size = 12, ...props }: StrokeIconProps) {
+  return (
+    <svg
+      aria-hidden="true"
+      width={size}
+      height={size}
+      viewBox="0 0 12 12"
+      className="flex-none"
+      {...props}
+    >
+      <circle cx="6" cy="6" r="5" fill="var(--dz-state-on)" />
+      <path d="M3.6 6.1l1.6 1.6 3-3.2" fill="none" stroke="var(--dz-bg)" strokeWidth="1.4" />
+    </svg>
+  );
+}

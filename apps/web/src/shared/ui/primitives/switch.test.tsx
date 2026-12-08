@@ -18,6 +18,17 @@ describe('Switch', () => {
     expect(screen.getByRole('switch', { name: 'Mods' })).toBeChecked();
   });
 
+  it('puts the text before the track by default and after it with labelPlacement="end"', () => {
+    const { rerender } = render(<Switch aria-label="Mods" />);
+    const toggle = screen.getByRole('switch', { name: 'Mods' });
+    expect(toggle.firstElementChild).toHaveTextContent('Não');
+    expect(toggle.lastElementChild).not.toHaveTextContent('Não');
+
+    rerender(<Switch aria-label="Mods" labelPlacement="end" />);
+    expect(toggle.lastElementChild).toHaveTextContent('Não');
+    expect(toggle.firstElementChild).not.toHaveTextContent('Não');
+  });
+
   it('toggles with Space and with the mouse', async () => {
     const user = userEvent.setup();
     const onCheckedChange = vi.fn();

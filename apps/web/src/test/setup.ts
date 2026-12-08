@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, expect } from 'vitest';
 import * as axeMatchers from 'vitest-axe/matchers';
 
@@ -9,6 +9,10 @@ import { installMatchMedia } from './match-media';
 import { assertNoUnhandledRequests, server, startServer } from './msw/server';
 
 expect.extend(axeMatchers);
+
+// The screens load lazily (a dynamic import jsdom has to transform on first use), which can take
+// more than the default second when the whole suite runs at once.
+configure({ asyncUtilTimeout: 4000 });
 
 // vitest-axe still augments the old `Vi` namespace, which Vitest 5 no longer reads.
 interface AxeMatchers {
