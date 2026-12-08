@@ -59,7 +59,7 @@ describe('password, then code', () => {
     await typeCode(user, CODES.right);
     expect(await screen.findByRole('heading', { level: 1, name: 'Mods' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/mods');
-    expect(screen.getByRole('link', { name: /Conta e 2FA/ })).toHaveTextContent('ana');
+    expect(screen.getByRole('link', { name: /Administrador/ })).toHaveTextContent('ana');
   });
 
   it('goes to the Painel when there was no address to go back to', async () => {

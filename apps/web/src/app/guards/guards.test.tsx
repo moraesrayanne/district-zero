@@ -99,7 +99,7 @@ describe('menu', () => {
         .getAllByRole('link')
         .map((link) => link.textContent),
     ).toEqual(['Painel', 'Mods', 'Mundo', 'Atividade', 'Backups', 'Log']);
-    expect(screen.getByRole('link', { name: /Conta e 2FA/ })).toHaveAttribute('href', '/account');
+    expect(screen.getByRole('link', { name: /Administrador/ })).toHaveAttribute('href', '/account');
   });
 });
 

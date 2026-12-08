@@ -101,7 +101,7 @@ describe('SideNav', () => {
   it('marks the account while it is open and signs out from the footer', async () => {
     await renderApp('/account');
 
-    expect(await screen.findByRole('link', { name: /Conta e 2FA/ })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: /Administrador/ })).toHaveAttribute(
       'aria-current',
       'page',
     );

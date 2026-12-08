@@ -54,7 +54,7 @@ export function SideNav() {
       </span>
       <span className="min-w-0">
         <span className="block truncate text-[13px] font-medium">{user?.username}</span>
-        {accountOpen && <span className="block text-[11.5px] text-text-muted">Conta e 2FA</span>}
+        <span className="block text-[11.5px] text-text-muted">Administrador</span>
       </span>
     </>
   );

@@ -28,6 +28,7 @@ describe('MobileHeader and AccountSheet', () => {
 
     const sheet = await screen.findByRole('dialog', { name: 'Sua conta' });
     expect(sheet).toHaveTextContent('admin');
+    expect(sheet).toHaveTextContent('Administrador · sessão neste celular');
     expect(sheet).toHaveTextContent('Senha, 2FA e sessões ficam em Conta, no computador.');
     expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveFocus();
 

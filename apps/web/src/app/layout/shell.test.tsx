@@ -12,8 +12,9 @@ describe('SideNav footer', () => {
     const logout = spyOnLogout();
     const { router } = await renderApp('/');
 
-    const account = await screen.findByRole('link', { name: /Conta e 2FA/ });
+    const account = await screen.findByRole('link', { name: /Administrador/ });
     expect(account).toHaveTextContent('admin');
+    expect(account).toHaveTextContent('Administrador');
     expect(account).toHaveAttribute('href', '/account');
 
     await user.click(screen.getByRole('button', { name: 'Sair' }));
