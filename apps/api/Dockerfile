@@ -43,9 +43,9 @@ COPY --chown=node:node apps/api/package.json ./
 COPY --from=prod-deps --chown=node:node /app/node_modules node_modules
 COPY --from=build --chown=node:node /app/apps/api/dist dist
 
-# The database folder, owned by the node user: a new named volume mounted here inherits this owner.
+# The database folder, owned by the node user. The compose file mounts a folder of the host here.
 # The migrations travel inside dist/ (build.mjs copies them there).
-RUN mkdir -p /dz/data && chown node:node /dz/data
+RUN mkdir -p /srv/data && chown node:node /srv/data
 
 # The node user is UID/GID 1000, the same as the game's pz user (architecture risk 2).
 USER node

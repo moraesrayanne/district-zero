@@ -41,7 +41,7 @@ O PRD define a forma geral (§11). Estas são as forças que guiam as decisões 
 ┌──────────────────┴───────────────────┐  redes: edge, control
 │ api          Fastify, SQLite, regras  │  volumes: dados do dashboard (rw),
 │              de negócio, supervisor,  │  zomboid/Server (rw), zomboid/Logs (ro),
-│              SSE                      │  conteúdo da Workshop (ro), game/steamapps (ro),
+│              SSE                      │  game/steamapps (ro, com a Workshop),
 └──────────────────┬───────────────────┘  run/ (trava + resultado do backup)
                    │ operações fixas,
                    │ segredo compartilhado

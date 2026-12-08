@@ -87,9 +87,14 @@ sozinho (sem sobrescrever nada que já exista) para a autoverificação das past
 ### Rodar com Docker (opcional)
 
 Para ver as três imagens (Caddy com o front-end, API e controller) funcionando juntas, como na
-publicação, é preciso o **Docker** (no Windows, o Docker Desktop). O compose ainda é provisório (sem
-os volumes do jogo), mas o Caddy já é o final: só HTTPS, no nome de `DZ_DOMAIN`. O controller é o único contêiner com o socket do Docker; sem o contêiner do jogo, ele
-sobe normalmente e responde `404 CONTAINER_NOT_FOUND`.
+publicação, é preciso o **Docker** (no Windows, o Docker Desktop). O Caddy responde só em HTTPS, no
+nome de `DZ_DOMAIN`. O controller é o único contêiner com o socket do Docker; sem o contêiner do
+jogo, ele sobe normalmente e responde `404 CONTAINER_NOT_FOUND`.
+
+O compose de produção (`deploy/compose.yaml`) monta as pastas do jogo da VPS, então só sobe onde
+elas existem. No seu computador, use a sobreposição com o simulador (`deploy/compose.sim.yaml`),
+que troca essas pastas pelas de exemplo de `apps/api/.dev-data` (as mesmas do `yarn dev`) e põe a
+API no modo simulado, sem o jogo.
 
 ```powershell
 Copy-Item deploy/.env.example deploy/.env
@@ -97,21 +102,25 @@ Copy-Item deploy/.env.example deploy/.env
 
 Edite `deploy/.env` e troque `DZ_CONTROLLER_SECRET` por um segredo novo de pelo menos 32
 caracteres e `DZ_TOTP_KEY` por uma chave nova de 32 bytes em Base64; o `.env.example` mostra como
-gerar os dois. `DZ_PUBLIC_ORIGIN` é o endereço que você digita no navegador (sem barra no fim): o
-valor de exemplo já serve para abrir o painel no seu computador. Enquanto os valores de exemplo continuarem lá, a API (e o controller, no caso do
-segredo) recusam subir e o log diz o motivo. Confira também `DZ_DOCKER_GID`, o número do
-grupo dono do socket do Docker: o `.env.example` traz o comando para descobri-lo, e sem o valor
-certo o controller não alcança o Docker. Depois, suba tudo:
+gerar os dois. O endereço que o navegador usa é montado a partir de `DZ_DOMAIN`, e o valor de
+exemplo já serve para abrir o painel no seu computador. Enquanto os valores de exemplo continuarem
+lá, a API (e o controller, no caso do segredo) recusam subir e o log diz o motivo. Confira também
+`DZ_DOCKER_GID`, o número do grupo dono do socket do Docker: o `.env.example` traz o comando para
+descobri-lo, e sem o valor certo o controller não alcança o Docker. As variáveis `DZ_HOST_*`
+(pastas da VPS) não são usadas com o simulador. Depois, prepare as pastas de exemplo e suba tudo:
 
 ```powershell
-docker compose -f deploy/compose.yaml up --build
+yarn workspace @dz/api dev:prepare
+docker compose -f deploy/compose.yaml -f deploy/compose.sim.yaml up --build
 ```
 
-Com o `DZ_DOMAIN` do `.env.example`, abra `https://dz.localhost` (a página provisória) e confira
+Com o `DZ_DOMAIN` do `.env.example`, abra `https://dz.localhost` e confira
 `https://dz.localhost/api/health`, que responde `{"status":"ok"}`. O certificado vem da autoridade
 interna do Caddy, que o navegador não conhece: aceite o aviso. Só o Caddy publica portas no seu
-computador, a 80 (redireciona para HTTPS) e a 443, que precisam estar livres. `http://dz.localhost`
-leva para o HTTPS. Para parar, use `Ctrl+C` e depois `docker compose -f deploy/compose.yaml down`.
+computador, a 80 (redireciona para HTTPS) e a 443, que precisam estar livres; se não estiverem,
+o cabeçalho de `deploy/compose.sim.yaml` explica como usar outras portas. Para parar, use `Ctrl+C`
+e depois `docker compose -f deploy/compose.yaml -f deploy/compose.sim.yaml down`. O banco e o
+certificado do Caddy continuam depois de parar; `down --volumes` apaga o certificado.
 
 Para conferir o que o Caddy faz (cabeçalhos de segurança, eventos sem atraso, redirecionamento), há
 um teste de integração que usa o simulador no lugar do controller e do jogo. Ele não roda no
@@ -123,8 +132,7 @@ yarn test:caddy
 docker compose -f deploy/compose.yaml -f deploy/compose.sim.yaml down --volumes
 ```
 
-O `deploy/.env` precisa ter `DZ_DOMAIN=dz.localhost` e `DZ_PUBLIC_ORIGIN=https://dz.localhost`
-(como no `.env.example`). O teste leva cerca de 40 segundos, porque espera dois sinais de vida
+O `deploy/.env` precisa ter `DZ_DOMAIN=dz.localhost` (como no `.env.example`). O teste leva cerca de 40 segundos, porque espera dois sinais de vida
 (`heartbeat`) de 15 s do fluxo de eventos.
 
 ## Scripts
