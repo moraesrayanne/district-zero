@@ -17,14 +17,18 @@ import {
   createExecutor,
   createObservationsRepository,
   createOperationsRepository,
+  createPlayersRoutes,
+  createPlayersService,
   createServerRoutes,
   createSupervisor,
   noHooks,
   type ControllerPort,
   type OperationPort,
+  type PlayersService,
   type Supervisor,
 } from '../modules/server';
 import { createControllerAdapter } from '../platform/controller-client';
+import { createUserLogSource } from '../platform/game-logs';
 import { type Config } from '../platform/config';
 import { createSystemClock, type Clock } from '../platform/clock';
 import { createPasswordHasher, createSecretCipher } from '../platform/crypto';
@@ -47,6 +51,7 @@ export interface ModuleDeps {
   controller: ControllerPort;
   writeGuard: WriteGuard;
   supervisor: Supervisor;
+  players: PlayersService;
 }
 
 type ModuleFactory = (deps: ModuleDeps) => RoutePlugin;
@@ -56,6 +61,7 @@ const MODULES: readonly ModuleFactory[] = [
   createAuthRoutes,
   createEventsRoutes,
   createServerRoutes,
+  createPlayersRoutes,
 ];
 
 // The only place that creates adapters and hands them to the modules, by hand and in order.
@@ -117,6 +123,14 @@ export async function createApp(config: Config) {
     logger,
   });
 
+  const players = createPlayersService({
+    source: createUserLogSource({ dir: config.dirs.logs }),
+    run: { current: () => supervisor.gameRun() },
+    clock,
+    events,
+    logger,
+  });
+
   const routes = [
     ...controller.routes,
     ...MODULES.map((createRoutes) =>
@@ -133,6 +147,7 @@ export async function createApp(config: Config) {
         controller: controller.port,
         writeGuard,
         supervisor,
+        players,
       }),
     ),
   ];
@@ -146,8 +161,10 @@ export async function createApp(config: Config) {
   app.addHook('onReady', async () => {
     await executor.reconcile();
     await supervisor.start();
+    await players.start();
   });
   app.addHook('onClose', () => {
+    players.stop();
     executor.stop();
     supervisor.stop();
     database.close();

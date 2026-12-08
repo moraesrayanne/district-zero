@@ -119,7 +119,8 @@ apps/api/src/
 │   │   ├── ports.ts                interfaces que o módulo precisa (relógio, hash…)
 │   │   ├── index.ts                o que o módulo expõe para os outros (o serviço público)
 │   │   └── service.test.ts         testes ao lado do código
-│   ├── server/                     supervisor, energia, jogadores
+│   ├── server/                     supervisor, energia
+│   │   └── players/                jogadores online: serviço, rota e portas (leitura do `*_user.txt`)
 │   ├── mods/                       instalados, Workshop, instalar e remover
 │   ├── changes/                    pendências, aplicar, descartar, desfazer
 │   ├── activity/                   registro de atividade
@@ -134,7 +135,8 @@ apps/api/src/
 │   ├── mod-order/                  ordem por dependência, mapa antes de "Muldraugh, KY"
 │   ├── errors/                     `AppError`: erro com código, lançado pelos módulos
 │   ├── server-state/               máquina de estados (evento → estado)
-│   └── log-markers/                reconhece SteamCMD, etapas, SERVER STARTED, mods
+│   ├── log-markers/                reconhece SteamCMD, etapas, SERVER STARTED, mods
+│   └── user-log/                   `*_user.txt` → entradas e saídas, e quem está online
 │
 ├── platform/                       adaptadores para o mundo de fora
 │   ├── db/                         SQLite + Drizzle: schema.ts, migrations/
@@ -142,6 +144,7 @@ apps/api/src/
 │   ├── steam/                      cliente da Steam Web API
 │   ├── files/                      gravação atômica, cópias, restrição de caminhos
 │   ├── events/                     barramento de eventos interno
+│   ├── game-logs/                  leitura incremental do `*_user.txt` atual (só leitura)
 │   ├── crypto/ · clock/ · logger/ · config/
 │
 └── test/

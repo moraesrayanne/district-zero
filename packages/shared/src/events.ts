@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ServerProgress, ServerState } from './api/server';
+import { OnlinePlayers } from './domain/players';
 import { START_STEPS } from './domain/server-status';
 
 // One stream for everything the dashboard shows live (ADR-0005). Each task that owns an event
@@ -32,11 +33,19 @@ export const ServerProgressEvent = z.object({
 });
 export type ServerProgressEvent = z.infer<typeof ServerProgressEvent>;
 
+// Published only when the list, its certainty or its reason changes, not on every reading.
+export const PlayersEvent = z.object({
+  type: z.literal('players'),
+  data: OnlinePlayers,
+});
+export type PlayersEvent = z.infer<typeof PlayersEvent>;
+
 export const DzEvent = z.discriminatedUnion('type', [
   HeartbeatEvent,
   ActivityEvent,
   ServerStateEvent,
   ServerProgressEvent,
+  PlayersEvent,
 ]);
 export type DzEvent = z.infer<typeof DzEvent>;
 

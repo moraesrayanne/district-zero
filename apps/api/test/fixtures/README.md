@@ -67,6 +67,12 @@ Os dois arquivos completos: três sessões do `Jogador1` em 05/12 e uma do `Joga
 `allowed to join`, `loading time`, `fully connected (x,y,z)`, `Connection disconnect`,
 `Connection remove` e `disconnected player (x,y,z)`.
 
+Formato das linhas: `[dd-mm-aa HH:MM:SS.mmm]`. O horário está em UTC: o contêiner foi recriado às
+20:25:47 (UTC) e a primeira entrada do arquivo atual é de 20:30:50 no mesmo dia. O leitor
+(`core/user-log`) usa as linhas `fully connected` como entrada e `disconnected player` como saída.
+Qual `*_user.txt` é o atual (a modificação mais recente na raiz de `DZ_LOGS_DIR`) ainda precisa
+ser conferido com uma listagem da pasta na próxima sessão local com SSH.
+
 ### `ini/district.ini`
 
 Reduzido a 16 blocos inteiros do arquivo real (as linhas de comentário, a linha da chave e a
