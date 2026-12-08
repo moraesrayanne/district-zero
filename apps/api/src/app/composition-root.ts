@@ -23,6 +23,7 @@ import {
   createSupervisor,
   noHooks,
   type ControllerPort,
+  type Executor,
   type OperationPort,
   type PlayersService,
   type Supervisor,
@@ -51,6 +52,7 @@ export interface ModuleDeps {
   controller: ControllerPort;
   writeGuard: WriteGuard;
   supervisor: Supervisor;
+  executor: Executor;
   players: PlayersService;
 }
 
@@ -147,6 +149,7 @@ export async function createApp(config: Config) {
         controller: controller.port,
         writeGuard,
         supervisor,
+        executor,
         players,
       }),
     ),

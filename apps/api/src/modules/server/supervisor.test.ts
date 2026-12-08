@@ -455,7 +455,15 @@ describe('GET /api/server', () => {
   it('answers a body that passes the ServerState schema', async () => {
     const rig = createRig();
     await bootToOn(rig, true);
-    const app = buildApp({ routes: [createServerRoutes({ supervisor: rig.supervisor })] });
+    const app = buildApp({
+      routes: [
+        createServerRoutes({
+          supervisor: rig.supervisor,
+          executor: { run: () => Promise.reject(new Error('not used here')) },
+          players: { refresh: () => Promise.reject(new Error('not used here')) },
+        }),
+      ],
+    });
     cleanups.push(() => void app.close());
 
     const response = await app.inject({ method: 'GET', url: '/api/server' });

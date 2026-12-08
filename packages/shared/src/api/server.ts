@@ -22,6 +22,22 @@ export const ServerOperation = z.strictObject({
 });
 export type ServerOperation = z.infer<typeof ServerOperation>;
 
+// `start` has nothing to confirm: the body is an empty object, so a client never sends it blank.
+export const StartServerBody = z.strictObject({});
+export type StartServerBody = z.infer<typeof StartServerBody>;
+
+// Without the field the request is refused: the panel must always say whether the person saw
+// the list of players, so it cannot forget the rule. It asks a password of nobody (PAI-05).
+export const StopServerBody = z.strictObject({ confirmPlayersOnline: z.boolean() });
+export type StopServerBody = z.infer<typeof StopServerBody>;
+
+export const RestartServerBody = StopServerBody;
+export type RestartServerBody = StopServerBody;
+
+// 202: the operation is accepted and saved; the progress comes by the `server.state` event.
+export const PowerOperationResponse = z.strictObject({ operation: ServerOperation });
+export type PowerOperationResponse = z.infer<typeof PowerOperationResponse>;
+
 // What took the server to `problem`. It stays beside the status until the next power operation.
 export const ServerIncident = z.strictObject({
   kind: z.enum(['unexpected_stop', 'unexpected_restart']),
