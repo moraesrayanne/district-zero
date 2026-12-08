@@ -1,9 +1,10 @@
-import { CircleAlertIcon, LoaderCircleIcon } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 
 import { isApiError } from '@/shared/api/errors';
 import { useIsMobile } from '@/shared/hooks/useIsMobile';
+import { cn } from '@/shared/utils/cn';
 
+import { ErrorMarkIcon } from './icons';
 import { Button } from './primitives/button';
 import {
   Dialog,
@@ -13,9 +14,32 @@ import {
   DialogHeader,
   DialogTitle,
 } from './primitives/dialog';
-import { DrawerContent } from './primitives/drawer';
+import {
+  DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerTitle,
+} from './primitives/drawer';
 
 const GENERIC_ERROR = 'Não foi possível concluir a ação. Tente de novo.';
+
+// The confirm button of a dangerous action is a solid red, unlike the tinted "danger" button.
+const SOLID_DANGER =
+  'bg-danger text-danger-solid-fg available:hover:bg-danger/90 available:hover:text-danger-solid-fg';
+
+interface ConfirmPlayer {
+  name: string;
+  // How long they have been playing, already formatted ("1 h 02", "41 min").
+  time: string;
+}
+
+interface ConfirmPendingItem {
+  who: string;
+  text: string;
+  // The change belongs to another administrator: the person confirming is told so.
+  notMine?: boolean;
+}
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -24,7 +48,11 @@ interface ConfirmDialogProps {
   description: string;
   confirmLabel: string;
   cancelLabel?: string;
-  tone?: 'normal' | 'destructive';
+  tone?: 'default' | 'danger';
+  // Who is playing right now: listed so the person sees who will be disconnected.
+  players?: ConfirmPlayer[];
+  // The pending changes that the action will apply, with their authors.
+  pendingItems?: ConfirmPendingItem[];
   // The dialog closes when it resolves and stays open, showing the error, when it rejects.
   onConfirm: () => void | Promise<void>;
   children?: ReactNode;
@@ -36,18 +64,108 @@ function errorMessage(error: unknown): string {
   return isApiError(error) ? error.message : GENERIC_ERROR;
 }
 
+function Avatar({ name, className }: { name: string; className: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        'grid shrink-0 place-items-center rounded-full bg-avatar font-semibold',
+        className,
+      )}
+    >
+      {name.charAt(0).toUpperCase()}
+    </span>
+  );
+}
+
+function PlayerList({ players, mobile }: { players: ConfirmPlayer[]; mobile: boolean }) {
+  return (
+    <ul
+      aria-label="Jogadores online"
+      className={cn(
+        'divide-y divide-border overflow-hidden border border-border',
+        mobile ? 'rounded-lg' : 'mx-[22px] mt-3 rounded-md',
+      )}
+    >
+      {players.map(({ name, time }) => (
+        <li
+          key={name}
+          className={cn(
+            'flex items-center gap-2.5 font-medium',
+            mobile ? 'px-3.5 py-3 text-[15px]' : 'px-3 py-2.5 text-[13.5px]',
+          )}
+        >
+          <Avatar name={name} className={mobile ? 'size-[26px] text-xs' : 'size-6 text-[11px]'} />
+          {name}
+          <span
+            className={cn(
+              'ml-auto font-mono font-normal text-text-muted',
+              mobile ? 'text-[12.5px]' : 'text-xs',
+            )}
+          >
+            {mobile ? `há ${time}` : `jogando há ${time}`}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function PendingList({ items, mobile }: { items: ConfirmPendingItem[]; mobile: boolean }) {
+  if (mobile) {
+    return (
+      <div className="flex gap-2.5 rounded-lg border border-mark-changed-border bg-mark-changed-bg px-3.5 py-3 text-sm leading-[1.45]">
+        <span aria-hidden className="mt-1.5 size-2 shrink-0 rounded-full bg-mark-changed" />
+        <span>
+          Vai aplicar:{' '}
+          {items.map(({ who, text }, index) => (
+            <span key={`${who}-${text}`}>
+              {index > 0 && ' e '}
+              <b className="font-semibold">{who}</b> {text}
+            </span>
+          ))}
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-[22px] mt-3">
+      <p className="mb-1.5 text-[12.5px] font-medium text-text-muted">
+        Ao ligar de novo, vai aplicar:
+      </p>
+      <ul className="divide-y divide-pending-divider rounded-md border border-mark-changed-border bg-mark-changed-bg">
+        {items.map(({ who, text, notMine }) => (
+          <li key={`${who}-${text}`} className="flex items-center gap-2.5 px-3 py-2.5 text-[13px]">
+            <span aria-hidden className="size-2 shrink-0 rounded-full bg-mark-changed" />
+            <span>
+              <b className="font-semibold">{who}</b> {text}
+            </span>
+            {notMine && (
+              <span className="ml-auto rounded-pill border border-mark-changed-border px-[7px] py-0.5 text-[11.5px] font-medium text-pending-text">
+                não é sua
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function ConfirmContent({
   onOpenChange,
   title,
   description,
   confirmLabel,
   cancelLabel = 'Cancelar',
-  tone = 'normal',
+  tone = 'default',
+  players,
+  pendingItems,
   onConfirm,
   children,
 }: ConfirmContentProps) {
   const isMobile = useIsMobile();
-  const Content = isMobile ? DrawerContent : DialogContent;
   const cancelRef = useRef<HTMLButtonElement>(null);
   // Radix returns the focus to its own trigger, which does not exist when the parent owns `open`.
   const [opener] = useState(() => document.activeElement);
@@ -81,57 +199,97 @@ function ConfirmContent({
     onOpenChange(false);
   }
 
-  return (
-    <Content
-      showCloseButton={false}
-      onOpenAutoFocus={(event) => {
-        event.preventDefault();
-        cancelRef.current?.focus();
-      }}
-      onCloseAutoFocus={(event) => {
-        event.preventDefault();
-        if (opener instanceof HTMLElement) opener.focus();
-      }}
-      onInteractOutside={(event) => {
-        if (pendingRef.current) event.preventDefault();
-      }}
-      onEscapeKeyDown={(event) => {
-        if (pendingRef.current) event.preventDefault();
-      }}
+  const contentProps = {
+    onOpenAutoFocus: (event: Event) => {
+      event.preventDefault();
+      cancelRef.current?.focus();
+    },
+    onCloseAutoFocus: (event: Event) => {
+      event.preventDefault();
+      if (opener instanceof HTMLElement) opener.focus();
+    },
+    onInteractOutside: (event: Event) => {
+      if (pendingRef.current) event.preventDefault();
+    },
+    onEscapeKeyDown: (event: KeyboardEvent) => {
+      if (pendingRef.current) event.preventDefault();
+    },
+  };
+
+  const size = isMobile ? 'lg' : 'md';
+  const confirmButton = (
+    <Button
+      size={size}
+      variant={tone === 'danger' ? 'danger' : 'primary'}
+      className={tone === 'danger' ? SOLID_DANGER : undefined}
+      aria-disabled={pending || undefined}
+      loading={pending}
+      onClick={() => void handleConfirm()}
     >
+      {confirmLabel}
+    </Button>
+  );
+  const cancelButton = (
+    <Button
+      ref={cancelRef}
+      size={size}
+      variant="secondary"
+      className={isMobile ? 'font-medium' : undefined}
+      aria-disabled={pending || undefined}
+      onClick={handleCancel}
+    >
+      {cancelLabel}
+    </Button>
+  );
+  const errorLine = error && (
+    <p
+      role="alert"
+      className={cn(
+        'flex items-start gap-1.5 text-[12.5px] font-medium text-state-fault-fg',
+        !isMobile && 'mx-[22px] mt-3',
+      )}
+    >
+      <ErrorMarkIcon size={13} className="mt-0.5" />
+      {error}
+    </p>
+  );
+
+  if (isMobile) {
+    return (
+      <DrawerContent {...contentProps}>
+        <DrawerHeader>
+          <DrawerTitle>{title}</DrawerTitle>
+          <DrawerDescription>{description}</DrawerDescription>
+        </DrawerHeader>
+        {players && players.length > 0 && <PlayerList players={players} mobile />}
+        {pendingItems && pendingItems.length > 0 && <PendingList items={pendingItems} mobile />}
+        {children}
+        {errorLine}
+        <DrawerFooter>
+          {confirmButton}
+          {cancelButton}
+        </DrawerFooter>
+      </DrawerContent>
+    );
+  }
+
+  return (
+    <DialogContent {...contentProps}>
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>{description}</DialogDescription>
       </DialogHeader>
-      {children}
-      {error && (
-        <p role="alert" className="flex items-start gap-2 text-sm text-state-failed">
-          <CircleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
-          {error}
-        </p>
+      {players && players.length > 0 && <PlayerList players={players} mobile={false} />}
+      {pendingItems && pendingItems.length > 0 && (
+        <PendingList items={pendingItems} mobile={false} />
       )}
+      {children && <div className="mx-[22px] mt-3">{children}</div>}
+      {errorLine}
       <DialogFooter>
-        <Button
-          ref={cancelRef}
-          variant="secondary"
-          aria-disabled={pending || undefined}
-          onClick={handleCancel}
-        >
-          {cancelLabel}
-        </Button>
-        <Button
-          variant={tone === 'destructive' ? 'destructive' : 'primary'}
-          aria-disabled={pending || undefined}
-          aria-busy={pending || undefined}
-          onClick={() => void handleConfirm()}
-        >
-          {pending && (
-            <LoaderCircleIcon aria-hidden className="animate-spin motion-reduce:animate-none" />
-          )}
-          {confirmLabel}
-        </Button>
+        {cancelButton}
+        {confirmButton}
       </DialogFooter>
-    </Content>
+    </DialogContent>
   );
 }
 
@@ -146,4 +304,4 @@ function ConfirmDialog({ open, onOpenChange, ...content }: ConfirmDialogProps) {
 }
 
 export { ConfirmDialog };
-export type { ConfirmDialogProps };
+export type { ConfirmDialogProps, ConfirmPendingItem, ConfirmPlayer };

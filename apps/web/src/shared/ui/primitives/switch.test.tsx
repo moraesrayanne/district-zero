@@ -54,4 +54,17 @@ describe('Switch', () => {
 
     expect(await axe(container)).toHaveNoViolations();
   });
+
+  it('shows Sim or Não beside the knob, and leaves it out when asked', () => {
+    const { rerender } = render(<Switch aria-label="Mods" />);
+    expect(screen.getByText('Não')).toBeInTheDocument();
+    expect(screen.getByText('Sim')).toBeInTheDocument();
+
+    rerender(<Switch aria-label="Mods" labels={{ on: 'Ligado', off: 'Desligado' }} />);
+    expect(screen.getByText('Ligado')).toBeInTheDocument();
+
+    rerender(<Switch aria-label="Mods" labels={null} />);
+    expect(screen.queryByText('Sim')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ligado')).not.toBeInTheDocument();
+  });
 });

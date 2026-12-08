@@ -3,24 +3,43 @@ import type { ComponentProps } from 'react';
 
 import { cn } from '@/shared/utils/cn';
 
-function Switch({ className, ...props }: ComponentProps<typeof SwitchPrimitive.Root>) {
+interface SwitchLabels {
+  on: string;
+  off: string;
+}
+
+// The state is also written beside the track ("Sim" / "Não"), so it never rests on the color of
+// the knob alone. Pass `labels={null}` where the surrounding text already says it.
+function Switch({
+  className,
+  labels = { on: 'Sim', off: 'Não' },
+  ...props
+}: ComponentProps<typeof SwitchPrimitive.Root> & { labels?: SwitchLabels | null }) {
   return (
     <SwitchPrimitive.Root
       data-slot="switch"
       className={cn(
-        'inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors',
-        'data-[state=checked]:border-accent-solid data-[state=checked]:bg-accent-solid data-[state=unchecked]:bg-surface-3',
-        'disabled:cursor-not-allowed disabled:opacity-50',
+        'group inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-pill p-0.5 text-[12.5px] text-text-muted',
+        'unavailable:cursor-not-allowed disabled:opacity-60',
         className,
       )}
       {...props}
     >
-      <SwitchPrimitive.Thumb
-        data-slot="switch-thumb"
-        className="pointer-events-none block size-4 translate-x-1 rounded-full bg-text-1 transition-transform data-[state=checked]:translate-x-6 data-[state=checked]:bg-accent-solid-fg"
-      />
+      {labels && (
+        <span aria-hidden>
+          <span className="group-data-[state=checked]:hidden">{labels.off}</span>
+          <span className="hidden group-data-[state=checked]:inline">{labels.on}</span>
+        </span>
+      )}
+      <span className="relative block h-5 w-[34px] rounded-[10px] bg-border-strong transition-colors group-data-[state=checked]:bg-primary">
+        <SwitchPrimitive.Thumb
+          data-slot="switch-thumb"
+          className="pointer-events-none absolute top-0.5 left-0.5 block size-4 rounded-full bg-text-muted transition-transform duration-200 group-data-[state=checked]:translate-x-4 group-data-[state=checked]:bg-bg"
+        />
+      </span>
     </SwitchPrimitive.Root>
   );
 }
 
 export { Switch };
+export type { SwitchLabels };

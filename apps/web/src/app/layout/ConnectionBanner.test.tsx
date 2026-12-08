@@ -6,7 +6,7 @@ import { axe } from '@/test/axe';
 import { http, HttpResponse, makeHealthResponse, mockServerEvents, server } from '@/test/msw';
 import { renderApp } from '@/test/render-app';
 
-const OFFLINE_MESSAGE = 'Sem conexão com o servidor. Tentando reconectar…';
+const OFFLINE_MESSAGE = 'Sem comunicação com o servidor';
 
 function countProbeRequests() {
   const count = { value: 0 };

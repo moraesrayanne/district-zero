@@ -19,7 +19,10 @@ export function createTestQueryClient() {
 // The router requires this on every route (see StaticDataRouteOption in app/router.tsx).
 const STATIC_DATA = { title: '', desktopOnly: false, layout: 'app' } as const;
 
-const signedIn: SessionSource = { get: () => Promise.resolve({ username: 'admin' }) };
+const signedIn: SessionSource = {
+  get: () => Promise.resolve({ username: 'admin' }),
+  signOut: () => Promise.resolve(),
+};
 
 interface RenderWithProvidersOptions {
   // The address the in-memory history starts at.

@@ -10,14 +10,17 @@ import { renderApp } from '@/test/render-app';
 const axe = configureAxe({ rules: { 'color-contrast': { enabled: false } } });
 
 const MENU = [
-  { name: 'Painel', path: '/', title: 'Painel' },
+  { name: 'Painel', path: '/', title: 'Boas-vindas, sobrevivente.' },
   { name: 'Mods', path: '/mods', title: 'Mods' },
+  { name: 'Mundo', path: '/world', title: 'Mundo' },
   { name: 'Atividade', path: '/activity', title: 'Atividade' },
-  { name: 'Conta', path: '/account', title: 'Conta' },
 ];
+
+const ROUTES_OUTSIDE_MENU = [{ path: '/account', title: 'Conta' }];
 
 const ROUTES = [
   ...MENU.map(({ path, title }) => ({ path, title })),
+  ...ROUTES_OUTSIDE_MENU,
   { path: '/login', title: 'Entrar' },
   { path: '/login/2fa', title: 'Verificação em duas etapas' },
   { path: '/first-access/password', title: 'Primeiro acesso' },
@@ -52,20 +55,37 @@ describe('SideNav', () => {
       'aria-current',
       'page',
     );
-    expect(within(nav).getByRole('link', { name: 'Conta' })).not.toHaveAttribute('aria-current');
+    expect(within(nav).getByRole('link', { name: 'Mods' })).not.toHaveAttribute('aria-current');
   });
 
-  it('leaves the desktop-only areas out of the menu below 768 px', async () => {
-    installMatchMedia(375);
+  it('shows the areas of a later phase as items that do not open', async () => {
     await renderApp('/');
 
     const nav = screen.getByRole('navigation', { name: 'Principal' });
 
-    expect(
-      within(nav)
-        .getAllByRole('link')
-        .map((link) => link.textContent),
-    ).toEqual(['Painel']);
+    for (const label of ['Backups', 'Log']) {
+      const item = within(nav).getByText(label).closest('[aria-disabled]');
+      expect(item).toHaveAttribute('aria-disabled', 'true');
+      expect(item).not.toHaveAttribute('href');
+    }
+  });
+
+  it('marks the account while it is open and signs out from the footer', async () => {
+    await renderApp('/account');
+
+    expect(await screen.findByRole('link', { name: /Conta e 2FA/ })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(screen.getByRole('button', { name: 'Sair' })).toBeInTheDocument();
+  });
+
+  it('has no side menu below 768 px, where the header takes its place', async () => {
+    installMatchMedia(375);
+    await renderApp('/');
+
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(screen.getByRole('banner')).toBeInTheDocument();
   });
 });
 
@@ -102,7 +122,9 @@ describe('navigation', () => {
 
     await user.click(screen.getByRole('link', { name: 'Voltar ao Painel' }));
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Painel' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Boas-vindas, sobrevivente.' }),
+    ).toBeInTheDocument();
   });
 
   it('shows the login and first access routes without the menu', async () => {
@@ -169,6 +191,5 @@ describe('accessibility', () => {
     expect(screen.getByRole('navigation', { name: 'Principal' })).toBeInTheDocument();
     expect(screen.getByRole('main')).toBeInTheDocument();
     expect(screen.getByRole('complementary', { name: 'Alertas' })).toBeInTheDocument();
-    expect(screen.getByRole('complementary', { name: 'Ações do servidor' })).toBeInTheDocument();
   });
 });

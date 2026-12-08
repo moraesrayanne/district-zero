@@ -8,7 +8,10 @@ function Skeleton({ className, ...props }: ComponentProps<'div'>) {
     <div
       aria-hidden
       data-slot="skeleton"
-      className={cn('animate-pulse rounded-md bg-surface-3 motion-reduce:animate-none', className)}
+      className={cn(
+        'animate-dz-pulse rounded-xs bg-skeleton motion-reduce:animate-none',
+        className,
+      )}
       {...props}
     />
   );

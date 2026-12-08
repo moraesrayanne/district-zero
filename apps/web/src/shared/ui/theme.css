@@ -1,87 +1,202 @@
 @import 'tailwindcss';
 
 /*
- * Design tokens (dark theme). Names follow the "Specs React + TS" page; the VALUES below are
- * provisional (high-contrast dark theme) and must be checked against the Specs.
- * Colors live only here: the rest of the code uses semantic classes (bg-surface-1, text-state-on).
+ * Design tokens, dark theme: names and values of section 1 of the Specs (docs/design/specs.dc.html).
+ * Colors live only here: the rest of the code uses the semantic classes (bg-surface-2, text-muted).
  */
 :root {
   color-scheme: dark;
 
-  --dz-surface-0: #0b0e13;
-  --dz-surface-1: #12161d;
-  --dz-surface-2: #1a2029;
-  --dz-surface-3: #232b36;
+  /* surfaces */
+  --dz-bg: #0a0a0b;
+  --dz-surface-1: #0f0f11; /* menu, inputs */
+  --dz-surface-2: #141417; /* cards */
+  --dz-surface-3: #1b1b1f; /* active, popovers */
+  --dz-border: #232327;
+  --dz-border-strong: #2e2e33;
 
-  --dz-border: #6b7788;
-  --dz-focus-ring: #7db4ff;
+  /* text */
+  --dz-text: #ededef;
+  --dz-text-muted: #8f8f98;
+  --dz-text-subtle: #5f5f68; /* disabled only */
+  --dz-accent: #ededef;
+  --dz-accent-fg: #0a0a0b; /* primary button */
+  --dz-focus-ring: 0 0 0 2px var(--dz-bg), 0 0 0 4px var(--dz-text);
 
-  --dz-text-1: #f4f6f9;
-  --dz-text-2: #c0c8d4;
-  --dz-text-3: #9aa4b2;
+  /* server state: never reused for field marks */
+  --dz-state-off: #8f8f98;
+  --dz-state-updating: #3ec7c2;
+  --dz-state-updating-fg: #7ad9d5;
+  --dz-state-transition: #f5a524; /* starting, stopping */
+  --dz-state-transition-fg: #f8c066;
+  --dz-state-on: #45d483;
+  --dz-state-on-fg: #6fe3a1;
+  --dz-state-fault: #f26464; /* failed, problem */
+  --dz-state-fault-fg: #f79595;
 
-  --dz-accent: #5b9dff;
-  --dz-accent-fg: #08101c;
+  /* field marks: never reused for server state */
+  --dz-mark-changed: #6aa8ff;
+  --dz-mark-changed-bg: #111726;
+  --dz-mark-changed-border: #23314d;
+  --dz-mark-caution: #c5c5cc; /* "não recomendado": neutral + octagon icon */
+  --dz-mark-locked: #8f8f98; /* "somente leitura": lock icon + hatched field */
 
-  --dz-state-on: #4ade80;
-  --dz-state-off: #9aa4b2;
-  --dz-state-busy: #f2c94c;
-  --dz-state-failed: #ff7b7b;
-  --dz-mark-changed: #ff9f5a;
+  /* feedback */
+  --dz-danger: #f26464;
+  --dz-danger-bg: #2a1214;
+  --dz-danger-border: #6b2629;
 
-  --dz-radius: 0.5rem;
-  --dz-space-page: 1.5rem;
-  --dz-space-card: 1rem;
-  --dz-nav-width: 15rem;
-  --dz-action-bar-height: 4rem;
+  /* type */
+  --dz-font-sans: 'Geist', system-ui, sans-serif;
+  --dz-font-mono: 'Geist Mono', ui-monospace, monospace;
+  --dz-text-display: 600 30px/36px var(--dz-font-sans);
+  --dz-text-title: 600 22px/28px var(--dz-font-sans);
+  --dz-text-heading: 600 15px/22px var(--dz-font-sans);
+  --dz-text-body: 400 14px/20px var(--dz-font-sans);
+  --dz-text-small: 400 13px/18px var(--dz-font-sans);
+  --dz-text-mono: 400 12px/16px var(--dz-font-mono);
 
-  --dz-font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
-  --dz-font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+  /* space (base 4), radius, elevation, motion */
+  --dz-space-1: 4px;
+  --dz-space-2: 8px;
+  --dz-space-3: 12px;
+  --dz-space-4: 16px;
+  --dz-space-6: 24px;
+  --dz-space-8: 32px;
+  --dz-space-12: 48px;
+  --dz-radius-xs: 4px;
+  --dz-radius-sm: 7px;
+  --dz-radius-md: 10px;
+  --dz-radius-lg: 12px;
+  --dz-radius-xl: 16px;
+  --dz-radius-pill: 999px;
+  --dz-shadow-1: 0 4px 12px rgba(0, 0, 0, 0.4);
+  --dz-shadow-2: 0 24px 48px rgba(0, 0, 0, 0.6);
+  --dz-duration-fast: 120ms;
+  --dz-duration-base: 200ms;
+  --dz-duration-slow: 320ms;
+  --dz-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 
-  /* Variables the shadcn components expect, pointing at the tokens above. */
-  --background: var(--dz-surface-0);
-  --foreground: var(--dz-text-1);
-  --card: var(--dz-surface-1);
-  --card-foreground: var(--dz-text-1);
-  --popover: var(--dz-surface-2);
-  --popover-foreground: var(--dz-text-1);
+  /*
+   * Values the screens use that the Specs does not name (read from the design screens, section
+   * "tela-*" of docs/design). Kept apart so the Specs tokens above stay a verbatim copy.
+   */
+  --dz-text-soft: #c5c5cc; /* secondary text, ghost button, disabled-state labels */
+  --dz-text-faint: #6b6b74; /* menu group label, technical keys, chart axis */
+  --dz-border-hover: #3a3a40; /* hovered or emphasized border, drag handle */
+  --dz-hover: #18181b; /* hovered menu item */
+  --dz-surface-footer: #111114; /* modal footer */
+  --dz-avatar: #2a2a30;
+  --dz-skeleton: #1f1f23;
+  --dz-overlay: rgba(5, 5, 6, 0.72);
+  --dz-danger-title: #ffe1e1;
+  --dz-danger-text: #f2b8b8;
+  --dz-danger-hover-fg: #fbb4b4;
+  --dz-danger-solid-fg: #1a0a0b; /* text on a solid danger button */
+  --dz-pending-text: #a3b4d1;
+  --dz-pending-divider: #1c2840;
+  --dz-logo-fg: #0a0a0b;
+
+  /* The variables the shadcn components expect, pointing at the tokens above. */
+  --background: var(--dz-bg);
+  --foreground: var(--dz-text);
+  --card: var(--dz-surface-2);
+  --card-foreground: var(--dz-text);
+  --popover: var(--dz-surface-3);
+  --popover-foreground: var(--dz-text);
   --primary: var(--dz-accent);
   --primary-foreground: var(--dz-accent-fg);
   --secondary: var(--dz-surface-3);
-  --secondary-foreground: var(--dz-text-1);
-  --muted: var(--dz-surface-2);
-  --muted-foreground: var(--dz-text-2);
+  --secondary-foreground: var(--dz-text);
+  --muted: var(--dz-surface-1);
+  --muted-foreground: var(--dz-text-muted);
   --accent: var(--dz-surface-3);
-  --accent-foreground: var(--dz-text-1);
-  --destructive: var(--dz-state-failed);
+  --accent-foreground: var(--dz-text);
+  --destructive: var(--dz-danger);
   --border: var(--dz-border);
-  --input: var(--dz-border);
-  --ring: var(--dz-focus-ring);
-  --radius: var(--dz-radius);
+  --input: var(--dz-border-strong);
+  --ring: var(--dz-text);
+  --radius: var(--dz-radius-md);
 }
 
 [data-theme='light'] {
-  /* Reserved for the light theme. */
+  /* Reserved for the light theme: it only swaps the values above. */
+}
+
+[data-density='compact'] {
+  --dz-card-padding: 12px 14px;
+  --dz-row-height: 40px;
+  --dz-gap: 10px;
+}
+
+[data-density='comfortable'] {
+  --dz-card-padding: 16px 18px;
+  --dz-row-height: 52px;
+  --dz-gap: 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dz-duration-base: 0ms;
+    --dz-duration-slow: 0ms;
+  }
 }
 
 @theme inline {
-  --color-surface-0: var(--dz-surface-0);
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentcolor;
+  --color-white: #ffffff;
+
+  --color-bg: var(--dz-bg);
   --color-surface-1: var(--dz-surface-1);
   --color-surface-2: var(--dz-surface-2);
   --color-surface-3: var(--dz-surface-3);
-  --color-line: var(--dz-border);
-  --color-focus: var(--dz-focus-ring);
-  --color-text-1: var(--dz-text-1);
-  --color-text-2: var(--dz-text-2);
-  --color-text-3: var(--dz-text-3);
-  --color-accent-solid: var(--dz-accent);
-  --color-accent-solid-fg: var(--dz-accent-fg);
-  --color-state-on: var(--dz-state-on);
-  --color-state-off: var(--dz-state-off);
-  --color-state-busy: var(--dz-state-busy);
-  --color-state-failed: var(--dz-state-failed);
-  --color-mark-changed: var(--dz-mark-changed);
+  --color-border: var(--dz-border);
+  --color-border-strong: var(--dz-border-strong);
+  --color-border-hover: var(--dz-border-hover);
 
+  --color-text: var(--dz-text);
+  --color-text-muted: var(--dz-text-muted);
+  --color-text-subtle: var(--dz-text-subtle);
+  --color-text-soft: var(--dz-text-soft);
+  --color-text-faint: var(--dz-text-faint);
+  --color-accent-fg: var(--dz-accent-fg);
+
+  --color-state-off: var(--dz-state-off);
+  --color-state-updating: var(--dz-state-updating);
+  --color-state-updating-fg: var(--dz-state-updating-fg);
+  --color-state-transition: var(--dz-state-transition);
+  --color-state-transition-fg: var(--dz-state-transition-fg);
+  --color-state-on: var(--dz-state-on);
+  --color-state-on-fg: var(--dz-state-on-fg);
+  --color-state-fault: var(--dz-state-fault);
+  --color-state-fault-fg: var(--dz-state-fault-fg);
+
+  --color-mark-changed: var(--dz-mark-changed);
+  --color-mark-changed-bg: var(--dz-mark-changed-bg);
+  --color-mark-changed-border: var(--dz-mark-changed-border);
+  --color-mark-caution: var(--dz-mark-caution);
+  --color-mark-locked: var(--dz-mark-locked);
+
+  --color-danger: var(--dz-danger);
+  --color-danger-bg: var(--dz-danger-bg);
+  --color-danger-border: var(--dz-danger-border);
+  --color-danger-title: var(--dz-danger-title);
+  --color-danger-text: var(--dz-danger-text);
+  --color-danger-hover-fg: var(--dz-danger-hover-fg);
+  --color-danger-solid-fg: var(--dz-danger-solid-fg);
+  --color-pending-text: var(--dz-pending-text);
+  --color-pending-divider: var(--dz-pending-divider);
+
+  --color-hover: var(--dz-hover);
+  --color-surface-footer: var(--dz-surface-footer);
+  --color-avatar: var(--dz-avatar);
+  --color-skeleton: var(--dz-skeleton);
+  --color-overlay: var(--dz-overlay);
+  --color-logo-fg: var(--dz-logo-fg);
+
+  /* shadcn names, so components added later keep working. */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -97,54 +212,149 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
-  --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
 
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-*: initial;
+  --radius-xs: var(--dz-radius-xs);
+  --radius-sm: var(--dz-radius-sm);
+  --radius-md: var(--dz-radius-md);
+  --radius-lg: var(--dz-radius-lg);
+  --radius-xl: var(--dz-radius-xl);
+  --radius-pill: var(--dz-radius-pill);
 
-  --spacing-page: var(--dz-space-page);
-  --spacing-card: var(--dz-space-card);
-  --spacing-nav: var(--dz-nav-width);
-  --spacing-action-bar: var(--dz-action-bar-height);
+  --shadow-*: initial;
+  --shadow-1: var(--dz-shadow-1);
+  --shadow-2: var(--dz-shadow-2);
+  --shadow-focus: var(--dz-focus-ring);
+  --shadow-field-focus: 0 0 0 3px color-mix(in srgb, var(--dz-text) 15%, transparent);
 
-  /* Desktop starts here (768 px); breakpoint.ts holds the same value for scripts. */
+  --ease-dz: var(--dz-ease);
+  --default-transition-duration: var(--dz-duration-fast);
+  --default-transition-timing-function: var(--dz-ease);
+
+  /* The mobile cut is 767 px: desktop starts at 768 px (breakpoint.ts holds the same value). */
   --breakpoint-md: 48rem;
 
   --font-sans: var(--dz-font-sans);
   --font-mono: var(--dz-font-mono);
 
-  --animate-caret-blink: caret-blink 1.25s ease-out infinite;
+  --animate-dz-spin: dz-spin 0.9s linear infinite;
+  --animate-dz-pulse: dz-pulse 1.4s infinite;
+  --animate-dz-in: dz-in var(--dz-duration-base) ease-out;
+  --animate-dz-fade: dz-fade var(--dz-duration-base) ease-out;
+  --animate-dz-sheet: dz-sheet 0.25s ease-out;
+  --animate-caret-blink: caret-blink 1s step-end infinite;
+
+  @keyframes dz-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes dz-pulse {
+    0%,
+    100% {
+      opacity: 0.45;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+
+  @keyframes dz-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes dz-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes dz-sheet {
+    from {
+      transform: translateY(100%);
+    }
+    to {
+      transform: none;
+    }
+  }
 
   @keyframes caret-blink {
     0%,
-    70%,
-    100% {
+    50% {
       opacity: 1;
     }
-    20%,
-    50% {
+    50.01%,
+    100% {
       opacity: 0;
     }
   }
 }
 
+/* A control that cannot be used right now: disabled, or aria-disabled so it stays focusable. */
+@custom-variant unavailable (&:is(:disabled, [aria-disabled='true']));
+@custom-variant available (&:not(:disabled, [aria-disabled='true']));
+
+/* The type scale of the Specs: font shorthand (weight, size/line-height, family). */
+@utility text-display {
+  font: var(--dz-text-display);
+}
+
+@utility text-title {
+  font: var(--dz-text-title);
+}
+
+@utility text-heading {
+  font: var(--dz-text-heading);
+}
+
+@utility text-body {
+  font: var(--dz-text-body);
+}
+
+@utility text-small {
+  font: var(--dz-text-small);
+}
+
+@utility text-mono {
+  font: var(--dz-text-mono);
+}
+
 @layer base {
   * {
-    border-color: var(--border);
+    border-color: var(--dz-border);
   }
 
   body {
-    background-color: var(--background);
-    color: var(--foreground);
-    font-family: var(--dz-font-sans);
+    margin: 0;
+    background-color: var(--dz-bg);
+    color: var(--dz-text);
+    font: var(--dz-text-body);
+    /* The screens set `font` without a line height, so text sits at its natural height. */
+    line-height: normal;
+    -webkit-font-smoothing: antialiased;
   }
 
+  /* The design's focus ring: 2 px of background, then 2 px of text color. */
   :focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
+    outline: none;
+    box-shadow: var(--dz-focus-ring);
+  }
+
+  /* Elements the app focuses by script (the main area, the page heading) show no ring. */
+  [tabindex='-1']:focus-visible {
+    box-shadow: none;
   }
 }

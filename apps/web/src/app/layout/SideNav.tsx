@@ -1,47 +1,87 @@
 import { Link, useRouter } from '@tanstack/react-router';
-import { History, LayoutDashboard, Puzzle, UserRound } from 'lucide-react';
 
-import { useIsMobile } from '@/shared/hooks/useIsMobile';
+import { Logo, NavIcon, SignOutIcon, type NavIconName } from '@/shared/ui/icons';
 
+import { NavItem } from './NavItem';
 import { APP_NAME } from './page-titles';
+import { useSessionUser, useSignOut } from './useSessionUser';
 
 const NAV_ITEMS = [
-  { to: '/', icon: LayoutDashboard },
-  { to: '/mods', icon: Puzzle },
-  { to: '/activity', icon: History },
-  { to: '/account', icon: UserRound },
-] as const;
+  { to: '/', icon: 'painel' },
+  { to: '/mods', icon: 'mods' },
+  { to: '/world', icon: 'mundo' },
+  { to: '/activity', icon: 'atividade' },
+] as const satisfies readonly { to: string; icon: NavIconName }[];
 
-// Labels and the desktop-only flag come from each route's staticData, so they live in one place.
-// Below 768 px the desktop-only areas are left out of the menu (and of the accessibility tree).
+// Areas of a later phase (E12 and E13): they show in the menu but do not open yet.
+const LATER_ITEMS = [
+  { label: 'Backups', icon: 'backups' },
+  { label: 'Log', icon: 'log' },
+] as const satisfies readonly { label: string; icon: NavIconName }[];
+
+// 212 px, as in DZ Sidebar. The labels come from each route's staticData, so they live in one
+// place. The phone has no menu: its header (MobileHeader) takes its place.
 export function SideNav() {
   const router = useRouter();
-  const isMobile = useIsMobile();
+  const user = useSessionUser();
+  const signOut = useSignOut();
 
   return (
-    <nav
-      aria-label="Principal"
-      className="flex items-center justify-between gap-card border-b border-line bg-surface-1 p-card md:sticky md:top-0 md:h-dvh md:flex-col md:items-stretch md:justify-start md:border-r md:border-b-0"
-    >
-      <p className="px-2 font-semibold">{APP_NAME}</p>
-      <ul className="flex gap-1 md:flex-col">
-        {NAV_ITEMS.map(({ to, icon: Icon }) => {
-          const data = router.routesByPath[to].options.staticData;
-          if (isMobile && data?.desktopOnly) return null;
-          return (
+    <aside className="sticky top-0 flex h-dvh w-[212px] flex-none flex-col gap-[3px] border-r border-border bg-surface-1 px-3 py-[18px]">
+      <div className="flex items-center gap-[9px] px-2 pt-0.5 pb-[18px]">
+        <Logo />
+        <p className="text-[15px] font-semibold tracking-[-0.01em]">{APP_NAME}</p>
+      </div>
+
+      <nav aria-label="Principal" className="flex flex-col gap-[3px]">
+        <ul className="contents">
+          {NAV_ITEMS.map(({ to, icon }) => (
             <li key={to}>
-              <Link
+              <NavItem
                 to={to}
-                activeOptions={{ exact: to === '/' }}
-                className="flex items-center gap-2 rounded-md px-3 py-2 text-text-2 hover:bg-surface-2 hover:text-text-1 aria-[current=page]:bg-surface-3 aria-[current=page]:text-text-1"
-              >
-                <Icon />
-                {data?.title}
-              </Link>
+                icon={<NavIcon name={icon} />}
+                label={router.routesByPath[to].options.staticData?.title ?? ''}
+              />
             </li>
-          );
-        })}
-      </ul>
-    </nav>
+          ))}
+        </ul>
+        <p className="px-2.5 pt-4 pb-1.5 text-[11px] font-medium text-text-faint">Em breve</p>
+        <ul className="contents">
+          {LATER_ITEMS.map(({ label, icon }) => (
+            <li key={label}>
+              <NavItem icon={<NavIcon name={icon} />} label={label} />
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <div className="mt-auto flex items-center gap-1 border-t border-border pt-2.5">
+        <Link
+          to="/account"
+          title="Minha conta"
+          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[8px] p-2 text-left hover:bg-hover aria-[current=page]:bg-surface-3"
+        >
+          <span
+            aria-hidden
+            className="grid size-7 flex-none place-items-center rounded-full bg-avatar text-xs font-semibold"
+          >
+            {user?.username.charAt(0).toUpperCase()}
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate text-[13px] font-medium">{user?.username}</span>
+            <span className="block text-[11.5px] text-text-muted">Conta e 2FA</span>
+          </span>
+        </Link>
+        <button
+          type="button"
+          aria-label="Sair"
+          title="Sair"
+          onClick={() => void signOut()}
+          className="grid size-8 flex-none cursor-pointer place-items-center rounded-[8px] text-text-muted hover:bg-hover hover:text-text"
+        >
+          <SignOutIcon />
+        </button>
+      </div>
+    </aside>
   );
 }

@@ -10,9 +10,9 @@ const LABELS: Record<ApiState, string> = {
 };
 
 const STATE_CLASSES: Record<ApiState, string> = {
-  checking: 'text-state-busy',
-  available: 'text-state-on',
-  unavailable: 'text-state-failed',
+  checking: 'text-state-transition-fg',
+  available: 'text-state-on-fg',
+  unavailable: 'text-state-fault-fg',
 };
 
 const POLL_INTERVAL_MS = 5_000;
@@ -51,7 +51,7 @@ export function ApiStatus() {
   return (
     <p
       role="status"
-      className={`flex w-fit items-center gap-2 rounded-md border bg-surface-1 p-card ${STATE_CLASSES[apiState]}`}
+      className={`flex w-fit items-center gap-2 text-[13px] font-medium ${STATE_CLASSES[apiState]}`}
     >
       <span aria-hidden className="size-2 rounded-full bg-current" />
       API: {LABELS[apiState]}

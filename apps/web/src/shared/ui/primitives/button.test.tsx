@@ -30,9 +30,10 @@ describe('Button', () => {
       <>
         <Button variant="primary">Primário</Button>
         <Button variant="secondary">Secundário</Button>
-        <Button variant="destructive">Destrutivo</Button>
+        <Button variant="danger">Perigoso</Button>
         <Button variant="ghost">Fantasma</Button>
-        <Button size="icon" aria-label="Adicionar" />
+        <Button size="sm">Pequeno</Button>
+        <Button size="lg">Grande</Button>
         <Button disabled>Desabilitado</Button>
         <Button disabledReason="Desligue o servidor antes.">Indisponível</Button>
       </>,
@@ -104,5 +105,32 @@ describe('Button with disabledReason', () => {
     await user.click(screen.getByRole('button', { name: 'Enviar' }));
 
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+});
+
+describe('Button loading and icon', () => {
+  it('shows the icon before the label', () => {
+    render(<Button iconStart={<svg data-testid="icon" />}>Ligar</Button>);
+
+    const button = screen.getByRole('button', { name: 'Ligar' });
+    expect(button.firstElementChild).toBe(screen.getByTestId('icon'));
+  });
+
+  it('keeps the label, shows a spinner and ignores clicks while loading', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    render(
+      <Button loading onClick={onClick}>
+        Salvar
+      </Button>,
+    );
+    const button = screen.getByRole('button', { name: 'Salvar' });
+
+    await user.click(button);
+
+    expect(onClick).not.toHaveBeenCalled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toHaveAttribute('aria-busy', 'true');
+    expect(button.querySelector('[aria-hidden]')).toHaveClass('animate-dz-spin');
   });
 });

@@ -7,6 +7,7 @@ import { axe } from '@/test/axe';
 import { Button } from './button';
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -26,8 +27,11 @@ function renderDialog() {
           <DialogTitle>Excluir o backup?</DialogTitle>
           <DialogDescription>Esta ação não pode ser desfeita.</DialogDescription>
         </DialogHeader>
-        <DialogFooter showCloseButton>
-          <Button variant="destructive">Excluir</Button>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button variant="secondary">Cancelar</Button>
+          </DialogClose>
+          <Button variant="danger">Excluir</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>,
@@ -70,13 +74,15 @@ describe('Dialog', () => {
     expect(trigger).toHaveFocus();
   });
 
-  it('has a close button in Portuguese', async () => {
+  it('has no corner close button, and closes through its own Cancelar', async () => {
     const user = userEvent.setup();
     renderDialog();
     await user.click(screen.getByRole('button', { name: 'Abrir' }));
 
-    const closers = await screen.findAllByRole('button', { name: 'Fechar' });
-    await user.click(closers[0]!);
+    await screen.findByRole('dialog');
+    expect(screen.queryByRole('button', { name: 'Fechar' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });

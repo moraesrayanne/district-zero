@@ -355,4 +355,46 @@ describe('NumberField', () => {
     expect(field).toHaveAttribute('aria-invalid', 'true');
     expect(await axe(baseElement)).toHaveNoViolations();
   });
+
+  describe('unit, stepper and external error', () => {
+    it('shows the unit after the number and describes the field with it', () => {
+      const { field } = setup({ initial: 3, unit: 'zumbis' });
+
+      expect(screen.getByText('zumbis')).toBeVisible();
+      expect(field).toHaveAccessibleDescription('zumbis');
+    });
+
+    it('steps with the buttons of the stepper, which are out of the tab order', async () => {
+      const { user, field } = setup({ initial: 3, decimals: 0, max: 4 });
+      const up = screen.getByText('▲');
+      const down = screen.getByText('▼');
+
+      expect(up).toHaveAttribute('tabindex', '-1');
+
+      await user.click(up);
+      expect(field).toHaveValue('4');
+
+      await user.click(up);
+      expect(field).toHaveValue('4');
+
+      await user.click(down);
+      expect(field).toHaveValue('3');
+    });
+
+    it('has no stepper with decimals, unless asked', () => {
+      const { unmount } = render(<Harness initial={1.5} decimals={1} />);
+      expect(screen.queryByText('▲')).not.toBeInTheDocument();
+      unmount();
+
+      render(<Harness initial={1.5} decimals={1} stepper />);
+      expect(screen.getByText('▲')).toBeInTheDocument();
+    });
+
+    it('shows the error the form found, and flags the field', () => {
+      const { field } = setup({ initial: 3, error: 'O servidor recusou este valor.' });
+
+      expect(field).toHaveAttribute('aria-invalid', 'true');
+      expect(field).toHaveAccessibleDescription('O servidor recusou este valor.');
+    });
+  });
 });

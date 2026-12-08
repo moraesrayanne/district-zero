@@ -7,6 +7,7 @@ import { axe } from '@/test/axe';
 import { Button } from './button';
 import {
   Drawer,
+  DrawerClose,
   DrawerContent,
   DrawerDescription,
   DrawerFooter,
@@ -28,6 +29,9 @@ function renderDrawer() {
         </DrawerHeader>
         <DrawerFooter>
           <Button>Reiniciar</Button>
+          <DrawerClose asChild>
+            <Button variant="secondary">Cancelar</Button>
+          </DrawerClose>
         </DrawerFooter>
       </DrawerContent>
     </Drawer>,
@@ -63,13 +67,13 @@ describe('Drawer', () => {
     expect(trigger).toHaveFocus();
   });
 
-  it('has a close button in Portuguese and no accessibility violations', async () => {
+  it('has no corner close button, and no accessibility violations', async () => {
     const user = userEvent.setup();
     renderDrawer();
     await user.click(screen.getByRole('button', { name: 'Abrir' }));
     const dialog = await screen.findByRole('dialog');
 
-    expect(screen.getByRole('button', { name: 'Fechar' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Fechar' })).not.toBeInTheDocument();
     // Radix hides the rest of the page from assistive technology while a modal is open (and leaves
     // focus guards behind), which axe flags when the whole body is scanned: scan the modal itself.
     expect(await axe(dialog)).toHaveNoViolations();

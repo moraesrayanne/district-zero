@@ -24,20 +24,22 @@ describe('UI gallery (/dev/ui)', () => {
       .getAllByRole('heading', { level: 2 })
       .map((heading) => heading.textContent);
     expect(sections).toEqual([
+      'Tokens: cor, tipografia, espaço, raio, elevação',
       'Button',
-      'Dialog e Drawer',
+      'StatusBadge',
+      'Banner',
+      'ConfirmDialog e BottomSheet',
+      'Dialog e Drawer (primitivos)',
+      'EmptyState',
+      'NumberField',
       'Select',
       'Switch',
       'Tabs',
       'Tooltip',
       'Toast',
       'Skeleton',
-      'InputOTP',
-      'StatusBadge',
-      'Banner',
-      'ConfirmDialog',
-      'EmptyState',
-      'NumberField',
+      'OtpInput',
+      'Logo e ícones do menu',
     ]);
   });
 

@@ -1,28 +1,36 @@
-import { CircleCheckIcon, InfoIcon, OctagonXIcon, TriangleAlertIcon } from 'lucide-react';
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { toast as sonnerToast, Toaster as Sonner, type ExternalToast } from 'sonner';
 
-// Mount once, at the app root. The tokens reach Sonner through its own CSS variables.
+import { CheckMarkIcon, InfoCircleIcon, ToastErrorIcon } from '../icons';
+
+const TOAST_DURATION_MS = 4500;
+
+// Mount once, at the app root: bottom right, 4.5 s, elevation 1, as in the design.
 function Toaster() {
   return (
     <Sonner
       theme="dark"
       position="bottom-right"
+      duration={TOAST_DURATION_MS}
       containerAriaLabel="Notificações"
       icons={{
-        success: <CircleCheckIcon aria-hidden className="size-4" />,
-        info: <InfoIcon aria-hidden className="size-4" />,
-        warning: <TriangleAlertIcon aria-hidden className="size-4" />,
-        error: <OctagonXIcon aria-hidden className="size-4" />,
+        success: <CheckMarkIcon />,
+        error: <ToastErrorIcon />,
+        info: <InfoCircleIcon size={16} stroke="var(--dz-text-muted)" />,
       }}
-      style={
-        {
-          '--normal-bg': 'var(--popover)',
-          '--normal-text': 'var(--popover-foreground)',
-          '--normal-border': 'var(--border)',
-          '--border-radius': 'var(--radius)',
-        } as CSSProperties
-      }
+      toastOptions={{
+        unstyled: true,
+        classNames: {
+          toast:
+            'flex w-full min-w-[300px] items-start gap-2.5 rounded-md border border-border-strong bg-surface-3 px-3.5 py-3 text-text shadow-1',
+          icon: 'mt-px flex shrink-0',
+          content: 'flex-1',
+          title: 'text-[13.5px] font-semibold',
+          description: 'mt-px text-[12.5px] text-text-muted',
+          actionButton: 'text-[13px] font-medium text-text',
+          closeButton: 'text-text-muted',
+        },
+      }}
     />
   );
 }
@@ -32,7 +40,6 @@ function Toaster() {
 const toast = {
   success: (message: ReactNode, options?: ExternalToast) => sonnerToast.success(message, options),
   info: (message: ReactNode, options?: ExternalToast) => sonnerToast.info(message, options),
-  warning: (message: ReactNode, options?: ExternalToast) => sonnerToast.warning(message, options),
   error: (message: ReactNode, options?: ExternalToast) =>
     sonnerToast.error(<span role="alert">{message}</span>, options),
   dismiss: (id?: string | number) => sonnerToast.dismiss(id),

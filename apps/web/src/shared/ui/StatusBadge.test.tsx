@@ -1,31 +1,57 @@
-import { STATE_TONES } from '@dz/shared';
+import { SERVER_STATUSES } from '@dz/shared';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { axe } from '@/test/axe';
 
 import { StatusBadge } from './StatusBadge';
+import { STATUS_LABELS } from './status-labels';
 
 describe('StatusBadge', () => {
-  it.each(STATE_TONES)('shows the label as visible text and an icon in the %s tone', (tone) => {
-    const { container } = render(<StatusBadge tone={tone} label="Ligado" />);
+  it.each(SERVER_STATUSES)('shows the label as visible text and a mark for %s', (status) => {
+    const { container } = render(<StatusBadge status={status} />);
 
-    expect(screen.getByText('Ligado')).toBeVisible();
+    expect(screen.getByText(STATUS_LABELS[status])).toBeVisible();
     expect(container.querySelector('svg')).toBeInTheDocument();
   });
 
-  it('reads as its label only, since the icon is decoration', () => {
-    const { container } = render(<StatusBadge tone="busy" label="Ligando" />);
+  it('reads as its label only, since the mark is decoration', () => {
+    const { container } = render(<StatusBadge status="starting" />);
 
     expect(container).toHaveTextContent(/^Ligando$/);
     expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
   });
 
-  it('has no accessibility violations in any tone', async () => {
+  it('draws a different shape for each status, so color is never the only cue', () => {
+    const shapes = SERVER_STATUSES.map((status) => {
+      const { container, unmount } = render(<StatusBadge status={status} />);
+      const markup = container.querySelector('svg')?.innerHTML;
+      unmount();
+      return markup;
+    });
+
+    expect(new Set(shapes).size).toBeGreaterThanOrEqual(5);
+  });
+
+  it('draws the lost connection with a dashed outline', () => {
+    render(<StatusBadge status="offline" />);
+
+    expect(screen.getByText('Sem comunicação')).toHaveClass('border-dashed');
+  });
+
+  it('grows the mark with the size', () => {
+    const { container, rerender } = render(<StatusBadge status="on" size="sm" />);
+    expect(container.querySelector('svg')).toHaveAttribute('width', '10');
+
+    rerender(<StatusBadge status="on" size="lg" />);
+    expect(container.querySelector('svg')).toHaveAttribute('width', '12');
+  });
+
+  it('has no accessibility violations in any status', async () => {
     const { container } = render(
       <div>
-        {STATE_TONES.map((tone) => (
-          <StatusBadge key={tone} tone={tone} label={`Estado ${tone}`} />
+        {SERVER_STATUSES.map((status) => (
+          <StatusBadge key={status} status={status} />
         ))}
       </div>,
     );

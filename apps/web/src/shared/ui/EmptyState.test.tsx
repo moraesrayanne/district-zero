@@ -12,10 +12,9 @@ describe('EmptyState', () => {
       <EmptyState
         icon={<InboxIcon />}
         title="Nenhuma atividade ainda"
-        action={<button>Atualizar</button>}
-      >
-        As ações vão aparecer aqui.
-      </EmptyState>,
+        description="As ações vão aparecer aqui."
+        actions={<button>Atualizar</button>}
+      />,
     );
 
     expect(
@@ -36,9 +35,12 @@ describe('EmptyState', () => {
 
   it('has no accessibility violations', async () => {
     const { container } = render(
-      <EmptyState icon={<InboxIcon />} title="Sem mods" action={<button>Instalar</button>}>
-        Instale o primeiro mod.
-      </EmptyState>,
+      <EmptyState
+        icon={<InboxIcon />}
+        title="Sem mods"
+        description="Instale o primeiro mod."
+        actions={<button>Instalar</button>}
+      />,
     );
 
     expect(await axe(container)).toHaveNoViolations();

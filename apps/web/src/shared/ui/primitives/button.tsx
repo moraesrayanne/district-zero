@@ -1,64 +1,71 @@
-import { cva, type VariantProps } from 'class-variance-authority';
-import type { ComponentProps, MouseEvent } from 'react';
+import type { VariantProps } from 'class-variance-authority';
+import type { ComponentProps, MouseEvent, ReactNode } from 'react';
 
 import { cn } from '@/shared/utils/cn';
 
+import { buttonVariants } from './button-variants';
 import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';
-
-const buttonVariants = cva(
-  [
-    'inline-flex shrink-0 items-center justify-center gap-2 rounded-md font-medium whitespace-nowrap',
-    'transition-colors [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*="size-"])]:size-4',
-    'disabled:pointer-events-none disabled:opacity-50',
-    'aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
-  ],
-  {
-    variants: {
-      variant: {
-        primary: 'bg-accent-solid text-accent-solid-fg hover:bg-accent-solid/90',
-        secondary: 'border bg-surface-3 text-text-1 hover:bg-surface-2',
-        destructive: 'bg-state-failed text-accent-solid-fg hover:bg-state-failed/90',
-        ghost: 'text-text-1 hover:bg-surface-3',
-      },
-      size: {
-        sm: 'h-8 px-3 text-sm',
-        md: 'h-10 px-4 text-sm',
-        lg: 'h-12 px-6 text-base',
-        icon: 'size-10',
-      },
-    },
-    defaultVariants: { variant: 'primary', size: 'md' },
-  },
-);
 
 type ButtonProps = ComponentProps<'button'> &
   VariantProps<typeof buttonVariants> & {
+    // Shows the spinner and blocks the click; the label says what is happening ("Salvando").
+    loading?: boolean;
+    iconStart?: ReactNode;
     // Makes the button unavailable but still reachable by keyboard, with the reason in a tooltip.
     disabledReason?: string;
   };
+
+function blockClick(event: MouseEvent<HTMLButtonElement>) {
+  event.preventDefault();
+}
+
+function Spinner() {
+  return (
+    <span
+      aria-hidden
+      className="size-3 animate-dz-spin rounded-full border-2 border-current border-r-transparent motion-reduce:animate-none"
+    />
+  );
+}
 
 function Button({
   className,
   variant,
   size,
   type = 'button',
+  loading = false,
+  iconStart,
   disabledReason,
   onClick,
+  children,
   ...props
 }: ButtonProps) {
   const classes = cn(buttonVariants({ variant, size }), className);
+  const content = (
+    <>
+      {loading ? <Spinner /> : iconStart}
+      {children}
+    </>
+  );
+  const ariaDisabled = props['aria-disabled'] === true || props['aria-disabled'] === 'true';
 
   if (!disabledReason) {
     return (
-      <button data-slot="button" type={type} className={classes} onClick={onClick} {...props} />
+      <button
+        data-slot="button"
+        type={type}
+        className={classes}
+        aria-busy={loading || undefined}
+        {...props}
+        aria-disabled={loading || ariaDisabled || undefined}
+        onClick={loading || ariaDisabled ? blockClick : onClick}
+      >
+        {content}
+      </button>
     );
   }
 
   // Unlike `disabled`, aria-disabled keeps the button focusable so the reason can be reached.
-  function blockClick(event: MouseEvent<HTMLButtonElement>) {
-    event.preventDefault();
-  }
-
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -69,12 +76,14 @@ function Button({
           {...props}
           aria-disabled="true"
           onClick={blockClick}
-        />
+        >
+          {content}
+        </button>
       </TooltipTrigger>
       <TooltipContent>{disabledReason}</TooltipContent>
     </Tooltip>
   );
 }
 
-export { Button, buttonVariants };
+export { Button };
 export type { ButtonProps };
