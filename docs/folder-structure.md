@@ -24,8 +24,10 @@ district-zero/
 ├── deploy/                          como rodar na VPS
 │   ├── compose.yaml                 caddy + api + controller (produção)
 │   ├── compose.local-game.yaml      opcional: jogo real na máquina local (ADR-0010)
+│   ├── compose.sim.yaml             sobreposição com o simulador e o nome dz.localhost (teste do Caddy)
 │   ├── Caddyfile                    HTTPS, cabeçalhos de segurança, proxy da /api
 │   ├── check-compose.mjs            CI: socket do Docker só no controller, controller endurecido
+│   ├── test/                        teste de integração pelo Caddy (Vitest, sem navegador; `yarn test:caddy`)
 │   └── .env.example                 todas as variáveis, só com valores de exemplo
 │
 ├── docs/                            PRD, arquitetura, ADRs, backlog (em pt-BR)

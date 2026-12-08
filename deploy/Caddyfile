@@ -1,19 +1,61 @@
-# Provisional: plain HTTP, no domain. The final one (HTTPS, HSTS, CSP, SSE without
-# buffering) is E11-01.
 {
 	admin off
+
+	# Only TCP 80 and 443 need to be open: no HTTP/3 (UDP 443).
+	servers {
+		protocols h1 h2
+	}
 }
 
-:80 {
-	# try_files runs before reverse_proxy in Caddy's directive order, so without
-	# separate handle blocks it would rewrite unknown /api/* paths to /index.html.
+# The only address the dashboard answers on. Caddy gets and renews the certificate by itself
+# (HTTP-01 on port 80) and redirects HTTP to HTTPS. Names ending in .localhost get a certificate
+# from Caddy's internal authority, with no internet.
+{$DZ_DOMAIN} {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		# not "no-referrer": with it the browser sends "Origin: null" on a POST to our own origin,
+		# and the API would refuse every action.
+		Referrer-Policy "same-origin"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		-Server
+	}
+
+	# The event stream: every event goes out as soon as the API writes it. No encode here, which
+	# would hold the events in the compressor.
+	handle /api/events {
+		reverse_proxy api:3000 {
+			flush_interval -1
+		}
+	}
+
+	# try_files runs before reverse_proxy in Caddy's directive order, so without separate handle
+	# blocks it would rewrite unknown /api/* paths to /index.html.
 	handle /api/* {
+		encode zstd gzip
 		reverse_proxy api:3000
 	}
 
 	handle {
+		encode zstd gzip
 		root * /srv
+
+		# The file names in /assets carry a hash of the content; everything else (index.html and
+		# the client routes that fall back to it) must be asked for again on each visit.
+		@assets path /assets/*
+		@pages not path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		header @pages Cache-Control "no-cache"
+
 		try_files {path} /index.html
 		file_server
 	}
+}
+
+# Only for the container health check, inside the container: the site above answers on its domain
+# only, and over HTTPS.
+http://127.0.0.1:8081 {
+	bind 127.0.0.1
+	respond /health 200
 }

@@ -127,11 +127,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      DZ_HTTP_PORT: '8080'
+      # A name ending in .localhost gets a certificate from Caddy's internal authority, with no internet.
+      DZ_DOMAIN: dz.localhost
       # Throwaway value so the compose file resolves; it protects nothing.
       DZ_CONTROLLER_SECRET: ci-only-ci-only-ci-only-ci-only-ci-only
       # Where the stack is reached in this job: the Origin the API accepts.
-      DZ_PUBLIC_ORIGIN: http://localhost:8080
+      DZ_PUBLIC_ORIGIN: https://dz.localhost
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -221,9 +222,12 @@ jobs:
       - name: Check the stack
         run: |
           set -eu
-          test "$(curl --fail --silent --show-error "http://localhost:$DZ_HTTP_PORT/api/health")" = '{"status":"ok"}'
-          curl --fail --silent --show-error "http://localhost:$DZ_HTTP_PORT/" | grep -q 'id="root"'
-          curl --fail --silent --show-error "http://localhost:$DZ_HTTP_PORT/some/client/route" | grep -q 'id="root"'
+          # The certificate comes from Caddy's own authority, which curl does not know: the details
+          # of the certificate and of the headers are checked by the caddy-integration job.
+          web() { curl --fail --silent --show-error --insecure --resolve "$DZ_DOMAIN:443:127.0.0.1" "https://$DZ_DOMAIN$1"; }
+          test "$(web /api/health)" = '{"status":"ok"}'
+          web / | grep -q 'id="root"'
+          web /some/client/route | grep -q 'id="root"'
           test "$(docker run --rm dz-api id -u)" = 1000
           test "$(docker run --rm dz-controller id -u)" = 1000
           test -z "$(docker compose -f deploy/compose.yaml ps --format '{{.Ports}}' api controller | grep -- '->' || true)"
@@ -360,6 +364,69 @@ jobs:
           docker rm --force district-zero || true
           docker compose -f deploy/compose.yaml down --volumes
 
+  # Goes through Caddy over real HTTPS with the compose running the simulator instead of the
+  # controller and the game, and no browser (ADR-0013): headers, redirect, routes, cache and the
+  # event stream without buffering. It needs ports 80 and 443 of the runner.
+  caddy-integration:
+    name: caddy-integration
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE: docker compose -f deploy/compose.yaml -f deploy/compose.sim.yaml
+      DZ_DOMAIN: dz.localhost
+      DZ_PUBLIC_ORIGIN: https://dz.localhost
+      # Throwaway value so the compose file resolves; it protects nothing.
+      DZ_CONTROLLER_SECRET: ci-only-ci-only-ci-only-ci-only-ci-only
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - run: yarn install --immutable
+      # A random key per run, made here: nothing key-like is written in the repository.
+      - name: Make a throwaway TOTP key
+        run: echo "DZ_TOTP_KEY=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+      # The compose file asks for it even though only the services the test needs are started.
+      - name: Read the group of the Docker socket
+        run: echo "DZ_DOCKER_GID=$(stat -c %g /var/run/docker.sock)" >> "$GITHUB_ENV"
+      # Same image names and cache scopes as the docker job, so `up --no-build` uses these images.
+      - name: Build the web image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: false
+          load: true
+          tags: dz-web
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+      - name: Build the api image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          push: false
+          load: true
+          tags: dz-api
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+      # Only Caddy and the API (its dependency): the controller and the Docker socket stay out.
+      - name: Start Caddy and the API with the simulator
+        run: $COMPOSE up --detach --no-build --wait --wait-timeout 90 caddy
+      - run: yarn test:caddy
+      - name: Show the container logs
+        if: failure()
+        run: $COMPOSE logs
+      - name: Stop the stack
+        if: always()
+        run: $COMPOSE down --volumes
+
   # Runs the controller against the Docker of the runner, with throwaway busybox containers
   # (ADR-0010). It does not use the repository secrets.
   controller-docker:
@@ -390,7 +457,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, pr-title, gitleaks, quality, docker, controller-docker]
+    needs: [changes, pr-title, gitleaks, quality, docker, caddy-integration, controller-docker]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

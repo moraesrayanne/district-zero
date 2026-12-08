@@ -87,8 +87,8 @@ sozinho (sem sobrescrever nada que já exista) para a autoverificação das past
 ### Rodar com Docker (opcional)
 
 Para ver as três imagens (Caddy com o front-end, API e controller) funcionando juntas, como na
-publicação, é preciso o **Docker** (no Windows, o Docker Desktop). O compose é provisório: só HTTP,
-sem domínio. O controller é o único contêiner com o socket do Docker; sem o contêiner do jogo, ele
+publicação, é preciso o **Docker** (no Windows, o Docker Desktop). O compose ainda é provisório (sem
+os volumes do jogo), mas o Caddy já é o final: só HTTPS, no nome de `DZ_DOMAIN`. O controller é o único contêiner com o socket do Docker; sem o contêiner do jogo, ele
 sobe normalmente e responde `404 CONTAINER_NOT_FOUND`.
 
 ```powershell
@@ -107,10 +107,25 @@ certo o controller não alcança o Docker. Depois, suba tudo:
 docker compose -f deploy/compose.yaml up --build
 ```
 
-Com a porta padrão do `.env.example`, abra `http://localhost:8080` (a página provisória) e confira
-`http://localhost:8080/api/health`, que responde `{"status":"ok"}`. Só o Caddy publica uma porta no
-seu computador; para mudá-la, edite `DZ_HTTP_PORT` em `deploy/.env`. Para parar, use `Ctrl+C` e
-depois `docker compose -f deploy/compose.yaml down`.
+Com o `DZ_DOMAIN` do `.env.example`, abra `https://dz.localhost` (a página provisória) e confira
+`https://dz.localhost/api/health`, que responde `{"status":"ok"}`. O certificado vem da autoridade
+interna do Caddy, que o navegador não conhece: aceite o aviso. Só o Caddy publica portas no seu
+computador, a 80 (redireciona para HTTPS) e a 443, que precisam estar livres. `http://dz.localhost`
+leva para o HTTPS. Para parar, use `Ctrl+C` e depois `docker compose -f deploy/compose.yaml down`.
+
+Para conferir o que o Caddy faz (cabeçalhos de segurança, eventos sem atraso, redirecionamento), há
+um teste de integração que usa o simulador no lugar do controller e do jogo. Ele não roda no
+`yarn test`, porque precisa do compose no ar:
+
+```powershell
+docker compose -f deploy/compose.yaml -f deploy/compose.sim.yaml up --build --wait caddy
+yarn test:caddy
+docker compose -f deploy/compose.yaml -f deploy/compose.sim.yaml down --volumes
+```
+
+O `deploy/.env` precisa ter `DZ_DOMAIN=dz.localhost` e `DZ_PUBLIC_ORIGIN=https://dz.localhost`
+(como no `.env.example`). O teste leva cerca de 40 segundos, porque espera dois sinais de vida
+(`heartbeat`) de 15 s do fluxo de eventos.
 
 ## Scripts
 
