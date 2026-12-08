@@ -377,12 +377,11 @@ Qualquer outra operação é recusada. A API se autentica no controller com um s
 
 Pastas do servidor de jogo que a API enxerga:
 
-| Caminho                                  | Acesso            | Uso                                                                                                                                |
-| ---------------------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `zomboid/Server`                         | Leitura e escrita | `district.ini` e `SandboxVars.lua`                                                                                                 |
-| `zomboid/Logs`                           | Leitura           | Entrada e saída de jogadores                                                                                                       |
-| `game/steamapps/workshop/content/108600` | Leitura           | `mod.info` e mapas dos mods                                                                                                        |
-| `game/steamapps`                         | Leitura           | Versão instalada do jogo (`appmanifest_380870.acf`). A pasta inteira é montada porque o SteamCMD substitui o arquivo ao atualizar. |
+| Caminho          | Acesso            | Uso                                                                                                                                                                                                                                                                                |
+| ---------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `zomboid/Server` | Leitura e escrita | `district.ini` e `SandboxVars.lua`                                                                                                                                                                                                                                                 |
+| `zomboid/Logs`   | Leitura           | Entrada e saída de jogadores                                                                                                                                                                                                                                                       |
+| `game/steamapps` | Leitura           | Versão instalada do jogo (`appmanifest_380870.acf`) e conteúdo da Workshop (`workshop/content/108600`: `mod.info` e mapas dos mods). A pasta inteira é montada porque o SteamCMD substitui o arquivo ao atualizar; a Workshop não tem montagem própria, porque o acesso é o mesmo. |
 
 A pasta `zomboid/` inteira, que inclui os saves e o banco de contas do jogo, **nunca** é montada.
 
