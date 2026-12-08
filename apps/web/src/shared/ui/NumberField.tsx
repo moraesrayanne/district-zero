@@ -1,4 +1,3 @@
-import { CircleAlertIcon } from 'lucide-react';
 import {
   useId,
   useState,
@@ -9,6 +8,7 @@ import {
 } from 'react';
 
 import { cn } from '@/shared/utils/cn';
+import { ErrorMarkIcon } from './icons';
 import {
   addExact,
   clamp,
@@ -33,6 +33,12 @@ type NumberFieldProps = Omit<
   step?: number;
   decimals?: number;
   grouping?: boolean;
+  // The unit sits inside the field, after the number ("zumbis", "min", "×").
+  unit?: string;
+  // An error the form found (the server refused the value, say), shown in place of the field's own.
+  error?: string;
+  // The ▲▼ buttons for the mouse. They default to on for whole numbers and off for decimals.
+  stepper?: boolean;
 };
 
 interface Evaluation {
@@ -60,6 +66,9 @@ function NumberField({
   step = 1,
   decimals = 0,
   grouping = false,
+  unit,
+  error: externalError,
+  stepper = decimals === 0,
   className,
   disabled,
   readOnly,
@@ -67,6 +76,7 @@ function NumberField({
   ...props
 }: NumberFieldProps) {
   const errorId = useId();
+  const unitId = useId();
   const current = value ?? null;
   const format = (number: number | null) => formatDecimalInput(number, decimals, grouping);
   const formatBound = (bound: number) => formatDecimalInput(bound, countDecimals(bound), grouping);
@@ -153,41 +163,93 @@ function NumberField({
     commit(clamp(next, min, max));
   }
 
-  const invalid = error !== null;
-  const describedIds = [invalid ? errorId : undefined, describedBy].filter(Boolean).join(' ');
+  const shownError = externalError ?? error;
+  const invalid = shownError !== null;
+  const describedIds = [invalid ? errorId : undefined, unit ? unitId : undefined, describedBy]
+    .filter(Boolean)
+    .join(' ');
+  const cannotEdit = disabled || readOnly;
 
   return (
-    <div className="grid w-full gap-1">
-      <input
-        data-slot="number-field"
-        type="text"
-        inputMode="decimal"
-        role="spinbutton"
-        autoComplete="off"
-        spellCheck={false}
-        value={text}
-        disabled={disabled}
-        readOnly={readOnly}
-        aria-valuemin={min}
-        aria-valuemax={max}
-        aria-valuenow={invalid ? undefined : (current ?? undefined)}
-        aria-valuetext={invalid || current === null ? undefined : format(current)}
+    <div className="w-full">
+      <div
         aria-invalid={invalid || undefined}
-        aria-describedby={describedIds || undefined}
         className={cn(
-          'h-10 w-full rounded-md border bg-surface-1 px-3 text-text-1 tabular-nums',
-          'placeholder:text-text-3 disabled:cursor-not-allowed disabled:opacity-50',
-          'aria-invalid:border-state-failed',
+          'flex overflow-hidden rounded-[8px] border border-border-strong bg-surface-1 transition-colors',
+          'focus-within:border-text focus-within:shadow-field-focus',
+          'aria-invalid:border-danger',
+          cannotEdit && 'text-text-subtle',
           className,
         )}
-        onChange={handleChange}
-        onKeyDown={handleKeyDown}
-        onBlur={handleBlur}
-        {...props}
-      />
-      <p id={errorId} role="status" className="flex items-start gap-1.5 text-sm text-state-failed">
-        {invalid && <CircleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0" />}
-        {error}
+      >
+        <input
+          data-slot="number-field"
+          type="text"
+          inputMode="decimal"
+          role="spinbutton"
+          autoComplete="off"
+          spellCheck={false}
+          value={text}
+          disabled={disabled}
+          readOnly={readOnly}
+          aria-valuemin={min}
+          aria-valuemax={max}
+          aria-valuenow={invalid ? undefined : (current ?? undefined)}
+          aria-valuetext={invalid || current === null ? undefined : format(current)}
+          aria-invalid={invalid || undefined}
+          aria-describedby={describedIds || undefined}
+          className="min-w-0 flex-1 bg-transparent px-3 py-[9px] font-mono text-sm font-medium tabular-nums outline-none placeholder:text-text-subtle focus-visible:shadow-none disabled:cursor-not-allowed"
+          onChange={handleChange}
+          onKeyDown={handleKeyDown}
+          onBlur={handleBlur}
+          {...props}
+        />
+        {unit && (
+          <span
+            id={unitId}
+            className="border-l border-border-strong px-2.5 py-[9px] text-[13px] text-text-muted"
+          >
+            {unit}
+          </span>
+        )}
+        {stepper && !cannotEdit && (
+          <span
+            aria-hidden
+            className="flex flex-col border-l border-border-strong text-[9px] text-text-muted"
+          >
+            <button
+              type="button"
+              tabIndex={-1}
+              className="grid flex-1 place-items-center px-2 hover:bg-surface-3"
+              onClick={() => {
+                commit(clamp(addExact(current ?? 0, step), min, max));
+              }}
+            >
+              ▲
+            </button>
+            <button
+              type="button"
+              tabIndex={-1}
+              className="grid flex-1 place-items-center border-t border-border-strong px-2 hover:bg-surface-3"
+              onClick={() => {
+                commit(clamp(addExact(current ?? 0, -step), min, max));
+              }}
+            >
+              ▼
+            </button>
+          </span>
+        )}
+      </div>
+      <p
+        id={errorId}
+        role="status"
+        className={cn(
+          'flex items-center gap-1.5 text-[12.5px] font-medium text-state-fault-fg',
+          invalid && 'mt-1.5',
+        )}
+      >
+        {invalid && <ErrorMarkIcon size={13} />}
+        {shownError}
       </p>
     </div>
   );

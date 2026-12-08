@@ -75,4 +75,26 @@ describe('Select', () => {
     // Radix hides the rest of the page while the list is open, which axe flags on the whole body.
     expect(await axe(listbox)).toHaveNoViolations();
   });
+
+  it('marks the option the game ships with as padrão', async () => {
+    const user = userEvent.setup();
+    render(
+      <Select>
+        <SelectTrigger aria-label="Dificuldade">
+          <SelectValue placeholder="Escolha" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="easy">Fácil</SelectItem>
+          <SelectItem value="normal" isDefault>
+            Normal
+          </SelectItem>
+        </SelectContent>
+      </Select>,
+    );
+
+    await user.click(screen.getByRole('combobox', { name: 'Dificuldade' }));
+
+    expect(await screen.findByRole('option', { name: /Normal/ })).toHaveTextContent('padrão');
+    expect(screen.getByRole('option', { name: 'Fácil' })).not.toHaveTextContent('padrão');
+  });
 });

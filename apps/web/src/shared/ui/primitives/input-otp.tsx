@@ -14,7 +14,11 @@ function InputOTP({ className, containerClassName, ...props }: ComponentProps<ty
       pattern={REGEXP_ONLY_DIGITS}
       inputMode="numeric"
       autoComplete="one-time-code"
-      containerClassName={cn('flex items-center gap-2 has-disabled:opacity-50', containerClassName)}
+      containerClassName={cn(
+        'w-full has-disabled:opacity-60',
+        'has-[input[aria-invalid=true]]:[&_[data-slot=input-otp-slot]]:border-danger',
+        containerClassName,
+      )}
       className={cn('disabled:cursor-not-allowed', className)}
       {...props}
     />
@@ -23,7 +27,11 @@ function InputOTP({ className, containerClassName, ...props }: ComponentProps<ty
 
 function InputOTPGroup({ className, ...props }: ComponentProps<'div'>) {
   return (
-    <div data-slot="input-otp-group" className={cn('flex items-center', className)} {...props} />
+    <div
+      data-slot="input-otp-group"
+      className={cn('grid w-full grid-cols-6 gap-2', className)}
+      {...props}
+    />
   );
 }
 
@@ -35,8 +43,8 @@ function InputOTPSlot({ index, className, ...props }: ComponentProps<'div'> & { 
       data-slot="input-otp-slot"
       data-active={isActive}
       className={cn(
-        'relative flex h-12 w-10 items-center justify-center border-y border-r bg-surface-1 font-mono text-lg text-text-1 first:rounded-l-md first:border-l last:rounded-r-md',
-        'data-[active=true]:z-10 data-[active=true]:ring-2 data-[active=true]:ring-focus',
+        'relative flex h-[54px] items-center justify-center rounded-[9px] border border-border-strong bg-surface-1 font-mono text-[22px] font-medium text-text',
+        'data-[active=true]:border-text data-[active=true]:shadow-field-focus',
         className,
       )}
       {...props}
@@ -44,7 +52,7 @@ function InputOTPSlot({ index, className, ...props }: ComponentProps<'div'> & { 
       {char}
       {hasFakeCaret && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <div className="h-5 w-px animate-caret-blink bg-text-1 motion-reduce:animate-none" />
+          <div className="h-[22px] w-[1.5px] animate-caret-blink bg-text motion-reduce:animate-none" />
         </div>
       )}
     </div>

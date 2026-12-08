@@ -1,7 +1,7 @@
 import { useMatches } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
-import { PageTitle } from '@/shared/ui/PageTitle';
+import { PageHeader } from './PageHeader';
 
 // Stand-in until the feature epic of each route fills it in.
 export function PlaceholderScreen({ children }: { children: ReactNode }) {
@@ -9,8 +9,8 @@ export function PlaceholderScreen({ children }: { children: ReactNode }) {
 
   return (
     <>
-      <PageTitle>{title}</PageTitle>
-      <p className="text-text-2">{children}</p>
+      <PageHeader title={title} />
+      <p className="text-sm text-text-muted">{children}</p>
     </>
   );
 }

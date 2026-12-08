@@ -12,7 +12,9 @@ import { renderApp } from '@/test/render-app';
 import type { SessionSource } from './session';
 
 const NOTICE = 'Esta área só está disponível no computador';
-const noSession: SessionSource = { get: () => Promise.resolve(null) };
+const PAINEL = 'Boas-vindas, sobrevivente.';
+const signOut = () => Promise.resolve();
+const noSession: SessionSource = { get: () => Promise.resolve(null), signOut };
 
 beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network down')));
@@ -38,24 +40,23 @@ describe('DesktopOnlyNotice', () => {
     expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
   });
 
-  it('keeps the menu, so the way back to the Painel exists', async () => {
+  it('has a way back to the Painel', async () => {
     const user = userEvent.setup();
     installMatchMedia(375);
     await renderApp('/mods');
     await screen.findByRole('heading', { level: 1, name: NOTICE });
 
-    expect(screen.getByRole('navigation', { name: 'Principal' })).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Ir para o Painel' }));
 
-    await user.click(screen.getByRole('link', { name: 'Voltar ao Painel' }));
-
-    expect(await screen.findByRole('heading', { level: 1, name: 'Painel' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: PAINEL })).toBeInTheDocument();
   });
 
   it('does not show the notice on the Painel', async () => {
     installMatchMedia(375);
     await renderApp('/');
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Painel' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: PAINEL })).toBeInTheDocument();
+    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
   });
 
   it('swaps with the screen when the phone is rotated, without reloading', async () => {
@@ -80,21 +81,17 @@ describe('DesktopOnlyNotice', () => {
   });
 });
 
-describe('mobile menu', () => {
-  it('has no desktop-only items', async () => {
+describe('menu', () => {
+  it('has no side menu on a phone, only the account button', async () => {
     installMatchMedia(375);
     await renderApp('/');
+    await screen.findByRole('heading', { level: 1, name: PAINEL });
 
-    const nav = screen.getByRole('navigation', { name: 'Principal' });
-
-    expect(
-      within(nav)
-        .getAllByRole('link')
-        .map((link) => link.textContent),
-    ).toEqual(['Painel']);
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Conta de admin' })).toBeInTheDocument();
   });
 
-  it('has every item on a computer', async () => {
+  it('has the areas of the MVP and the account on a computer', async () => {
     await renderApp('/');
 
     const nav = screen.getByRole('navigation', { name: 'Principal' });
@@ -103,7 +100,8 @@ describe('mobile menu', () => {
       within(nav)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Painel', 'Mods', 'Atividade', 'Conta']);
+    ).toEqual(['Painel', 'Mods', 'Mundo', 'Atividade']);
+    expect(screen.getByRole('link', { name: /Conta e 2FA/ })).toHaveAttribute('href', '/account');
   });
 });
 
@@ -129,7 +127,9 @@ describe('requireSession', () => {
   });
 
   it('lets the person in when there is a session', async () => {
-    await renderApp('/mods', { session: { get: () => Promise.resolve({ username: 'teste' }) } });
+    await renderApp('/mods', {
+      session: { get: () => Promise.resolve({ username: 'teste' }), signOut },
+    });
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Mods' })).toBeInTheDocument();
   });
@@ -169,7 +169,7 @@ describe('requireSession', () => {
 
   it('goes back to where the person was once the session exists', async () => {
     let session: Awaited<ReturnType<SessionSource['get']>> = null;
-    const source: SessionSource = { get: () => Promise.resolve(session) };
+    const source: SessionSource = { get: () => Promise.resolve(session), signOut };
     const { router } = await renderApp('/mods', { session: source });
     await screen.findByRole('heading', { level: 1, name: 'Entrar' });
 

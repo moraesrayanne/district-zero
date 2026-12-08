@@ -3,36 +3,44 @@ import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '@/shared/utils/cn';
 
 type EmptyStateProps = Omit<ComponentProps<'div'>, 'title'> & {
-  icon: ReactNode;
+  icon?: ReactNode;
   title: string;
-  action?: ReactNode;
+  description?: ReactNode;
+  actions?: ReactNode;
   headingAs?: 'h2' | 'h3' | 'h4';
 };
 
 function EmptyState({
   icon,
   title,
-  action,
+  description,
+  actions,
   headingAs: Heading = 'h2',
   className,
-  children,
   ...props
 }: EmptyStateProps) {
   return (
     <div
       data-slot="empty-state"
       className={cn(
-        'flex flex-col items-center gap-3 rounded-lg border border-dashed p-8 text-center',
+        'flex flex-col items-start gap-2.5 rounded-lg border border-dashed border-border-strong p-10',
         className,
       )}
       {...props}
     >
-      <span aria-hidden className="text-text-3 [&_svg]:size-10">
-        {icon}
-      </span>
-      <Heading className="text-lg font-semibold text-text-1">{title}</Heading>
-      {children && <p className="max-w-prose text-sm text-text-2">{children}</p>}
-      {action && <div className="mt-1 flex flex-wrap justify-center gap-2">{action}</div>}
+      {icon && (
+        <span
+          aria-hidden
+          className="grid size-11 place-items-center rounded-lg border border-border-strong bg-surface-2 text-text-soft [&_svg]:size-5"
+        >
+          {icon}
+        </span>
+      )}
+      <Heading className="text-[17px] font-semibold">{title}</Heading>
+      {description && (
+        <p className="max-w-[560px] text-sm leading-[1.55] text-text-muted">{description}</p>
+      )}
+      {actions && <div className="mt-1 flex flex-wrap gap-2">{actions}</div>}
     </div>
   );
 }

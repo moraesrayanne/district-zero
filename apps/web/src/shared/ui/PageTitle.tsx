@@ -1,9 +1,17 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
+
+import { cn } from '@/shared/utils/cn';
+
+type PageTitleProps = Omit<ComponentProps<'h1'>, 'children'> & { children: ReactNode };
 
 // tabIndex -1 lets the app move focus here after a navigation.
-export function PageTitle({ children }: { children: ReactNode }) {
+export function PageTitle({ className, children, ...props }: PageTitleProps) {
   return (
-    <h1 tabIndex={-1} className="text-2xl font-semibold outline-none">
+    <h1
+      tabIndex={-1}
+      className={cn('text-[22px] font-semibold tracking-[-0.02em] outline-none', className)}
+      {...props}
+    >
       {children}
     </h1>
   );

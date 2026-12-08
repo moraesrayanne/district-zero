@@ -203,21 +203,23 @@ describe.each([
     expect(screen.getByRole('dialog')).toHaveAccessibleDescription('Outra pessoa já desligou.');
   });
 
-  it('uses the destructive style only for a destructive tone', async () => {
+  it('uses the solid red style only for the danger tone', async () => {
     useScreen();
     const user = userEvent.setup();
     const { unmount } = render(
       <ConfirmDialog
         open
         onOpenChange={() => undefined}
-        tone="destructive"
+        tone="danger"
         title="Excluir?"
         description="Não dá para desfazer."
         confirmLabel="Excluir"
         onConfirm={() => undefined}
       />,
     );
-    expect(await screen.findByRole('button', { name: 'Excluir' })).toHaveClass('bg-state-failed');
+    expect(await screen.findByRole('button', { name: 'Excluir' })).toHaveClass(
+      'text-danger-solid-fg',
+    );
     unmount();
     void user;
 
@@ -231,7 +233,7 @@ describe.each([
         onConfirm={() => undefined}
       />,
     );
-    expect(await screen.findByRole('button', { name: 'Ligar' })).toHaveClass('bg-accent-solid');
+    expect(await screen.findByRole('button', { name: 'Ligar' })).toHaveClass('bg-primary');
   });
 
   it('has no accessibility violations', async () => {

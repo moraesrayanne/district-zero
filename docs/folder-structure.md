@@ -195,8 +195,8 @@ apps/web/src/
 │   ├── providers.tsx               TanStack Query, roteador, toasts
 │   ├── query-client.ts             o QueryClient da aplicação
 │   ├── router.tsx                  cria o roteador a partir de routeTree.gen.ts (gerado, no Git)
-│   ├── layout/                     AppShell, SideNav, barra de ações, área dos alertas, telas de erro
-│   ├── provisional/                peças temporárias da tela inicial (estado da API, prévia dos tokens)
+│   ├── layout/                     AppShell, SideNav (computador), MobileHeader e AccountSheet (celular), PageHeader, área dos alertas, telas de erro
+│   ├── provisional/                peça temporária da tela inicial (estado da API)
 │   └── guards/                     exige login; DesktopOnlyNotice no celular
 │
 ├── routes/                         rotas finas: só montam a tela com as features
@@ -230,7 +230,10 @@ apps/web/src/
 │
 ├── shared/
 │   ├── ui/
-│   │   ├── theme.css               tokens --dz-* do design + ligação com o Tailwind
+│   │   ├── theme.css               tokens --dz-* do design (seção 1 do Specs) + ligação com o Tailwind
+│   │   ├── fonts.css               Geist e Geist Mono servidas pelo próprio painel
+│   │   ├── tokens.ts               o objeto `tokens` do Specs, para o que não é CSS
+│   │   ├── icons.tsx               logo, ícones do menu e marcas de estado do design
 │   │   ├── primitives/             componentes do shadcn (Button, Dialog, Select, Drawer…)
 │   │   └── StatusBadge.tsx, Banner.tsx, NumberField.tsx…   componentes usados em várias telas
 │   ├── api/

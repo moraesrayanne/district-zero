@@ -31,7 +31,7 @@ describe('renderWithProviders', () => {
   });
 
   it('passes the session to the router context', async () => {
-    const session = { get: () => Promise.resolve(null) };
+    const session = { get: () => Promise.resolve(null), signOut: () => Promise.resolve() };
 
     const { router } = await renderWithProviders(<Probe />, { session });
 

@@ -1,88 +1,79 @@
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { axe } from '@/test/axe';
 
-import { Banner } from './Banner';
-import { BANNER_SEVERITIES } from './banner-severity';
+import { Banner, type BannerTone } from './Banner';
+
+const TONES: BannerTone[] = ['danger', 'pending', 'neutral', 'conflict'];
 
 describe('Banner', () => {
-  it.each(BANNER_SEVERITIES)(
-    'shows an icon, the title and the text in the %s severity',
-    (severity) => {
-      const { container } = render(
-        <Banner severity={severity} title="Falha do backup">
-          O backup das 03:00 não terminou.
-        </Banner>,
-      );
+  it.each(TONES)('shows an icon, the title and the description in the %s tone', (tone) => {
+    const { container } = render(
+      <Banner tone={tone} title="Falha do backup" description="O backup das 03:00 não terminou." />,
+    );
 
-      expect(screen.getByText('Falha do backup')).toBeVisible();
-      expect(screen.getByText('O backup das 03:00 não terminou.')).toBeVisible();
-      expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
-    },
-  );
-
-  it('names the severity for a screen reader, since the icon is hidden', () => {
-    render(<Banner severity="warning" title="Pendências não aplicadas" />);
-
-    expect(screen.getByRole('status')).toHaveTextContent('Aviso: Pendências não aplicadas');
+    expect(screen.getByText('Falha do backup')).toBeVisible();
+    expect(screen.getByText('O backup das 03:00 não terminou.')).toBeVisible();
+    expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
   });
 
-  it('announces an error with role alert', () => {
-    render(<Banner severity="error" title="Falha do backup" />);
+  it('announces only the danger tone at once', () => {
+    const { rerender } = render(<Banner tone="danger" title="Falha do backup" />);
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Erro: Falha do backup');
+    expect(screen.getByRole('alert')).toHaveTextContent('Falha do backup');
+
+    for (const tone of TONES.filter((item) => item !== 'danger')) {
+      rerender(<Banner tone={tone} title="Aviso" />);
+
+      expect(screen.getByRole('status')).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    }
   });
 
-  it('does not interrupt for an error that was already there', () => {
-    render(<Banner severity="error" title="Falha do backup" announce={false} />);
+  it('does not interrupt for a danger that was already there', () => {
+    render(<Banner tone="danger" title="Falha do backup" announce={false} />);
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toBeInTheDocument();
   });
 
-  it.each(['info', 'warning'] as const)('uses role status for %s', (severity) => {
-    render(<Banner severity={severity} title="Aviso" />);
-
-    expect(screen.getByRole('status')).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  });
-
-  it('renders the action and the dismiss button only when given', async () => {
-    const user = userEvent.setup();
-    const onDismiss = vi.fn();
-    const { rerender } = render(<Banner severity="info" title="Nova versão do jogo" />);
+  it('renders the actions only when given', () => {
+    const { rerender } = render(<Banner tone="pending" title="Nova versão do jogo" />);
 
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
 
     rerender(
       <Banner
-        severity="info"
+        tone="pending"
         title="Nova versão do jogo"
-        action={<a href="#detalhes">Ver detalhes</a>}
-        onDismiss={onDismiss}
+        actions={<a href="#detalhes">Ver detalhes</a>}
       />,
     );
 
     expect(screen.getByRole('link', { name: 'Ver detalhes' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Dispensar aviso' }));
-    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets a notice replace the icon of its tone', () => {
+    const { container } = render(
+      <Banner tone="neutral" title="Sem comunicação" icon={<svg data-testid="custom" />} />,
+    );
+
+    expect(screen.getByTestId('custom')).toBeInTheDocument();
+    expect(container.querySelectorAll('svg')).toHaveLength(1);
   });
 
   it('has no accessibility violations', async () => {
     const { container } = render(
       <div>
-        {BANNER_SEVERITIES.map((severity) => (
+        {TONES.map((tone) => (
           <Banner
-            key={severity}
-            severity={severity}
+            key={tone}
+            tone={tone}
             title="Título"
-            action={<a href="#detalhes">Ver detalhes</a>}
-            onDismiss={() => undefined}
-          >
-            Texto de apoio.
-          </Banner>
+            description="Texto de apoio."
+            actions={<a href="#detalhes">Ver detalhes</a>}
+          />
         ))}
       </div>,
     );

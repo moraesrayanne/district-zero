@@ -1,8 +1,9 @@
-import { CheckIcon, ChevronDownIcon } from 'lucide-react';
 import { Select as SelectPrimitive } from 'radix-ui';
 import type { ComponentProps } from 'react';
 
 import { cn } from '@/shared/utils/cn';
+
+import { ChevronDownIcon } from '../icons';
 
 function Select(props: ComponentProps<typeof SelectPrimitive.Root>) {
   return <SelectPrimitive.Root data-slot="select" {...props} />;
@@ -25,9 +26,9 @@ function SelectTrigger({
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
       className={cn(
-        'flex h-10 w-full items-center justify-between gap-2 rounded-md border bg-surface-1 px-3 text-sm text-text-1 whitespace-nowrap',
-        'data-[placeholder]:text-text-2 aria-invalid:border-state-failed',
-        'disabled:cursor-not-allowed disabled:opacity-50',
+        'flex w-full items-center justify-between gap-2 rounded-[8px] border border-border-strong bg-surface-1 px-3 py-[9px] text-left text-sm whitespace-nowrap text-text transition-colors',
+        'data-[placeholder]:text-text-muted data-[state=open]:border-text aria-invalid:border-danger',
+        'unavailable:cursor-not-allowed unavailable:text-text-subtle',
         '*:data-[slot=select-value]:truncate',
         className,
       )}
@@ -35,7 +36,7 @@ function SelectTrigger({
     >
       {children}
       <SelectPrimitive.Icon asChild>
-        <ChevronDownIcon aria-hidden className="size-4 shrink-0 text-text-2" />
+        <ChevronDownIcon className="shrink-0 text-text-muted" />
       </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>
   );
@@ -53,7 +54,7 @@ function SelectContent({
         data-slot="select-content"
         position={position}
         className={cn(
-          'relative z-50 max-h-(--radix-select-content-available-height) min-w-32 overflow-x-hidden overflow-y-auto rounded-md border bg-popover text-popover-foreground shadow-md',
+          'relative z-50 max-h-(--radix-select-content-available-height) min-w-32 overflow-x-hidden overflow-y-auto rounded-[8px] border border-border-strong bg-surface-3 text-[13.5px] text-text shadow-1',
           position === 'popper' &&
             'w-(--radix-select-trigger-width) data-[side=bottom]:translate-y-1',
           className,
@@ -70,33 +71,34 @@ function SelectLabel({ className, ...props }: ComponentProps<typeof SelectPrimit
   return (
     <SelectPrimitive.Label
       data-slot="select-label"
-      className={cn('px-2 py-1.5 text-xs text-text-2', className)}
+      className={cn('px-[9px] py-1.5 text-xs text-text-muted', className)}
       {...props}
     />
   );
 }
 
+// `isDefault` marks the option the game ships with ("padrão"), as the Specs asks.
 function SelectItem({
   className,
   children,
+  isDefault = false,
   ...props
-}: ComponentProps<typeof SelectPrimitive.Item>) {
+}: ComponentProps<typeof SelectPrimitive.Item> & { isDefault?: boolean }) {
   return (
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        'relative flex w-full cursor-default items-center rounded-sm py-2 pr-8 pl-2 text-sm outline-none select-none',
-        'data-[highlighted]:bg-surface-3 data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+        'relative flex w-full cursor-default items-center justify-between gap-3 rounded-[5px] px-[9px] py-[7px] outline-none select-none',
+        'data-[highlighted]:bg-border data-[disabled]:pointer-events-none data-[disabled]:text-text-subtle',
         className,
       )}
       {...props}
     >
-      <span className="absolute right-2 flex size-4 items-center justify-center">
-        <SelectPrimitive.ItemIndicator>
-          <CheckIcon aria-hidden className="size-4" />
-        </SelectPrimitive.ItemIndicator>
-      </span>
       <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
+      <span className="flex items-center gap-2">
+        {isDefault && <span className="text-[11.5px] text-text-muted">padrão</span>}
+        <SelectPrimitive.ItemIndicator aria-hidden>✓</SelectPrimitive.ItemIndicator>
+      </span>
     </SelectPrimitive.Item>
   );
 }

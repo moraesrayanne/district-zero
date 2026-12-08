@@ -1,10 +1,8 @@
-import '@fontsource-variable/geist';
-import '@fontsource-variable/geist-mono';
-
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { Providers } from './app/providers';
+import './shared/ui/fonts.css';
 import './shared/ui/theme.css';
 
 const container = document.getElementById('root');

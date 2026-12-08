@@ -1,10 +1,7 @@
-import { XIcon } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import type { ComponentProps } from 'react';
 
 import { cn } from '@/shared/utils/cn';
-
-import { Button } from './button';
 
 function Dialog(props: ComponentProps<typeof DialogPrimitive.Root>) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;
@@ -22,43 +19,31 @@ function DialogOverlay({ className, ...props }: ComponentProps<typeof DialogPrim
   return (
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
-      className={cn('fixed inset-0 z-50 bg-surface-0/80', className)}
+      className={cn('fixed inset-0 z-50 animate-dz-fade bg-overlay', className)}
       {...props}
     />
   );
 }
 
-function DialogCloseButton() {
-  return (
-    <DialogPrimitive.Close
-      data-slot="dialog-close-button"
-      className="absolute top-3 right-3 inline-flex size-8 items-center justify-center rounded-md text-text-2 transition-colors hover:bg-surface-3 hover:text-text-1"
-    >
-      <XIcon aria-hidden className="size-4" />
-      <span className="sr-only">Fechar</span>
-    </DialogPrimitive.Close>
-  );
-}
-
+// 480 px wide, 150 px from the top, as in DZ Painel. The only way out is the footer's Cancel and
+// Esc: the design has no close button on modals.
 function DialogContent({
   className,
   children,
-  showCloseButton = true,
   ...props
-}: ComponentProps<typeof DialogPrimitive.Content> & { showCloseButton?: boolean }) {
+}: ComponentProps<typeof DialogPrimitive.Content>) {
   return (
     <DialogPrimitive.Portal>
       <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          'fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl border bg-surface-2 p-6 text-text-1 shadow-lg outline-none',
+          'fixed top-[150px] left-1/2 z-50 max-h-[calc(100dvh-166px)] w-[480px] max-w-[calc(100%-2rem)] -translate-x-1/2 animate-dz-in overflow-y-auto rounded-[14px] border border-border-strong bg-surface-2 text-text shadow-2 outline-none motion-reduce:animate-dz-fade',
           className,
         )}
         {...props}
       >
         {children}
-        {showCloseButton && <DialogCloseButton />}
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
   );
@@ -68,31 +53,22 @@ function DialogHeader({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn('flex flex-col gap-2 pr-8 text-left', className)}
+      className={cn('px-[22px] pt-5 pb-1 text-left', className)}
       {...props}
     />
   );
 }
 
-function DialogFooter({
-  className,
-  showCloseButton = false,
-  children,
-  ...props
-}: ComponentProps<'div'> & { showCloseButton?: boolean }) {
+function DialogFooter({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="dialog-footer"
-      className={cn('flex flex-col-reverse gap-2 sm:flex-row sm:justify-end', className)}
-      {...props}
-    >
-      {children}
-      {showCloseButton && (
-        <DialogPrimitive.Close asChild>
-          <Button variant="secondary">Fechar</Button>
-        </DialogPrimitive.Close>
+      className={cn(
+        'mt-[18px] flex justify-end gap-2 border-t border-border bg-surface-footer px-[22px] py-3.5',
+        className,
       )}
-    </div>
+      {...props}
+    />
   );
 }
 
@@ -100,7 +76,7 @@ function DialogTitle({ className, ...props }: ComponentProps<typeof DialogPrimit
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn('text-lg leading-tight font-semibold', className)}
+      className={cn('text-[17px] font-semibold tracking-[-0.01em]', className)}
       {...props}
     />
   );
@@ -113,7 +89,7 @@ function DialogDescription({
   return (
     <DialogPrimitive.Description
       data-slot="dialog-description"
-      className={cn('text-sm text-text-2', className)}
+      className={cn('mt-1.5 text-[13.5px] leading-[1.55] text-text-muted', className)}
       {...props}
     />
   );
@@ -122,7 +98,6 @@ function DialogDescription({
 export {
   Dialog,
   DialogClose,
-  DialogCloseButton,
   DialogContent,
   DialogDescription,
   DialogFooter,
