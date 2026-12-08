@@ -10,6 +10,7 @@ export const ACTIVITY_ACTIONS = [
   'auth.first_access_completed',
   'server.start',
   'mod.install',
+  'backup.lock_recovered',
   'user.created',
   'user.reset',
 ] as const;
