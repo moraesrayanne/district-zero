@@ -57,6 +57,10 @@ const SCENARIO_MARKERS = ['Cenário de desenvolvimento', 'requires "damnlib"'];
 // A name only the sample server of the Painel has: the mock is on by default, so it ships.
 const SAMPLE_DATA_MARKER = "'69 Ford Mustang";
 
+// The notice the development-only sample session prints (src/features/auth/dev-session.ts): if it
+// is in the bundle, so is the code that signs the person in without the API.
+const DEV_SESSION_MARKER = 'Sample session on';
+
 // What MSW leaves in a bundle (or in public/) when a test file leaks into production code.
 const MSW_MARKER = /@mswjs|setupServer|mockServiceWorker/;
 
@@ -129,6 +133,15 @@ describe('production build', () => {
       .some((path) => readFileSync(path, 'utf8').includes(SAMPLE_DATA_MARKER));
 
     expect(shipped).toBe(true);
+  });
+
+  it('does not contain the development-only sample session', () => {
+    const offenders = files
+      .filter((path) => ['.html', '.js'].includes(extname(path)))
+      .filter((path) => readFileSync(path, 'utf8').includes(DEV_SESSION_MARKER))
+      .map((path) => relative(DIST_DIR, path));
+
+    expect(offenders).toEqual([]);
   });
 
   it('does not contain MSW or its service worker', () => {

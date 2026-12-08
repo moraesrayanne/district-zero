@@ -1,19 +1,14 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
-import type { SessionSource } from '@/app/guards/session';
 import { axe } from '@/test/axe';
 import { installMatchMedia } from '@/test/match-media';
+import { spyOnLogout } from '@/test/msw';
 import { renderApp } from '@/test/render-app';
 
 beforeEach(() => {
-  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network down')));
   installMatchMedia(390);
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
 });
 
 describe('MobileHeader and AccountSheet', () => {
@@ -45,17 +40,16 @@ describe('MobileHeader and AccountSheet', () => {
 
   it('signs out from the sheet and goes to the login', async () => {
     const user = userEvent.setup();
-    const signOut = vi.fn(() => Promise.resolve());
-    const session: SessionSource = { get: () => Promise.resolve({ username: 'admin' }), signOut };
-    const { router } = await renderApp('/', { session });
+    const logout = spyOnLogout();
+    const { router } = await renderApp('/');
 
     await user.click(await screen.findByRole('button', { name: 'Conta de admin' }));
     await user.click(await screen.findByRole('button', { name: 'Sair' }));
 
-    expect(signOut).toHaveBeenCalledTimes(1);
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/login');
     });
+    expect(logout).toHaveBeenCalledTimes(1);
   });
 
   it('has no accessibility violations with the sheet open', async () => {

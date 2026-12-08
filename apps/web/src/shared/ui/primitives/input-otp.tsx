@@ -1,5 +1,5 @@
 import { OTPInput, OTPInputContext, REGEXP_ONLY_DIGITS } from 'input-otp';
-import { useContext, type ComponentProps } from 'react';
+import { useContext, type ComponentProps, type Ref } from 'react';
 
 import { cn } from '@/shared/utils/cn';
 
@@ -42,8 +42,10 @@ function InputOTPSlot({ index, className, ...props }: ComponentProps<'div'> & { 
     <div
       data-slot="input-otp-slot"
       data-active={isActive}
+      // The design writes height: 54px, but its boxes are content-box, so they render 56 px tall
+      // with the border: this one is border-box, so 56 is what matches.
       className={cn(
-        'relative flex h-[54px] items-center justify-center rounded-[9px] border border-border-strong bg-surface-1 font-mono text-[22px] font-medium text-text',
+        'relative flex h-14 items-center justify-center rounded-[9px] border border-border-strong bg-surface-1 font-mono text-[22px] font-medium text-text',
         'data-[active=true]:border-text data-[active=true]:shadow-field-focus',
         className,
       )}
@@ -70,6 +72,7 @@ type OtpInputProps = Pick<
   | 'aria-describedby'
   | 'aria-invalid'
 > & {
+  ref?: Ref<HTMLInputElement>;
   value?: string;
   onChange?: (value: string) => void;
   onComplete?: (value: string) => void;
