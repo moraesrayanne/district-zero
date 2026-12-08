@@ -156,17 +156,17 @@ servidor HTTP, ele roda:
 
 Todos os horários são gravados em UTC e exibidos em `America/Sao_Paulo`.
 
-| Tabela                             | Uso                                                                                                                  |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `users`                            | usuário, hash argon2, segredo TOTP cifrado, último passo TOTP aceito, `must_change_password`, contadores de bloqueio |
-| `sessions`                         | hash do token, usuário, criação e último uso, IP, navegador, encerrada                                               |
-| `activity`                         | data, autor (`NULL` = Sistema), ação, detalhes (JSON), IP (apagado após 90 d)                                        |
-| `change_sets`                      | grupo de mudanças aplicado em um ciclo do servidor: `pending`, `applied`, `discarded`, `rolled_back`                 |
-| `changes`                          | intenção (`mod.install`, `mod.remove`, `sandbox.set`), dados, valor anterior, autor, situação                        |
-| `operations`                       | `start`, `stop`, `restart`, `recover`, `write`: quem pediu, situação, etapa atual, erro                              |
-| `server_observations`              | último `StartedAt`/`RestartCount` do contêiner, estado desejado, última versão do jogo conhecida                     |
-| `metric_samples`, `metric_rollups` | amostras brutas (retenção curta) e agregados por minuto (30 d)                                                       |
-| `alert_acks`                       | qual ocorrência de alerta foi marcada como vista, e por quem                                                         |
+| Tabela                             | Uso                                                                                                                                                                                                                                                   |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `users`                            | usuário (minúsculas, único), hash argon2id (PHC), `must_change_password` e validade da senha temporária, segredo TOTP cifrado, segredo pendente (ainda não confirmado) e sua validade, último passo TOTP aceito, contadores e data de bloqueio, datas |
+| `sessions`                         | hash do token, usuário, `stage` (`totp_required`, `first_access` ou `active`), criação e último uso, IP, navegador, encerrada (data e motivo)                                                                                                         |
+| `activity`                         | data, autor (`NULL` = Sistema), ação, detalhes (JSON), IP (apagado após 90 d)                                                                                                                                                                         |
+| `change_sets`                      | grupo de mudanças aplicado em um ciclo do servidor: `pending`, `applied`, `discarded`, `rolled_back`                                                                                                                                                  |
+| `changes`                          | intenção (`mod.install`, `mod.remove`, `sandbox.set`), dados, valor anterior, autor, situação                                                                                                                                                         |
+| `operations`                       | `start`, `stop`, `restart`, `recover`, `write`: quem pediu, situação, etapa atual, erro                                                                                                                                                               |
+| `server_observations`              | último `StartedAt`/`RestartCount` do contêiner, estado desejado, última versão do jogo conhecida                                                                                                                                                      |
+| `metric_samples`, `metric_rollups` | amostras brutas (retenção curta) e agregados por minuto (30 d)                                                                                                                                                                                        |
+| `alert_acks`                       | qual ocorrência de alerta foi marcada como vista, e por quem                                                                                                                                                                                          |
 
 As cópias de arquivo (as 20 da §7.6) são arquivos no volume de dados do dashboard, não linhas no
 banco.
@@ -320,7 +320,8 @@ recusa gravações e o Painel mostra o motivo.
 - `web`: build do Vite copiado para uma imagem do Caddy (build em estágios).
 - `api` e `controller`: empacotados com o esbuild (um `build.mjs` curto em cada app) em um
   arquivo cada; o SQLite é o `node:sqlite` do próprio Node ([ADR-0008](adr/0008-sqlite-access-library.md)),
-  então o único módulo nativo (argon2) fica de fora e é instalado com
+  e o argon2 é o `crypto.argon2` do próprio Node (estável no Node 26), então a API não tem nenhum
+  módulo nativo. As dependências de produção são instaladas com
   `yarn workspaces focus --production`. O tsup ficou de fora porque deixou de ser mantido
   ativamente.
   Imagem base `node:<lts>-slim` (glibc, para evitar surpresas com módulos nativos no musl).

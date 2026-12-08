@@ -36,14 +36,22 @@ function parseCommandArgs(command: Command, args: readonly string[]) {
     return parseArgs({
       args: [...args],
       options: { ...command.options, ...COMMON_OPTIONS },
-      allowPositionals: false,
-    }).values;
+      allowPositionals: (command.positionals?.length ?? 0) > 0,
+    });
   } catch (error) {
     const code = error instanceof Error && 'code' in error ? String(error.code) : '';
     throw new UsageError(PARSE_PROBLEMS[code] ?? 'Os argumentos não puderam ser lidos.', {
       cause: error,
     });
   }
+}
+
+// --help is answered before this check, so it never asks for the arguments.
+function checkPositionals(command: Command, positionals: readonly string[]) {
+  const expected = command.positionals ?? [];
+  const missing = expected[positionals.length];
+  if (missing) throw new UsageError(`Falta informar: ${missing.name}.`);
+  if (positionals.length > expected.length) throw new UsageError('Argumento a mais.');
 }
 
 function parseLogLevel(value: unknown): LogLevel {
@@ -106,14 +114,15 @@ export async function runCli(argv: readonly string[], deps: CliDeps): Promise<nu
 
   let session: CliSession | undefined;
   try {
-    const values = parseCommandArgs(command, rest);
+    const { values, positionals } = parseCommandArgs(command, rest);
     if (values.help) {
       output.line(renderCommandHelp(command));
       return EXIT_OK;
     }
+    checkPositionals(command, positionals);
     const logLevel = parseLogLevel(values['log-level']);
     session = await deps.open({ logLevel });
-    await command.run(session.context, { values });
+    await command.run(session.context, { values, positionals });
     return EXIT_OK;
   } catch (error) {
     return report(error, command, session?.context, output);
