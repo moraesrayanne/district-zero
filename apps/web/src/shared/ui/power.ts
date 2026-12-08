@@ -1,13 +1,16 @@
 import type { ServerStatus } from '@dz/shared';
 
-export type BlockedReason = 'backup' | 'offline' | 'transition';
+export type BlockedReason = 'backup' | 'offline' | 'transition' | 'operation';
 
 const BLOCKED_TEXT = {
   backup: 'Backup em andamento, tente de novo em instantes.',
   offline: 'Sem comunicação com o servidor.',
 } as const;
 
-export function blockedText(reason: BlockedReason, status: ServerStatus): string {
+export function blockedText(reason: BlockedReason, status: ServerStatus, message?: string): string {
+  // The screen knows who is doing what ("Ana está desligando o servidor").
+  if (message !== undefined) return message;
+  if (reason === 'operation') return 'Outra operação está em andamento.';
   if (reason === 'transition') {
     return status === 'stopping' ? 'Desligando…' : 'Aguarde terminar de ligar.';
   }

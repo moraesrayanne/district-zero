@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
+import { serverApi } from '../api';
+import { DASHBOARD_MOCK } from '../config';
 import { dashboardKeys } from '../keys';
-import { useDashboardRepository } from '../repository';
-import type { AutoShutdownChange, HistoryQuery } from '../types';
+import { useDashboardRepository, type PowerOptions } from '../repository';
+import type { AutoShutdownChange, DashboardSnapshot, HistoryQuery } from '../types';
 
 // The server state lives in the query cache, like every other (ADR-0007). The repository pushes
 // each change here, the way the state event of the stream will: nothing on screen reads the
@@ -47,8 +49,10 @@ export function useDashboardActions() {
   const repository = useDashboardRepository();
 
   const start = useMutation({ mutationFn: () => repository.start() });
-  const restart = useMutation({ mutationFn: () => repository.restart() });
-  const stop = useMutation({ mutationFn: () => repository.stop() });
+  const restart = useMutation({
+    mutationFn: (options?: PowerOptions) => repository.restart(options),
+  });
+  const stop = useMutation({ mutationFn: (options?: PowerOptions) => repository.stop(options) });
   const discard = useMutation({ mutationFn: (id: string) => repository.discardPending(id) });
   const discardAll = useMutation({ mutationFn: () => repository.discardAllPending() });
   const setAutoShutdown = useMutation({
@@ -56,4 +60,42 @@ export function useDashboardActions() {
   });
 
   return { start, restart, stop, discard, discardAll, setAutoShutdown };
+}
+
+// The last lines of the log of a start that failed (E5-08), read when the state gets there. Only
+// the real server has them; the sample brings its own.
+export function useStartFailureLines(enabled: boolean): string[] | undefined {
+  const query = useQuery({
+    queryKey: dashboardKeys.startFailure(),
+    queryFn: ({ signal }) => serverApi.startFailure(signal),
+    enabled: enabled && !DASHBOARD_MOCK,
+    staleTime: Infinity,
+  });
+  return query.data?.failure?.lines;
+}
+
+const MINUTE_MS = 60_000;
+
+// The state arrives only when it changes, so "tempo ligado" would stand still: while the server is
+// on the clock of the snapshot moves forward once a minute, from the moment it was received (and
+// not from the clock of this computer, which may differ from the server's).
+export function useLiveSnapshot(snapshot: DashboardSnapshot | undefined) {
+  const [ticked, setTicked] = useState<{ source: DashboardSnapshot; elapsedMs: number } | null>(
+    null,
+  );
+  const ticking = !DASHBOARD_MOCK && snapshot?.status === 'on';
+
+  useEffect(() => {
+    if (!ticking || !snapshot) return;
+    const started = Date.now();
+    const timer = setInterval(
+      () => setTicked({ source: snapshot, elapsedMs: Date.now() - started }),
+      MINUTE_MS,
+    );
+    return () => clearInterval(timer);
+  }, [ticking, snapshot]);
+
+  // The elapsed time counts only for the snapshot it was measured from.
+  if (!snapshot || !ticking || ticked?.source !== snapshot) return snapshot;
+  return { ...snapshot, now: new Date(Date.parse(snapshot.now) + ticked.elapsedMs).toISOString() };
 }

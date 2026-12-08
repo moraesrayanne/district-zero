@@ -48,6 +48,13 @@ próxima recarga.
 
 3. Abra `http://localhost:5173`: sem sessão, o app mostra o login.
 
+O Painel tem a sua própria chave, `VITE_DASHBOARD_MOCK`. Ligada (o padrão no desenvolvimento), ele
+mostra o servidor de exemplo do design, com o seletor de cenários. Para ver o servidor real da API
+local (estado, jogadores, ligar, desligar e reiniciar), desligue-a junto com a sessão de exemplo, por
+exemplo em `apps/web/.env.development.local`: `VITE_DEV_FAKE_SESSION=false` e
+`VITE_DASHBOARD_MOCK=false`. As métricas continuam de exemplo nos dois modos. O build de produção
+mostra sempre o servidor real, a menos que seja gerado com `VITE_DASHBOARD_MOCK=true`.
+
 ### Garantia de que não vai para produção
 
 A sessão de exemplo só existe quando `import.meta.env.DEV` é verdadeiro. O `yarn build` remove todo

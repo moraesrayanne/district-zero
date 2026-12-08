@@ -9,6 +9,7 @@ const proxy = { '/api': 'http://127.0.0.1:3000' };
 export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, fileURLToPath(new URL('.', import.meta.url)), 'VITE_');
   const sampleScreens = env.VITE_SAMPLE_SCREENS === 'true';
+  const sampleDashboard = env.VITE_DASHBOARD_MOCK === 'true';
 
   return {
     // The router plugin must come before the React one.
@@ -27,7 +28,11 @@ export default defineConfig(({ command, mode }) => {
     // it off, the code and the sample data of Mods and Mundo do not reach the bundle at all.
     define:
       command === 'build'
-        ? { 'import.meta.env.VITE_SAMPLE_SCREENS': JSON.stringify(String(sampleScreens)) }
+        ? {
+            'import.meta.env.VITE_SAMPLE_SCREENS': JSON.stringify(String(sampleScreens)),
+            // The build shows the real server unless it is asked, on purpose, for the sample.
+            'import.meta.env.VITE_DASHBOARD_MOCK': JSON.stringify(String(sampleDashboard)),
+          }
         : {},
     // The manifest tells the bundle budget test (test/bundle-size.test.ts) which files `/` loads.
     build: { manifest: true },

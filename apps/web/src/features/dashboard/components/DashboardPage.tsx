@@ -1,8 +1,11 @@
+import { PlayersOnlineDetails, type OnlinePlayers, type ServerStatus } from '@dz/shared';
 import { useState } from 'react';
 
+import { isApiError } from '@/shared/api/errors';
 import { PageHeader } from '@/app/layout/PageHeader';
 import { ShellFooter } from '@/app/layout/ShellFooter';
 import { useIsMobile } from '@/shared/hooks/useIsMobile';
+import { useConnectionStatus } from '@/shared/hooks/useServerEvents';
 import { AutoShutdownCard } from '@/shared/ui/AutoShutdownCard';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
 import { EmptyState } from '@/shared/ui/EmptyState';
@@ -15,7 +18,13 @@ import type { BlockedReason } from '@/shared/ui/power';
 import { authorName } from '@/shared/utils/author';
 
 import { formatPlayTime, isLive } from '../format';
-import { useDashboardActions, useDashboardSnapshot } from '../hooks/useDashboard';
+import { DASHBOARD_MOCK } from '../config';
+import {
+  useDashboardActions,
+  useDashboardSnapshot,
+  useLiveSnapshot,
+  useStartFailureLines,
+} from '../hooks/useDashboard';
 import { useStatusToasts } from '../hooks/useStatusToasts';
 import type { DashboardSnapshot } from '../types';
 
@@ -25,6 +34,7 @@ import { DevScenarios } from './DevScenarios';
 import { HistoryCard } from './HistoryCard';
 import { LogCard } from './LogCard';
 import { MetricsGrid } from './MetricsGrid';
+import { ConnectionLostNotice, SimulationStrip, WritesBlockedNotice } from './PanelNotices';
 import { PAGE_TITLE } from './page-title';
 import { PlayersCard } from './PlayersCard';
 import { ServerCard } from './ServerCard';
@@ -36,11 +46,47 @@ type Dialog = 'start' | 'stop' | 'restart';
 const START_GREEN =
   'bg-state-on text-state-on-solid-fg available:hover:bg-state-on/90 available:hover:text-state-on-solid-fg';
 
-function blockedReasonOf(snapshot: DashboardSnapshot): BlockedReason | undefined {
-  if (snapshot.backup.running) return 'backup';
-  if (snapshot.status === 'offline') return 'offline';
-  if (['starting', 'updating', 'stopping'].includes(snapshot.status)) return 'transition';
+const OPERATION_VERBS: Partial<Record<string, string>> = {
+  start: 'ligando',
+  stop: 'desligando',
+  restart: 'reiniciando',
+};
+
+interface Blocked {
+  reason: BlockedReason;
+  // "Ana está desligando o servidor": who is doing it, when the state knows.
+  message?: string;
+}
+
+function operationMessage(snapshot: DashboardSnapshot): string | undefined {
+  const { operation } = snapshot;
+  const verb = operation && OPERATION_VERBS[operation.kind];
+  if (!operation || !verb) return undefined;
+  return `${authorName(operation.requestedBy)} está ${verb} o servidor`;
+}
+
+function blockedOf(snapshot: DashboardSnapshot, disconnected: boolean): Blocked | undefined {
+  if (disconnected || snapshot.status === 'offline') return { reason: 'offline' };
+  if (snapshot.backup.running) return { reason: 'backup' };
+  const message = operationMessage(snapshot);
+  if (['starting', 'updating', 'stopping'].includes(snapshot.status)) {
+    return { reason: 'transition', ...(message && { message }) };
+  }
+  if (snapshot.operation) return { reason: 'operation', ...(message && { message }) };
   return undefined;
+}
+
+// The server answered that someone may be playing: the list it saw comes with the answer.
+interface PlayersConflict {
+  list: OnlinePlayers;
+}
+
+function playerRowsOf(list: OnlinePlayers, now: string) {
+  if (list.certainty !== 'known') return [];
+  return list.players.map((player) => ({
+    name: player.name,
+    time: player.since ? formatPlayTime(player.since, now) : '—',
+  }));
 }
 
 function plural(count: number, one: string, many: string): string {
@@ -80,10 +126,15 @@ export function DashboardPage() {
   const isMobile = useIsMobile();
   const query = useDashboardSnapshot();
   const actions = useDashboardActions();
+  const connection = useConnectionStatus();
   const [metric, setMetric] = useState<MetricId>('cpu');
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [pendingClosed, setPendingClosed] = useState(false);
-  const snapshot = query.data;
+  const [conflict, setConflict] = useState<PlayersConflict | null>(null);
+  // The status when the dialog opened: if it moves under the person's feet, the dialog says so.
+  const [openedAt, setOpenedAt] = useState<ServerStatus | null>(null);
+  const snapshot = useLiveSnapshot(query.data);
+  const failureLines = useStartFailureLines(snapshot?.status === 'failed');
   useStatusToasts(snapshot);
 
   if (query.isError) {
@@ -113,22 +164,59 @@ export function DashboardPage() {
   }
 
   const { status, players, pending } = snapshot;
-  const blockedReason = blockedReasonOf(snapshot);
+  // In the sample mode there is no stream, so there is nothing to lose contact with.
+  const blocked = blockedOf(snapshot, !DASHBOARD_MOCK && connection === 'offline');
+  const blockedReason = blocked?.reason;
+  const blockedMessage = blocked?.message;
   const live = isLive(status);
   const clock = new Date(snapshot.now);
+  const busy = actions.start.isPending || actions.stop.isPending || actions.restart.isPending;
+
+  const openDialog = (next: Dialog) => {
+    setOpenedAt(status);
+    setDialog(next);
+  };
+  const closeDialog = () => {
+    setDialog(null);
+    setConflict(null);
+  };
+  const stale = dialog !== null && openedAt !== null && openedAt !== status;
+
+  // Rejects when the server refuses, so a dialog shows the error and stays open.
+  const send = async (kind: Dialog, confirmPlayersOnline: boolean): Promise<void> => {
+    if (kind === 'start') await actions.start.mutateAsync();
+    else await actions[kind].mutateAsync({ confirmPlayersOnline });
+  };
+  const handleFailure = (kind: Dialog, error: unknown) => {
+    const details = isApiError(error) && error.code === 'PLAYERS_ONLINE' ? error.details : null;
+    const parsed = PlayersOnlineDetails.safeParse(details);
+    if (parsed.success && kind !== 'start') {
+      setConflict({ list: parsed.data.players });
+      openDialog(kind);
+      return;
+    }
+    toast.error(isApiError(error) ? error.message : 'Não foi possível concluir a ação.');
+    // Another operation, the backup or another state: what the screen shows may be out of date.
+    void query.refetch();
+  };
+  // One action at a time: a second click while the first is on its way does nothing.
+  const fire = (kind: Dialog) => {
+    if (busy) return;
+    send(kind, false).catch((error: unknown) => handleFailure(kind, error));
+  };
 
   const askStop = () => {
-    if (players.length > 0) setDialog('stop');
-    else actions.stop.mutate();
+    if (players.length > 0) openDialog('stop');
+    else fire('stop');
   };
   const askRestart = () => {
-    if (players.length > 0 || pending.length > 0) setDialog('restart');
-    else actions.restart.mutate();
+    if (players.length > 0 || pending.length > 0) openDialog('restart');
+    else fire('restart');
   };
   const askStart = () => {
     // The phone confirms before it starts: a thumb can reach that button by accident.
-    if (isMobile) setDialog('start');
-    else actions.start.mutate();
+    if (isMobile) openDialog('start');
+    else fire('start');
   };
 
   const discard = (id: string) => {
@@ -149,10 +237,18 @@ export function DashboardPage() {
     });
   };
 
-  const playersForDialog = players.map((player) => ({
-    name: player.name,
-    time: formatPlayTime(player.joinedAt, snapshot.now),
-  }));
+  const logLines = failureLines ?? snapshot.recentLog;
+  const disconnectedNotice = !DASHBOARD_MOCK && connection === 'offline' && (
+    <ConnectionLostNotice />
+  );
+  const unsure = conflict?.list.certainty === 'unknown';
+  const playersForDialog =
+    conflict?.list.certainty === 'known'
+      ? playerRowsOf(conflict.list, snapshot.now)
+      : players.map((player) => ({
+          name: player.name,
+          time: formatPlayTime(player.joinedAt, snapshot.now),
+        }));
   const pendingForDialog = pending.map((change) => ({
     who: authorName(change.author),
     text: change.summary,
@@ -176,33 +272,48 @@ export function DashboardPage() {
     <>
       <ConfirmDialog
         open={dialog === 'stop'}
-        onOpenChange={(open) => !open && setDialog(null)}
+        onOpenChange={(open) => !open && closeDialog()}
         tone="danger"
-        title={`Desligar com ${plural(players.length, 'jogador', 'jogadores')} online?`}
-        description="Eles serão desconectados. O jogo salva o mundo antes de desligar."
+        title={
+          unsure
+            ? 'Desligar sem saber quem está jogando?'
+            : `Desligar com ${plural(playersForDialog.length, 'jogador', 'jogadores')} online?`
+        }
+        description={
+          unsure
+            ? 'Não foi possível confirmar quem está jogando. Quem estiver online será desconectado.'
+            : 'Eles serão desconectados. O jogo salva o mundo antes de desligar.'
+        }
         confirmLabel="Desligar mesmo assim"
         players={playersForDialog}
-        onConfirm={() => actions.stop.mutateAsync()}
+        stale={stale}
+        onConfirm={() => send('stop', true)}
       />
       <ConfirmDialog
         open={dialog === 'restart'}
-        onOpenChange={(open) => !open && setDialog(null)}
+        onOpenChange={(open) => !open && closeDialog()}
         title="Reiniciar o servidor?"
-        description={restartBody(snapshot)}
+        description={
+          unsure
+            ? `Não foi possível confirmar quem está jogando. ${restartBody(snapshot)}`.trim()
+            : restartBody(snapshot)
+        }
         confirmLabel={pending.length > 0 ? 'Reiniciar e aplicar' : 'Reiniciar'}
         players={playersForDialog}
         pendingItems={pendingForDialog}
-        onConfirm={() => actions.restart.mutateAsync()}
+        stale={stale}
+        onConfirm={() => send('restart', true)}
       />
       <ConfirmDialog
         open={dialog === 'start'}
-        onOpenChange={(open) => !open && setDialog(null)}
+        onOpenChange={(open) => !open && closeDialog()}
         title="Ligar o servidor?"
         description="Costuma levar de 2 a 4 minutos. Você acompanha as etapas aqui."
         confirmLabel="Ligar"
         confirmClassName={START_GREEN}
         pendingItems={pendingForDialog}
-        onConfirm={() => actions.start.mutateAsync()}
+        stale={stale}
+        onConfirm={() => send('start', false)}
       />
     </>
   );
@@ -210,10 +321,15 @@ export function DashboardPage() {
   if (isMobile) {
     return (
       <>
+        {snapshot.simulated && <SimulationStrip />}
         <PageHeader
           title={PAGE_TITLE}
           alerts={
-            <DashboardAlerts snapshot={snapshot} layout="mobile" onRestartToApply={askRestart} />
+            <>
+              {disconnectedNotice}
+              <WritesBlockedNotice writes={snapshot.writes} />
+              <DashboardAlerts snapshot={snapshot} layout="mobile" onRestartToApply={askRestart} />
+            </>
           }
         />
         <ServerCard snapshot={snapshot} layout="mobile" />
@@ -225,6 +341,7 @@ export function DashboardPage() {
             layout="mobile"
             status={status}
             blockedReason={blockedReason}
+            blockedMessage={blockedMessage}
             onStart={askStart}
             onRestart={askRestart}
             onStop={askStop}
@@ -238,6 +355,7 @@ export function DashboardPage() {
 
   return (
     <>
+      {snapshot.simulated && <SimulationStrip />}
       <PageHeader
         title={PAGE_TITLE}
         actions={
@@ -245,13 +363,18 @@ export function DashboardPage() {
             layout="bar"
             status={status}
             blockedReason={blockedReason}
+            blockedMessage={blockedMessage}
             onStart={askStart}
             onRestart={askRestart}
             onStop={askStop}
           />
         }
         alerts={
-          <DashboardAlerts snapshot={snapshot} layout="desktop" onRestartToApply={askRestart} />
+          <>
+            {disconnectedNotice}
+            <WritesBlockedNotice writes={snapshot.writes} />
+            <DashboardAlerts snapshot={snapshot} layout="desktop" onRestartToApply={askRestart} />
+          </>
         }
       />
       {!pendingClosed && (
@@ -270,8 +393,8 @@ export function DashboardPage() {
         <PlayersCard snapshot={snapshot} layout="desktop" />
         {autoShutdown}
       </div>
-      {(status === 'failed' || status === 'problem') && snapshot.recentLog.length > 0 && (
-        <LogCard lines={snapshot.recentLog} />
+      {(status === 'failed' || status === 'problem') && logLines.length > 0 && (
+        <LogCard lines={logLines} />
       )}
       <MetricsGrid snapshot={snapshot} layout="desktop" selected={metric} onSelect={setMetric} />
       <HistoryCard snapshot={snapshot} metric={metric} onMetricChange={setMetric} />

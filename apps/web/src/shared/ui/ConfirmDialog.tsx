@@ -22,6 +22,7 @@ import {
   DrawerTitle,
 } from './primitives/drawer';
 
+const STALE_TEXT = 'O estado do servidor mudou.';
 const GENERIC_ERROR = 'Não foi possível concluir a ação. Tente de novo.';
 
 // The confirm button of a dangerous action is a solid red, unlike the tinted "danger" button.
@@ -58,6 +59,9 @@ interface ConfirmDialogProps {
   pendingItems?: ConfirmPendingItem[];
   // The dialog closes when it resolves and stays open, showing the error, when it rejects.
   onConfirm: () => void | Promise<void>;
+  // What the dialog was about changed while it was open (another administrator already stopped the
+  // server): it says so and only offers to close, so nobody confirms something that no longer holds.
+  stale?: boolean;
   children?: ReactNode;
 }
 
@@ -164,6 +168,7 @@ function ConfirmContent({
   players,
   pendingItems,
   onConfirm,
+  stale = false,
   children,
 }: ConfirmContentProps) {
   const isMobile = useIsMobile();
@@ -218,7 +223,11 @@ function ConfirmContent({
   };
 
   const size = isMobile ? 'lg' : 'md';
-  const confirmButton = (
+  const confirmButton = stale ? (
+    <Button ref={cancelRef} size={size} variant="secondary" onClick={() => onOpenChange(false)}>
+      Fechar
+    </Button>
+  ) : (
     <Button
       size={size}
       variant={tone === 'danger' ? 'danger' : 'primary'}
@@ -230,7 +239,7 @@ function ConfirmContent({
       {confirmLabel}
     </Button>
   );
-  const cancelButton = (
+  const cancelButton = stale ? null : (
     <Button
       ref={cancelRef}
       size={size}
@@ -260,7 +269,7 @@ function ConfirmContent({
       <DrawerContent {...contentProps}>
         <DrawerHeader>
           <DrawerTitle>{title}</DrawerTitle>
-          <DrawerDescription>{description}</DrawerDescription>
+          <DrawerDescription>{stale ? STALE_TEXT : description}</DrawerDescription>
         </DrawerHeader>
         {players && players.length > 0 && <PlayerList players={players} mobile />}
         {pendingItems && pendingItems.length > 0 && <PendingList items={pendingItems} mobile />}
@@ -278,7 +287,7 @@ function ConfirmContent({
     <DialogContent {...contentProps}>
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>
-        <DialogDescription>{description}</DialogDescription>
+        <DialogDescription>{stale ? STALE_TEXT : description}</DialogDescription>
       </DialogHeader>
       {players && players.length > 0 && <PlayerList players={players} mobile={false} />}
       {pendingItems && pendingItems.length > 0 && (

@@ -1,4 +1,4 @@
-import type { Author, ServerStatus, StartStep } from '@dz/shared';
+import type { Author, ServerOperation, ServerStatus, ServerWrites, StartStep } from '@dz/shared';
 
 import type { HistoryGap } from '@/shared/ui/HistoryChart';
 import type { HistoryRange, MetricId } from '@/shared/ui/metrics';
@@ -67,6 +67,8 @@ export interface DashboardSnapshot {
   // Mods the next start downloads, for the "Atualizando" line.
   modDownloads: number;
   startedAt: string | null;
+  // The moment above is the start of the container, not the SERVER STARTED of the log.
+  startedApprox: boolean;
   stoppedAt: string | null;
   stopReason: 'idle' | 'manual' | null;
   lastOnAt: string | null;
@@ -84,6 +86,12 @@ export interface DashboardSnapshot {
   resumeStatus: ServerStatus | null;
   // A restart in progress: the stop leads straight into a start.
   restarting: boolean;
+  // The operation the dashboard is running (a start, a stop...): the buttons say who is doing it.
+  operation: ServerOperation | null;
+  // No real server is being controlled (the simulator), and the folders the dashboard may write to
+  // that failed the self-check.
+  simulated: boolean;
+  writes: ServerWrites;
   maxPlayers: number;
   players: OnlinePlayer[];
   pending: PendingChange[];
