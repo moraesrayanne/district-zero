@@ -3,6 +3,9 @@ import { useEffect, useRef } from 'react';
 
 import { APP_NAME, ERROR_TITLE, NOT_FOUND_TITLE } from './page-titles';
 
+// How long to wait for the heading of a screen that is still loading.
+const HEADING_WAIT_MS = 5000;
+
 export type LayoutName = 'app' | 'bare';
 
 export function useLayoutName(): LayoutName {
@@ -42,7 +45,8 @@ export function useDocumentTitle() {
 }
 
 // After a client-side navigation the screen reader would stay silent, so the page heading takes
-// the focus and gets read. The first load keeps the browser's own behavior.
+// the focus and gets read. The first load keeps the browser's own behavior. A screen that loads
+// its code on demand has no heading yet when the address changes, so the focus waits for it.
 export function useFocusHeadingOnNavigation() {
   const pathname = useRouterState({ select: (state) => state.resolvedLocation?.pathname });
   const previous = useRef<string | undefined>(undefined);
@@ -51,6 +55,25 @@ export function useFocusHeadingOnNavigation() {
     const before = previous.current;
     previous.current = pathname;
     if (before === undefined || before === pathname) return;
-    document.querySelector<HTMLElement>('main h1')?.focus();
+    const focusHeading = () => {
+      const heading = document.querySelector<HTMLElement>('main h1');
+      heading?.focus();
+      return heading !== null;
+    };
+    if (focusHeading()) return;
+
+    const main = document.querySelector('main');
+    if (!main) return;
+    const observer = new MutationObserver(() => {
+      if (focusHeading()) observer.disconnect();
+    });
+    observer.observe(main, { childList: true, subtree: true });
+    const giveUp = setTimeout(() => {
+      observer.disconnect();
+    }, HEADING_WAIT_MS);
+    return () => {
+      observer.disconnect();
+      clearTimeout(giveUp);
+    };
   }, [pathname]);
 }

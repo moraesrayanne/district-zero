@@ -20,13 +20,16 @@ const activeSession = (username = 'teste'): SessionSource => ({
 });
 
 describe('DesktopOnlyNotice', () => {
-  it.each(['/mods', '/activity', '/account'])('replaces %s on a phone', async (path) => {
-    installMatchMedia(375);
-    await renderApp(path);
+  it.each(['/mods', '/activity', '/account', '/backups', '/log'])(
+    'replaces %s on a phone',
+    async (path) => {
+      installMatchMedia(375);
+      await renderApp(path);
 
-    expect(await screen.findByRole('heading', { level: 1, name: NOTICE })).toBeInTheDocument();
-    expect(screen.queryByText(/em construção/)).not.toBeInTheDocument();
-  });
+      expect(await screen.findByRole('heading', { level: 1, name: NOTICE })).toBeInTheDocument();
+      expect(screen.queryByText(/em construção/)).not.toBeInTheDocument();
+    },
+  );
 
   it('shows the screen on a computer', async () => {
     await renderApp('/mods');
@@ -95,7 +98,7 @@ describe('menu', () => {
       within(nav)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Painel', 'Mods', 'Mundo', 'Atividade']);
+    ).toEqual(['Painel', 'Mods', 'Mundo', 'Atividade', 'Backups', 'Log']);
     expect(screen.getByRole('link', { name: /Conta e 2FA/ })).toHaveAttribute('href', '/account');
   });
 });
