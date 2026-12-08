@@ -14,6 +14,15 @@ export const ERROR_CODES = [
   'WRITES_BLOCKED',
   'CONTROLLER_UNAVAILABLE',
   'INTERNAL_ERROR',
+  'INVALID_CREDENTIALS',
+  'INVALID_CODE',
+  'TEMPORARY_PASSWORD_EXPIRED',
+  'PASSWORD_REUSED',
+  'INVALID_PASSWORD',
+  'ACCOUNT_LOCKED',
+  'SESSION_EXPIRED',
+  'FIRST_ACCESS_REQUIRED',
+  'CSRF_REJECTED',
 ] as const;
 
 export const ErrorCode = z.enum(ERROR_CODES);
@@ -26,6 +35,10 @@ export const ValidationIssue = z.object({
   issue: z.string(),
 });
 export type ValidationIssue = z.infer<typeof ValidationIssue>;
+
+// The `details` of ACCOUNT_LOCKED, so the interface can say until when.
+export const AccountLockedDetails = z.strictObject({ lockedUntil: z.iso.datetime() });
+export type AccountLockedDetails = z.infer<typeof AccountLockedDetails>;
 
 export const ErrorResponse = z.object({
   code: ErrorCode,

@@ -40,6 +40,23 @@ describe('ApiError.fromResponseBody', () => {
   );
 });
 
+describe('ApiError for ACCOUNT_LOCKED', () => {
+  it('says until when, in the Sao Paulo time zone', () => {
+    const error = new ApiError(423, 'ACCOUNT_LOCKED', { lockedUntil: '2026-12-07T17:35:00.000Z' });
+
+    expect(error.message).toBe('Muitas tentativas erradas. Tente de novo às 14:35.');
+  });
+
+  it.each([undefined, {}, { lockedUntil: 'soon' }])(
+    'uses the generic text when the details are %j',
+    (details) => {
+      expect(new ApiError(423, 'ACCOUNT_LOCKED', details).message).toBe(
+        ERROR_MESSAGES.ACCOUNT_LOCKED,
+      );
+    },
+  );
+});
+
 describe('applyFieldErrors', () => {
   const validation = new ApiError(400, 'VALIDATION_ERROR', [
     { path: 'password', issue: 'too_small' },
