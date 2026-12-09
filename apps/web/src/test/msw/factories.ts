@@ -8,6 +8,7 @@ import {
   OnlinePlayers,
   PowerOperationResponse,
   ServerState,
+  SessionInfo,
   StartFailureResponse,
 } from '@dz/shared';
 import { HeartbeatEvent } from '@dz/shared/events';
@@ -155,6 +156,21 @@ export function makeMetricsHistory({
     gaps: [],
   });
 }
+
+let nextSessionId = 1;
+
+// A session of the account: Chrome on Windows, opened an hour ago, not the one in use.
+export const makeSessionInfo = defineFactory(SessionInfo, () => {
+  const now = Date.now();
+  return {
+    id: nextSessionId++,
+    current: false,
+    createdAt: new Date(now - 3_600_000).toISOString(),
+    lastUsedAt: new Date(now - 600_000).toISOString(),
+    browser: 'Chrome',
+    os: 'Windows',
+  };
+});
 
 let nextActivityId = 1;
 

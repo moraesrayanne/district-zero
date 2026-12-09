@@ -1,58 +1,33 @@
+import { useCallback, useState } from 'react';
+
 import { PageHeader } from '@/app/layout/PageHeader';
-import { EmptyState } from '@/shared/ui/EmptyState';
-import { Button } from '@/shared/ui/primitives/button';
-import { Skeleton } from '@/shared/ui/primitives/skeleton';
+import { useSessionUser } from '@/features/auth';
 
-import { useAccountOverview } from '../hooks/useAccount';
-
+import { LockedBanner } from './LockedBanner';
 import { PasswordCard } from './PasswordCard';
 import { SessionsCard } from './SessionsCard';
 import { TotpCard } from './TotpCard';
 
-function AccountSkeleton() {
-  return (
-    <div role="status" aria-label="Carregando a conta" className="flex flex-col gap-[22px]">
-      <Skeleton className="h-[278px] rounded-lg" />
-      <Skeleton className="h-[128px] rounded-lg" />
-      <Skeleton className="h-[220px] rounded-lg" />
-    </div>
-  );
-}
-
-// The Conta screen (DZ Conta): password, two-step verification and sessions. Whether the data is
-// the sample or the real server is not its business.
+// The Conta screen (DZ Conta): password, two-step verification and sessions. Changing the password
+// or the authenticator asks for the password again (AUT-07).
 export function AccountPage() {
-  const overview = useAccountOverview();
-  const { data } = overview;
+  const user = useSessionUser();
+  const [lockedUntil, setLockedUntil] = useState<string | null>(null);
+  const clearLock = useCallback(() => {
+    setLockedUntil(null);
+  }, []);
 
   return (
     <>
-      <PageHeader eyebrow={data ? `${data.username} · ${data.role}` : 'Sua conta'} title="Conta" />
+      <PageHeader
+        eyebrow={user ? `${user.username} · Administrador` : 'Sua conta'}
+        title="Conta"
+        alerts={lockedUntil && <LockedBanner lockedUntil={lockedUntil} onElapsed={clearLock} />}
+      />
       <div className="flex max-w-[820px] flex-col gap-[22px]">
-        {overview.isError && (
-          <EmptyState
-            title="Não foi possível carregar a conta"
-            description="Não deu para ler os dados da conta agora. Tente de novo em instantes."
-            actions={
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  void overview.refetch();
-                }}
-              >
-                Tentar de novo
-              </Button>
-            }
-          />
-        )}
-        {!data && !overview.isError && <AccountSkeleton />}
-        {data && (
-          <>
-            <PasswordCard changedAt={data.passwordChangedAt} />
-            <TotpCard configuredAt={data.totpConfiguredAt} />
-            <SessionsCard sessions={data.sessions} />
-          </>
-        )}
+        <PasswordCard onLocked={setLockedUntil} />
+        <TotpCard onLocked={setLockedUntil} />
+        <SessionsCard />
       </div>
     </>
   );

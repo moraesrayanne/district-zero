@@ -42,7 +42,6 @@ export function SideNav() {
   const { signOut, isSigningOut } = useLogout();
   const pendingCount = usePendingCount();
   const labelOf = (to: NavEntry['to']) => router.routesByPath[to].options.staticData?.title ?? '';
-  const accountOpen = isScreenOpen('account');
 
   const userBlock = (
     <>
@@ -96,17 +95,13 @@ export function SideNav() {
       </nav>
 
       <div className="mt-auto flex items-center gap-1 border-t border-border pt-2.5">
-        {accountOpen ? (
-          <Link
-            to="/account"
-            title="Minha conta"
-            className={`${FOOTER_ITEM} hover:bg-hover aria-[current=page]:bg-surface-3`}
-          >
-            {userBlock}
-          </Link>
-        ) : (
-          <div className={FOOTER_ITEM}>{userBlock}</div>
-        )}
+        <Link
+          to="/account"
+          title="Minha conta"
+          className={`${FOOTER_ITEM} hover:bg-hover aria-[current=page]:bg-surface-3`}
+        >
+          {userBlock}
+        </Link>
         <button
           type="button"
           aria-label="Sair"
