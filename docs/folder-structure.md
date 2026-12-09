@@ -151,6 +151,7 @@ apps/api/src/
 │
 └── test/
     ├── fixtures/                   arquivos de exemplo sintéticos (ini, logs, respostas da Steam)
+    ├── integration/                testes que atravessam vários módulos: rotas, simulador e pastas reais
     └── msw/                        handlers da Steam para os testes
 ```
 

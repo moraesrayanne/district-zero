@@ -466,3 +466,25 @@ describe('logs', () => {
     expect(clock.now().getTime() - startedAt).toBeGreaterThanOrEqual(FOLLOW_POLL_MS);
   });
 });
+
+describe('onStopped', () => {
+  it('runs once the game has stopped, with the container already off', async () => {
+    const clock = createFakeClock();
+    const seen: boolean[] = [];
+    const simulator: ControllerSimulator = new ControllerSimulator({
+      clock,
+      sleep: (milliseconds) => {
+        clock.advance(milliseconds);
+        return Promise.resolve();
+      },
+      onStopped: () => {
+        void simulator.getState().then((state) => seen.push(state.running));
+      },
+    });
+    await simulator.start();
+    await simulator.stop();
+    await simulator.stop();
+
+    expect(seen).toEqual([false]);
+  });
+});

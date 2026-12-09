@@ -25,6 +25,9 @@ export interface SimulatorOptions {
   speed?: number;
   // Waits without touching the clock, so tests pass a fake that advances it instead.
   sleep?: (milliseconds: number) => Promise<void>;
+  // Called once the game has saved and stopped, with the container already stopped: a test uses
+  // it to rewrite the files as the real game does when it shuts down.
+  onStopped?: () => void;
 }
 
 interface Run {
@@ -52,6 +55,7 @@ export class ControllerSimulator implements ControllerPort {
   private readonly clock: Clock;
   private readonly speed: number;
   private readonly sleep: (milliseconds: number) => Promise<void>;
+  private readonly onStopped: (() => void) | undefined;
   private scenario: SimulatorScenario;
   private runs: Run[] = [];
   private restartCount = 0;
@@ -64,6 +68,7 @@ export class ControllerSimulator implements ControllerPort {
     this.scenario = options.scenario ?? 'normal';
     this.speed = options.speed ?? 1;
     this.sleep = options.sleep ?? realSleep;
+    this.onStopped = options.onStopped;
   }
 
   // The scenario applies to the next start; a container that is running keeps its script.
@@ -209,6 +214,7 @@ export class ControllerSimulator implements ControllerPort {
     if (run.endedAtMs !== null) return;
     this.end(run, this.nowMs(), 0);
     run.extra.push({ atMs: this.nowMs(), text: game('Shutdown handling finished.') });
+    this.onStopped?.();
   }
 
   private visibleLines(): TimedLine[] {
