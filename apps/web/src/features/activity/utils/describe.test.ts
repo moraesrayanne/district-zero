@@ -58,6 +58,13 @@ describe('describeActivity', () => {
     expect(describeActivity('backup.failed', {})).toMatchObject({ detail: undefined });
   });
 
+  it('says who marked the failure of the backup as seen', () => {
+    expect(
+      describeActivity('alert.acknowledged', { alertId: 'run:x', kind: 'backup.failed' }),
+    ).toMatchObject({ text: 'marcou a falha do backup como vista', kind: 'backup' });
+    expect(describeActivity('alert.acknowledged', {}).text).toBe('marcou um alerta como visto');
+  });
+
   it('says which mods did not load, and falls back when the list is missing', () => {
     expect(describeActivity('mod.load_failed', { modIds: ['ModA', 'ModB'] })).toMatchObject({
       text: 'não carregaram ao ligar o servidor: ModA, ModB',

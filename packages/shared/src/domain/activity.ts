@@ -30,6 +30,7 @@ export const ACTIVITY_ACTIONS = [
   'changes.undone',
   'backup.lock_recovered',
   'backup.failed',
+  'alert.acknowledged',
   'user.created',
   'user.reset',
 ] as const;

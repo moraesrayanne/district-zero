@@ -57,6 +57,17 @@ describe('handleServerEvent', () => {
     expect(queryClient.getQueryData(['mods', 'newly-failed'])).toEqual([]);
   });
 
+  it('writes the list of the alerts into the cache', () => {
+    const queryClient = new QueryClient();
+    const alerts = [
+      { kind: 'backup.running' as const, id: 'backup.running', data: { since: null } },
+    ];
+
+    handleServerEvent({ type: 'alerts', data: { alerts } }, queryClient);
+
+    expect(queryClient.getQueryData(['alerts'])).toEqual({ alerts });
+  });
+
   it('needs an entry for every event type of the contract', () => {
     // @ts-expect-error heartbeat is missing: a new event in @dz/shared breaks the typecheck the same way
     const incomplete: ServerEventHandlers = {};

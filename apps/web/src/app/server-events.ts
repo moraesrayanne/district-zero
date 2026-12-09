@@ -2,6 +2,7 @@ import type { DzEvent, DzEventType } from '@dz/shared/events';
 import type { QueryClient } from '@tanstack/react-query';
 
 import { invalidateActivity } from '@/features/activity';
+import { applyAlerts } from '@/features/alerts';
 import { invalidateChanges } from '@/features/changes';
 import { applyModsStatus, invalidateInstalledMods } from '@/features/mods';
 import {
@@ -38,6 +39,8 @@ export const serverEventHandlers: ServerEventHandlers = {
   },
   // A start was checked: the installed list shows the new situation of each mod.
   'mods.status': applyModsStatus,
+  // The whole list of the alerts of the Painel, ready to be shown.
+  alerts: applyAlerts,
 };
 
 export function handleServerEvent(

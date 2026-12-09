@@ -1,5 +1,6 @@
 export * from './api/account';
 export * from './api/activity';
+export * from './api/alerts';
 export * from './api/auth';
 export * from './api/changes';
 export * from './api/health';
@@ -9,6 +10,7 @@ export * from './api/players';
 export * from './api/server';
 export * from './csrf';
 export * from './domain/activity';
+export * from './domain/alerts';
 export * from './domain/author';
 export * from './domain/changes';
 export * from './domain/players';
