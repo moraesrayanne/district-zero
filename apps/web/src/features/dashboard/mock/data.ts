@@ -90,6 +90,7 @@ export function createSampleSnapshot(
     writes: { blocked: false },
     maxPlayers: 4,
     players: samplePlayers(2),
+    playersConfirmed: true,
     pending: samplePending('ray'),
     backup: { running: false, failure: null },
     autoShutdown: {

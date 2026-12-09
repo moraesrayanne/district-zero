@@ -572,6 +572,7 @@ __metadata:
     tailwind-merge: "npm:^3.7.3"
     tailwindcss: "npm:^4.3.5"
     typescript: "npm:~6.0.3"
+    uplot: "npm:1.6.32"
     uqr: "npm:^0.1.3"
     vite: "npm:^8.4.1"
     vitest: "npm:^5.1.2"
@@ -9929,6 +9930,13 @@ __metadata:
   bin:
     update-browserslist-db: cli.js
   checksum: 10c0/9ae7bb9d6c830e338e9a5b8e7d197e909467b8906df0cfcfe573da10fc96e4d5756260c3597efb00f7b5f515de5a613051b77b0dc8688d80e4c1b5c6b7ad4595
+  languageName: node
+  linkType: hard
+
+"uplot@npm:1.6.32":
+  version: 1.6.32
+  resolution: "uplot@npm:1.6.32"
+  checksum: 10c0/4d9cdd5f53371656cfc178ea4ae0d8c9bdbe4c98c99df847926d7e5f5a5bcb8043561219da2979fee7616aabe3619d80fee093befdfe39aae65e6621284c39b1
   languageName: node
   linkType: hard
 

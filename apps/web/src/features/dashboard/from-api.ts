@@ -79,6 +79,7 @@ export function snapshotFromApi({ state, players, previous }: FromApiInput): Das
     simulated: state.simulated,
     writes: state.writes,
     players: live || wasLive ? playersOf(players, base.players, state.observedAt) : [],
+    playersConfirmed: players === null ? base.playersConfirmed : players.certainty === 'known',
     backup: { running: state.backup.running, failure: null },
     // Pending changes have no source yet (E7-08): an empty list, and not the sample's.
     pending: previous?.pending ?? [],
@@ -87,7 +88,11 @@ export function snapshotFromApi({ state, players, previous }: FromApiInput): Das
 
 // The `players` event and the first read: only the list changes.
 export function withPlayers(snapshot: DashboardSnapshot, list: OnlinePlayers): DashboardSnapshot {
-  return { ...snapshot, players: playersOf(list, snapshot.players, snapshot.now) };
+  return {
+    ...snapshot,
+    players: playersOf(list, snapshot.players, snapshot.now),
+    playersConfirmed: list.certainty === 'known',
+  };
 }
 
 // `server.progress` carries the step again: the stepper moves without waiting for the next state.
