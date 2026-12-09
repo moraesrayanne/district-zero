@@ -1,3 +1,4 @@
+import { accountHandlers } from './account';
 import { authHandlers } from './auth';
 import { eventsHandlers } from './events';
 import { activityHandlers } from './activity';
@@ -9,6 +10,7 @@ import { serverHandlers } from './server';
 // Each epic adds the handlers of its own endpoints here.
 export const defaultHandlers = [
   ...authHandlers,
+  ...accountHandlers,
   ...healthHandlers,
   ...serverHandlers,
   ...metricsHandlers,

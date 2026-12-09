@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode, type RefObject } from 'react';
 
 import { isApiError } from '@/shared/api/errors';
 import { useIsMobile } from '@/shared/hooks/useIsMobile';
@@ -62,6 +62,13 @@ interface ConfirmDialogProps {
   // What the dialog was about changed while it was open (another administrator already stopped the
   // server): it says so and only offers to close, so nobody confirms something that no longer holds.
   stale?: boolean;
+  // A field of `children` that takes the focus when the dialog opens, instead of Cancel (a dialog
+  // that asks for a password).
+  initialFocusRef?: RefObject<HTMLElement | null>;
+  // The confirm button stays reachable but does nothing (the field of `children` is empty).
+  confirmDisabled?: boolean;
+  // Enter inside `children` confirms, as the button does.
+  submitOnEnter?: boolean;
   children?: ReactNode;
 }
 
@@ -169,6 +176,9 @@ function ConfirmContent({
   pendingItems,
   onConfirm,
   stale = false,
+  initialFocusRef,
+  confirmDisabled = false,
+  submitOnEnter = false,
   children,
 }: ConfirmContentProps) {
   const isMobile = useIsMobile();
@@ -181,7 +191,7 @@ function ConfirmContent({
   const [error, setError] = useState<string | null>(null);
 
   async function handleConfirm() {
-    if (pendingRef.current) return;
+    if (pendingRef.current || confirmDisabled) return;
     pendingRef.current = true;
     setPending(true);
     setError(null);
@@ -208,7 +218,7 @@ function ConfirmContent({
   const contentProps = {
     onOpenAutoFocus: (event: Event) => {
       event.preventDefault();
-      cancelRef.current?.focus();
+      (initialFocusRef?.current ?? cancelRef.current)?.focus();
     },
     onCloseAutoFocus: (event: Event) => {
       event.preventDefault();
@@ -232,7 +242,7 @@ function ConfirmContent({
       size={size}
       variant={tone === 'danger' ? 'danger' : 'primary'}
       className={cn(tone === 'danger' && SOLID_DANGER, confirmClassName)}
-      aria-disabled={pending || undefined}
+      aria-disabled={pending || confirmDisabled || undefined}
       loading={pending}
       onClick={() => void handleConfirm()}
     >
@@ -264,6 +274,22 @@ function ConfirmContent({
     </p>
   );
 
+  // With `submitOnEnter` the children are a form, so Enter in a field confirms.
+  const body =
+    children && submitOnEnter ? (
+      <form
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          void handleConfirm();
+        }}
+      >
+        {children}
+      </form>
+    ) : (
+      children
+    );
+
   if (isMobile) {
     return (
       <DrawerContent {...contentProps}>
@@ -273,7 +299,7 @@ function ConfirmContent({
         </DrawerHeader>
         {players && players.length > 0 && <PlayerList players={players} mobile />}
         {pendingItems && pendingItems.length > 0 && <PendingList items={pendingItems} mobile />}
-        {children}
+        {body}
         {errorLine}
         <DrawerFooter>
           {confirmButton}
@@ -293,7 +319,7 @@ function ConfirmContent({
       {pendingItems && pendingItems.length > 0 && (
         <PendingList items={pendingItems} mobile={false} />
       )}
-      {children && <div className="mx-[22px] mt-3">{children}</div>}
+      {children && <div className="mx-[22px] mt-3">{body}</div>}
       {errorLine}
       <DialogFooter>
         {cancelButton}

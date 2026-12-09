@@ -6,6 +6,7 @@ import * as axeMatchers from 'vitest-axe/matchers';
 
 import { installEventSource } from './event-source';
 import { installMatchMedia } from './match-media';
+import { accountState } from './msw/handlers/account';
 import { authState } from './msw/handlers/auth';
 import { assertNoUnhandledRequests, server, startServer } from './msw/server';
 
@@ -63,6 +64,7 @@ afterEach(() => {
   cleanup();
   server.resetHandlers();
   authState.reset();
+  accountState.reset();
   assertNoUnhandledRequests();
 });
 

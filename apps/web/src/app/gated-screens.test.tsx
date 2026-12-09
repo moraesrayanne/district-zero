@@ -13,7 +13,7 @@ afterEach(() => {
 });
 
 describe('screens outside the first version, with the production configuration', () => {
-  it.each(['/mods', '/world', '/world#time', '/account', '/backups', '/log'])(
+  it.each(['/mods', '/world', '/world#time', '/backups', '/log'])(
     'sends %s back to the Painel without rendering it',
     async (path) => {
       const { router } = await renderApp(path);
@@ -27,7 +27,7 @@ describe('screens outside the first version, with the production configuration',
         ),
       ).toBeInTheDocument();
       expect(screen.queryByRole('heading', { level: 1, name: 'Mods' })).not.toBeInTheDocument();
-      for (const name of ['Mods', 'Mundo', 'Conta', 'Backups', 'Log do servidor']) {
+      for (const name of ['Mods', 'Mundo', 'Backups', 'Log do servidor']) {
         expect(screen.queryByRole('heading', { level: 1, name })).not.toBeInTheDocument();
       }
     },
@@ -51,7 +51,7 @@ describe('screens outside the first version, with the production configuration',
     expect(closed).toEqual(['Mods', 'Mundo', 'Backups', 'Log']);
   });
 
-  it('does not lead to the account from the footer of the menu', async () => {
+  it('leads to the account from the footer of the menu', async () => {
     await renderApp('/');
 
     const nav = screen.getByRole('navigation', { name: 'Principal' });
@@ -59,8 +59,8 @@ describe('screens outside the first version, with the production configuration',
 
     expect(footer).not.toBeNull();
     expect(
-      within(footer as HTMLElement).queryByRole('link', { name: /Conta|admin/ }),
-    ).not.toBeInTheDocument();
+      within(footer as HTMLElement).getByRole('link', { name: /Administrador/ }),
+    ).toHaveAttribute('href', '/account');
     expect(within(footer as HTMLElement).getByRole('button', { name: 'Sair' })).toBeInTheDocument();
   });
 

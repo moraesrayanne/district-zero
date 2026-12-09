@@ -16,6 +16,7 @@ export const TotpPage = lazy(() =>
   import('./components/TotpPage').then((module) => ({ default: module.TotpPage })),
 );
 
+export { PasswordConfirmDialog } from './components/PasswordConfirmDialog';
 export type { TotpSetupPhase } from './components/TotpSetup';
 export { destinationFor } from './destination';
 export { useLogout } from './hooks/useLogout';

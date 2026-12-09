@@ -1,6 +1,6 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/shared/api/errors';
@@ -257,5 +257,55 @@ describe('ConfirmDialog layout', () => {
     const { dialog } = await openDialog();
 
     expect(dialog).toHaveAttribute('data-slot', 'dialog-content');
+  });
+});
+
+describe('ConfirmDialog with a field', () => {
+  function WithField(props: Pick<ConfirmDialogProps, 'onConfirm' | 'confirmDisabled'>) {
+    const fieldRef = useRef<HTMLInputElement>(null);
+    return (
+      <Harness initialFocusRef={fieldRef} submitOnEnter {...props}>
+        <input ref={fieldRef} aria-label="Campo" />
+      </Harness>
+    );
+  }
+
+  async function openWithField(props: Parameters<typeof WithField>[0]) {
+    const user = userEvent.setup();
+    render(<WithField {...props} />);
+    await user.click(screen.getByRole('button', { name: 'Abrir' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Desligar o servidor?' });
+    return { user, dialog };
+  }
+
+  it('gives the focus to the field instead of Cancel when asked to', async () => {
+    await openWithField({ onConfirm: vi.fn() });
+
+    expect(screen.getByRole('textbox', { name: 'Campo' })).toHaveFocus();
+  });
+
+  it('confirms with Enter inside the field', async () => {
+    const onConfirm = vi.fn();
+    const { user } = await openWithField({ onConfirm });
+
+    await user.type(screen.getByRole('textbox', { name: 'Campo' }), 'x{Enter}');
+
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  it('keeps the confirm button reachable but inert while it is disabled, with Enter and click', async () => {
+    const onConfirm = vi.fn();
+    const { user, dialog } = await openWithField({ onConfirm, confirmDisabled: true });
+
+    const button = within(dialog).getByRole('button', { name: 'Desligar' });
+    await user.click(button);
+    await user.type(screen.getByRole('textbox', { name: 'Campo' }), '{Enter}');
+
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 });
