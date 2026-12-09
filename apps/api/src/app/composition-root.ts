@@ -1,6 +1,12 @@
 import path from 'node:path';
 import { createWriteGuard, type WriteGuard } from '../core/write-guard';
 import {
+  createAlertAcksRepository,
+  createAlertsRoutes,
+  createAlertsService,
+  type AlertsService,
+} from '../modules/alerts';
+import {
   createChangesHooks,
   createChangesRepository,
   createChangesRoutes,
@@ -95,6 +101,7 @@ export interface ModuleDeps {
   writeGuard: WriteGuard;
   files: ServerFiles;
   changes: ChangesService;
+  alerts: AlertsService;
   mods: ModsService;
   supervisor: Supervisor;
   executor: Executor;
@@ -115,6 +122,7 @@ const MODULES: readonly ModuleFactory[] = [
   ({ metrics }) => createMetricsRoutes({ history: metrics.history }),
   ({ timeline }) => createActivityRoutes({ timeline }),
   ({ changes, passwordConfirmation }) => createChangesRoutes({ changes, passwordConfirmation }),
+  ({ alerts }) => createAlertsRoutes({ alerts }),
   ({ mods, passwordConfirmation }) => createModsRoutes({ mods, passwordConfirmation }),
 ];
 
@@ -249,6 +257,17 @@ export async function createApp(config: Config) {
     },
   });
 
+  const alerts = createAlertsService({
+    backup,
+    changes,
+    server: { externalStart: () => supervisor.state().externalStart },
+    acks: createAlertAcksRepository(database.db),
+    activity,
+    events,
+    clock,
+    logger,
+  });
+
   const players = createPlayersService({
     source: createUserLogSource({ dir: config.dirs.logs }),
     run: { current: () => supervisor.gameRun() },
@@ -291,6 +310,7 @@ export async function createApp(config: Config) {
         writeGuard,
         files,
         changes,
+        alerts,
         mods,
         supervisor,
         executor,
@@ -316,6 +336,7 @@ export async function createApp(config: Config) {
     await supervisor.start();
     await modLoadChecks.start();
     await backup.start();
+    await alerts.start();
     await players.start();
     await metrics.start();
     await ipRetention.start();
@@ -324,6 +345,7 @@ export async function createApp(config: Config) {
     ipRetention.stop();
     metrics.stop();
     modLoadChecks.stop();
+    alerts.stop();
     backup.stop();
     players.stop();
     executor.stop();

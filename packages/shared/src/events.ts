@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ServerProgress, ServerState } from './api/server';
 import { MetricSample } from './api/metrics';
+import { AlertsResponse } from './api/alerts';
 import { OnlinePlayers } from './domain/players';
 import { START_STEPS } from './domain/server-status';
 
@@ -66,6 +67,14 @@ export const ModsStatusEvent = z.object({
 });
 export type ModsStatusEvent = z.infer<typeof ModsStatusEvent>;
 
+// The whole list, in the order of GET /api/alerts: it is short, and the web app writes it straight
+// into its cache. Published only when the list changes.
+export const AlertsEvent = z.object({
+  type: z.literal('alerts'),
+  data: AlertsResponse,
+});
+export type AlertsEvent = z.infer<typeof AlertsEvent>;
+
 export const DzEvent = z.discriminatedUnion('type', [
   HeartbeatEvent,
   ActivityEvent,
@@ -75,6 +84,7 @@ export const DzEvent = z.discriminatedUnion('type', [
   MetricsSampleEvent,
   ChangesEvent,
   ModsStatusEvent,
+  AlertsEvent,
 ]);
 export type DzEvent = z.infer<typeof DzEvent>;
 

@@ -14,4 +14,5 @@ export {
   type BackupState,
   type BackupStatus,
 } from './status';
+export { windowStartOf } from './brasilia-time';
 export { parseResultFile } from './result-file';

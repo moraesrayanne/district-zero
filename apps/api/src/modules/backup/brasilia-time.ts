@@ -69,3 +69,12 @@ export function lastClosedWindow(now: Date): BackupWindow {
     now.getTime() >= todayStart.getTime() + BACKUP_TOLERANCE_MS ? today : previousDay(today);
   return { date: dateKey(civil), start: instantOf(civil, BACKUP_HOUR) };
 }
+
+// The start of the window of a Brasilia date (YYYY-MM-DD), as in `missed:<date>`; null if the text
+// is not a date.
+export function windowStartOf(date: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!match) return null;
+  const civil = { year: Number(match[1]), month: Number(match[2]), day: Number(match[3]) };
+  return instantOf(civil, BACKUP_HOUR);
+}

@@ -193,6 +193,13 @@ const DESCRIBERS: Record<ActivityAction, (details: Details) => ActivityDescripti
       failed: true,
     };
   },
+  'alert.acknowledged': (details) => ({
+    text:
+      details.kind === 'backup.failed'
+        ? 'marcou a falha do backup como vista'
+        : 'marcou um alerta como visto',
+    kind: 'backup',
+  }),
   'user.created': () => ({ text: 'criou uma conta de acesso' }),
   'user.reset': () => ({ text: 'redefiniu o acesso de uma conta' }),
 };
