@@ -8,6 +8,7 @@ import { installEventSource } from './event-source';
 import { installMatchMedia } from './match-media';
 import { accountState } from './msw/handlers/account';
 import { authState } from './msw/handlers/auth';
+import { changesState } from './msw/handlers/changes';
 import { assertNoUnhandledRequests, server, startServer } from './msw/server';
 
 // The pre-commit hook runs every workspace's tests at once, and lazy screens load slowly then.
@@ -65,6 +66,7 @@ afterEach(() => {
   server.resetHandlers();
   authState.reset();
   accountState.reset();
+  changesState.reset();
   assertNoUnhandledRequests();
 });
 

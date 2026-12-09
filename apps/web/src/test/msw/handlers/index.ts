@@ -1,5 +1,6 @@
 import { accountHandlers } from './account';
 import { authHandlers } from './auth';
+import { changesHandlers } from './changes';
 import { eventsHandlers } from './events';
 import { activityHandlers } from './activity';
 import { healthHandlers } from './health';
@@ -15,5 +16,6 @@ export const defaultHandlers = [
   ...serverHandlers,
   ...metricsHandlers,
   ...activityHandlers,
+  ...changesHandlers,
   ...eventsHandlers,
 ];
