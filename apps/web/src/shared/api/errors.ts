@@ -47,6 +47,13 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   MOD_ALREADY_INSTALLED: 'Esse mod já está instalado ou tem uma instalação esperando.',
   MISSING_DEPENDENCIES:
     'Faltam itens que esse mod exige. Instale-os ou confirme que quer seguir assim.',
+  MOD_NOT_INSTALLED: 'Esse mod não está instalado no servidor.',
+  MOD_PROVIDES_MAP_IN_USE:
+    'Esse mod fornece o mapa que o servidor usa, então não pode ser removido. Nada foi alterado.',
+  NO_RECENT_BACKUP:
+    'Não há um backup recente com sucesso. Resolva o problema do backup antes de remover o mod.',
+  MOD_HAS_PENDING_CHANGE:
+    'Esse mod já tem uma mudança esperando. Descarte a pendência em vez de criar outra.',
   INSTALLED_MODS_UNAVAILABLE:
     'Não foi possível ler a lista de mods do servidor agora. Confira o arquivo de configuração e tente de novo.',
   STEAM_UNAVAILABLE: 'Não foi possível falar com a Steam agora. Tente de novo daqui a pouco.',

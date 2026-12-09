@@ -254,6 +254,17 @@ export async function createRig(options: RigOptions = {}) {
     sleep: yieldToEventLoop,
   });
   // The Steam answers from the recorded files and the Workshop folder is the synthetic one.
+  // The last backup, as the tests of the removal set it (the real service reads run/).
+  const backupResult = {
+    recent: true,
+    lastSuccessAt: new Date('2026-01-01T06:00:00Z') as Date | null,
+    hasRecentBackup() {
+      return Promise.resolve({
+        recent: backupResult.recent,
+        lastSuccessAt: backupResult.lastSuccessAt,
+      });
+    },
+  };
   const modIni = { read: async () => (await files.readConfigFile('serverIni')).text };
   const modLoadChecks = createModLoadChecks({
     watch: supervisor,
@@ -272,6 +283,9 @@ export async function createRig(options: RigOptions = {}) {
     clock,
     ini: modIni,
     loadResults: modLoadChecks.results,
+    backup: backupResult,
+    activity: { record: (input) => activity.record(input) },
+    logger: captured.logger,
     workshopFiles: createWorkshopFiles({ dir: workshopDir, logger: captured.logger }),
     changes: {
       pending: () => changes.list(),
@@ -297,7 +311,7 @@ export async function createRig(options: RigOptions = {}) {
         }),
       }),
       createChangesRoutes({ changes, passwordConfirmation }),
-      createModsRoutes({ mods }),
+      createModsRoutes({ mods, passwordConfirmation }),
     ],
     protection: fixture.protection,
   });
@@ -354,6 +368,7 @@ export async function createRig(options: RigOptions = {}) {
     events,
     workshopDir,
     modLoadChecks,
+    backupResult,
     clock,
     advance,
     advanceUntil,

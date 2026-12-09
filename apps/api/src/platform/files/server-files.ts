@@ -77,9 +77,10 @@ export function createServerFiles(options: ServerFilesOptions): ServerFilesAdapt
 
   // Two copies in the same millisecond must still sort in the order they were made.
   let lastStamp = 0;
-  function nextStamp(): string {
+  function nextStamp(): { text: string; at: Date } {
     lastStamp = Math.max(clock.now().getTime(), lastStamp + 1);
-    return stamp(new Date(lastStamp));
+    const at = new Date(lastStamp);
+    return { text: stamp(at), at };
   }
 
   async function readBytes(name: ConfigFileName): Promise<{ bytes: Buffer; mode: number } | null> {
@@ -117,10 +118,11 @@ export function createServerFiles(options: ServerFilesOptions): ServerFilesAdapt
   async function writeCopy(name: ConfigFileName, bytes: Buffer): Promise<FileCopy> {
     const copyId = randomBytes(4).toString('hex');
     const folder = copiesOf(name);
+    const { text: stampText, at } = nextStamp();
     try {
       await fs.mkdir(folder, { recursive: true, mode: 0o700 });
       const handle = await fs.open(
-        path.join(folder, `${nextStamp()}-${copyId}${COPY_SUFFIX}`),
+        path.join(folder, `${stampText}-${copyId}${COPY_SUFFIX}`),
         'wx',
         0o600,
       );
@@ -133,7 +135,7 @@ export function createServerFiles(options: ServerFilesOptions): ServerFilesAdapt
     } catch {
       throw failed(name, 'the copy of the current content failed');
     }
-    return { copyId };
+    return { copyId, createdAt: at };
   }
 
   async function pruneCopies(name: ConfigFileName): Promise<void> {
@@ -218,7 +220,11 @@ export function createServerFiles(options: ServerFilesOptions): ServerFilesAdapt
 
       await syncFolder();
       await pruneCopies(name);
-      return { copyId: copy.copyId, sha256: sha256Of(Buffer.from(change.text, 'utf8')) };
+      return {
+        copyId: copy.copyId,
+        createdAt: copy.createdAt,
+        sha256: sha256Of(Buffer.from(change.text, 'utf8')),
+      };
     });
   }
 

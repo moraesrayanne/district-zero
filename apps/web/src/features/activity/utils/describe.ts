@@ -118,6 +118,20 @@ const DESCRIBERS: Record<ActivityAction, (details: Details) => ActivityDescripti
     const name = text(details, 'name');
     return { text: name === undefined ? 'instalou um mod' : `instalou o mod ${name}`, kind: 'mod' };
   },
+  'mod.remove': (details) => {
+    const title = text(details, 'title');
+    const dependents = Array.isArray(details.dependents) ? details.dependents.length : 0;
+    return {
+      text: title === undefined ? 'removeu um mod' : `removeu o mod ${title}`,
+      detail:
+        dependents === 0
+          ? undefined
+          : dependents === 1
+            ? 'outro mod dependia dele'
+            : `${dependents} outros mods dependiam dele`,
+      kind: 'mod',
+    };
+  },
   'mod.load_failed': (details) => {
     const ids = list(details, 'modIds');
     return {

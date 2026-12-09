@@ -21,6 +21,7 @@ export const ACTIVITY_ACTIONS = [
   'server.start_failed',
   'server.started_late',
   'mod.install',
+  'mod.remove',
   'mod.load_failed',
   'changes.created',
   'changes.applied',

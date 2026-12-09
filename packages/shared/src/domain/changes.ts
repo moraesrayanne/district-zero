@@ -65,7 +65,9 @@ export const ModRemoveIntent = z.strictObject({
   type: z.literal('mod.remove'),
   workshopId: WorkshopId,
   title: z.string().trim().min(1).max(200),
-  modIds: z.array(ModId).min(1).max(MAX_ITEMS),
+  // May be empty: an item with no active Mod ID of its own (all shared with another item) only
+  // leaves WorkshopItems=.
+  modIds: z.array(ModId).max(MAX_ITEMS),
   maps: z.array(MapFolder).max(MAX_ITEMS),
 });
 export type ModRemoveIntent = z.infer<typeof ModRemoveIntent>;

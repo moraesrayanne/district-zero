@@ -62,5 +62,7 @@ export const SubmitResult = z.strictObject({
   result: z.enum(['applied', 'pending', 'discarded']),
   changeId: z.number().int().positive(),
   warnings: z.array(ChangeWarning),
+  // When the copy of the file that came before the write was made (only for `applied`).
+  copyCreatedAt: z.iso.datetime().optional(),
 });
 export type SubmitResult = z.infer<typeof SubmitResult>;
