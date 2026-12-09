@@ -114,3 +114,21 @@ describe('AutoShutdownCard (line)', () => {
     expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
   });
 });
+
+describe('AutoShutdownCard (not active yet)', () => {
+  it('says so in the card, with no time and no control', () => {
+    render(<AutoShutdownCard {...BASE} unavailable remainingMin={18} countdownStartedAt="x" />);
+
+    expect(screen.getByRole('heading', { name: 'Desligamento automático' })).toBeVisible();
+    expect(screen.getByText('Ainda não está ativo')).toBeVisible();
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.queryByRole('spinbutton')).toBeNull();
+    expect(screen.queryByText(/Desliga em/)).toBeNull();
+  });
+
+  it('says so in the line of the phone', () => {
+    render(<AutoShutdownCard {...BASE} unavailable layout="line" />);
+
+    expect(screen.getByText('Desligamento automático: ainda não ativo')).toBeVisible();
+  });
+});

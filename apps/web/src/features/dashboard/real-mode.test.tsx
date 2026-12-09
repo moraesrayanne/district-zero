@@ -69,6 +69,15 @@ describe('the Painel with the real server', () => {
     await waitFor(() => expect(bodies).toEqual([{}]));
   });
 
+  it('says the automatic shutdown is not active yet, with no invented time or control', async () => {
+    serve(ON);
+    await openPainel();
+
+    expect(screen.getByText('Ainda não está ativo')).toBeInTheDocument();
+    expect(screen.queryByText(/Desliga em/)).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'Desligamento automático' })).toBeNull();
+  });
+
   it('says the version is unknown while the game was never read', async () => {
     serve({ game: null });
     await openPainel();

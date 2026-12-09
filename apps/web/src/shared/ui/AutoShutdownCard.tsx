@@ -19,6 +19,8 @@ interface AutoShutdownCardProps {
   // When the running countdown began (ISO).
   countdownStartedAt?: string;
   playersOnline: number;
+  // The feature is not connected to the server yet: no times, no controls, only the notice.
+  unavailable?: boolean;
   onEnabledChange?: (enabled: boolean) => void;
   // Called only with a valid value (a whole number from 5 to 240).
   onMinutesChange?: (minutes: number) => void;
@@ -77,6 +79,10 @@ function linePhrase(props: AutoShutdownCardProps): string {
       return `Desligamento automático ativo: ${minutes} min`;
   }
 }
+
+const UNAVAILABLE_TITLE = 'Ainda não está ativo';
+const UNAVAILABLE_SUB =
+  'O servidor não desliga sozinho por enquanto: ele só desliga quando alguém o desliga.';
 
 function isValidMinutes(text: string): boolean {
   if (!/^\d+$/.test(text.trim())) return false;
@@ -153,11 +159,41 @@ function MinutesField({
 function AutoShutdownCard({
   layout = 'card',
   className,
+  unavailable = false,
   onEnabledChange,
   onMinutesChange,
   ...state
 }: AutoShutdownCardProps) {
   const labelId = useId();
+
+  if (unavailable) {
+    return layout === 'line' ? (
+      <div
+        className={cn('flex items-center gap-2 text-[13px] text-text-soft', className)}
+        data-slot="auto-shutdown"
+      >
+        <ClockIcon />
+        Desligamento automático: ainda não ativo
+      </div>
+    ) : (
+      <section
+        aria-labelledby={labelId}
+        data-slot="auto-shutdown"
+        className={cn(
+          'flex flex-col gap-2.5 rounded-lg border border-border bg-surface-2 p-(--dz-card-padding)',
+          className,
+        )}
+      >
+        <h2 id={labelId} className="text-[12.5px] font-medium text-text-muted">
+          Desligamento automático
+        </h2>
+        <div>
+          <p className="text-sm font-semibold">{UNAVAILABLE_TITLE}</p>
+          <p className="mt-0.5 text-[12.5px] leading-normal text-text-muted">{UNAVAILABLE_SUB}</p>
+        </div>
+      </section>
+    );
+  }
 
   if (layout === 'line') {
     return (

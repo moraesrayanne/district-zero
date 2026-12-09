@@ -266,6 +266,7 @@ export function DashboardPage() {
       remainingMin={status === 'on' ? (snapshot.autoShutdown.remainingMin ?? undefined) : undefined}
       countdownStartedAt={snapshot.autoShutdown.countdownStartedAt ?? undefined}
       playersOnline={live ? players.length : 0}
+      unavailable={!DASHBOARD_MOCK}
       onEnabledChange={(enabled) => actions.setAutoShutdown.mutate({ enabled })}
       onMinutesChange={(minutes) => actions.setAutoShutdown.mutate({ minutes })}
     />
