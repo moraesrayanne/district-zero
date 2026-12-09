@@ -77,7 +77,9 @@ describe('createResultReader', () => {
   it('reads the file again only when its size or modification time changes', async () => {
     copyFileSync(fixturePath('failure-unknown.json'), target);
     const { reader } = setup();
-    const before = statSync(target);
+    // Whole seconds, so the time survives being set again on any file system.
+    const seconds = 1_800_000_000;
+    utimesSync(target, seconds, seconds);
     expect(await reader.read()).toMatchObject({ file: { status: 'failure' } });
 
     // Same size, same time, different content: not read again.
@@ -85,10 +87,10 @@ describe('createResultReader', () => {
       .readFileSync(target, 'utf8')
       .replace('failure', 'success');
     writeFileSync(target, changed.padEnd(statSync(target).size, ' '));
-    utimesSync(target, before.atime, before.mtime);
+    utimesSync(target, seconds, seconds);
     expect(await reader.read()).toMatchObject({ file: { status: 'failure' } });
 
-    utimesSync(target, before.atime, new Date(before.mtimeMs + 5000));
+    utimesSync(target, seconds, seconds + 5);
     expect(await reader.read()).toMatchObject({ file: { status: 'success' } });
   });
 });
