@@ -36,13 +36,13 @@ describe('MSW handlers of the mods', () => {
     });
 
   it('answers a clean check and an applied install by default, and keeps the body', async () => {
-    const check = await fetch('/api/mods/workshop/1000000002/install-check');
-    const response = await post({ workshopId: '1000000002', modIds: ['ExampleLib'] });
+    const check = await fetch('/api/mods/workshop/1000000013/install-check');
+    const response = await post({ workshopId: '1000000013', modIds: ['ExampleLib'] });
 
     expect(await check.json()).toMatchObject({ outcome: 'apply_now', missingDependencies: [] });
     expect(await response.json()).toMatchObject({ result: 'applied' });
     expect(modsState.installBodies()).toEqual([
-      { workshopId: '1000000002', modIds: ['ExampleLib'] },
+      { workshopId: '1000000013', modIds: ['ExampleLib'] },
     ]);
   });
 

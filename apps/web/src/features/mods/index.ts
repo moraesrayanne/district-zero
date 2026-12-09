@@ -1,14 +1,11 @@
-import { lazy, type ComponentType } from 'react';
+import { lazy } from 'react';
 
-import type { ModsPageProps } from './components/ModsPage';
-
-export type { ModsTab } from './components/ModsPage';
 export { applyModsStatus, invalidateInstalledMods } from './live';
+export { useInstalledMods } from './hooks/useInstalledMods';
+export { parseModsSearch, type ModsSearch } from './utils/search';
 
-// The condition stays inline, so the build (which pins the switch to a literal, see
-// vite.config.ts) drops the import while the screen is outside the first version. It opens with
-// the Workshop tab (#98): until then the Workshop side is a stand-in.
-export const ModsPage: ComponentType<ModsPageProps> =
-  import.meta.env.VITE_SAMPLE_SCREENS === 'true'
-    ? lazy(() => import('./components/ModsPage').then((module) => ({ default: module.ModsPage })))
-    : () => null;
+// The screen loads on its own, so the form library and the dialogs stay out of the first load of
+// the Painel.
+export const ModsPage = lazy(() =>
+  import('./components/ModsPage').then((module) => ({ default: module.ModsPage })),
+);

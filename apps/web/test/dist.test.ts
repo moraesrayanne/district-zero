@@ -59,7 +59,6 @@ const SAMPLE_DATA_MARKER = "'69 Ford Mustang";
 const GATED_SCREEN_MARKERS = [
   'Item Condition Overlay',
   'Skill Recovery Journal',
-  'Sem item da Workshop',
   'Multiplicador de sorteios de loot',
   'Só alteradas do padrão',
   'Restaurar um backup e criar backups manuais',
