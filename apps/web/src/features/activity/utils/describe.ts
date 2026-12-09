@@ -111,6 +111,18 @@ const DESCRIBERS: Record<ActivityAction, (details: Details) => ActivityDescripti
       kind: 'mod',
     };
   },
+  'changes.discarded': (details) => {
+    const count = details.count;
+    const text_ =
+      typeof count === 'number' && count > 1
+        ? `descartou ${count} mudanças pendentes`
+        : 'descartou uma mudança pendente';
+    return { text: text_, kind: 'mod' };
+  },
+  'changes.replaced': () => ({
+    text: 'substituiu uma mudança pendente de outra pessoa',
+    kind: 'mod',
+  }),
   'changes.applied': () => ({ text: 'aplicou as mudanças pendentes', kind: 'mod' }),
   'backup.lock_recovered': () => ({
     text: 'liberou o bloqueio de um backup que ficou preso',

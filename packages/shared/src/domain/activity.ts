@@ -23,6 +23,8 @@ export const ACTIVITY_ACTIONS = [
   'mod.install',
   'changes.created',
   'changes.applied',
+  'changes.discarded',
+  'changes.replaced',
   'backup.lock_recovered',
   'user.created',
   'user.reset',

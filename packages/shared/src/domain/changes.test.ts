@@ -119,4 +119,17 @@ describe('states and keys', () => {
     expect(ChangeWarning.parse({ code: 'BASE_MAP_MISSING' })).toEqual({ code: 'BASE_MAP_MISSING' });
     expect(ChangeWarning.safeParse({ code: 'OTHER' }).success).toBe(false);
   });
+
+  it('carries the authors of the pending changes of other people', () => {
+    const warning = {
+      code: 'OTHER_USER_PENDING',
+      authors: [{ kind: 'user', id: 2, name: 'Bia' }],
+    };
+
+    expect(ChangeWarning.parse(warning)).toEqual(warning);
+    expect(ChangeWarning.safeParse({ code: 'OTHER_USER_PENDING', authors: [] }).success).toBe(
+      false,
+    );
+    expect(ChangeWarning.safeParse({ code: 'OTHER_USER_PENDING' }).success).toBe(false);
+  });
 });

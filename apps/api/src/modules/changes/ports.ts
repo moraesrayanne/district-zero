@@ -4,6 +4,11 @@
 export const CONFIG_FILE_NAMES = ['serverIni'] as const;
 export type ConfigFileName = (typeof CONFIG_FILE_NAMES)[number];
 
+// What the changes ask of the users module: only its service (ADR-0002).
+export interface UserNames {
+  usernamesOf(ids: readonly number[]): Promise<Map<number, string>>;
+}
+
 export interface ConfigFileContent {
   // UTF-8 with the BOM, if the file has one, kept in the text (core/ini works on it as it is).
   text: string;

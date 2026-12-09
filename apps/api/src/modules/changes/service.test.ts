@@ -30,6 +30,7 @@ import { createChangesService, type ChangesService } from './service';
 const START = new Date('2026-12-09T12:00:00.000Z');
 const ANA = { kind: 'user', id: 1, name: 'Ana' } satisfies Author;
 const BIA = { kind: 'user', id: 2, name: 'Bia' } satisfies Author;
+const NAMES: Record<number, string> = { 1: 'Ana', 2: 'Bia' };
 const INI = [
   'Mods=base',
   'Password=senha-senha-senha',
@@ -162,6 +163,9 @@ function createRig(options: RigOptions = {}) {
   const changes: ChangesService = createChangesService({
     repository,
     files,
+    users: {
+      usernamesOf: (ids) => Promise.resolve(new Map(ids.map((id) => [id, NAMES[id] ?? '']))),
+    },
     controller,
     supervisor,
     executor: {
@@ -605,5 +609,294 @@ describe('resume', () => {
 
     expect((await rig.repository.getOpenSet())?.status).toBe('pending');
     expect(rig.published).toEqual([]);
+  });
+});
+
+const BIA_AUTHOR = { kind: 'user', id: 2, name: 'Bia' };
+const remove = (workshopId: string): ChangeIntent => ({
+  type: 'mod.remove',
+  workshopId,
+  title: `Example ${workshopId}`,
+  modIds: [`mod${workshopId}`],
+  maps: [],
+});
+const activityOf = (rig: Rig, action: string) =>
+  rig.recorded.filter((entry) => entry.action === action);
+
+describe('pending changes of two people', () => {
+  it('warns that the other person has pending changes, and creates the change', async () => {
+    const rig = createRig();
+    await rig.bootToOn();
+    await rig.changes.submit(install('300', ['modC']), BIA);
+
+    const result = await rig.changes.submit(installB(), ANA);
+
+    expect(result).toEqual({
+      result: 'pending',
+      changeId: 2,
+      warnings: [{ code: 'OTHER_USER_PENDING', authors: [BIA_AUTHOR] }],
+    });
+    expect(await rig.repository.listPending()).toHaveLength(2);
+  });
+
+  it('does not warn about the own pending changes', async () => {
+    const rig = createRig();
+    await rig.bootToOn();
+    await rig.changes.submit(install('300', ['modC']), ANA);
+
+    const result = await rig.changes.submit(installB(), ANA);
+
+    expect(result.warnings).toEqual([]);
+  });
+
+  it('refuses the same target of another person, saying who has it, and creates nothing', async () => {
+    const rig = createRig();
+    await rig.bootToOn();
+    await rig.changes.submit(installB(), BIA);
+
+    const error = await failure(rig.changes.submit(installB(), ANA));
+
+    expect(error.code).toBe('CHANGE_CONFLICT');
+    expect(error.details).toEqual({ changeId: 1, author: BIA_AUTHOR });
+    expect(await rig.repository.listPending()).toHaveLength(1);
+    expect(activityOf(rig, 'changes.replaced')).toEqual([]);
+  });
+
+  it('refuses a removal over the pending install of another person', async () => {
+    const rig = createRig();
+    await rig.bootToOn();
+    await rig.changes.submit(installB(), BIA);
+
+    const error = await failure(rig.changes.submit(remove('200'), ANA));
+
+    expect(error.code).toBe('CHANGE_CONFLICT');
+    expect(await rig.repository.listPending()).toHaveLength(1);
+  });
+
+  it('takes the place of the other person with replace, and records both authors', async () => {
+    const rig = createRig();
+    await rig.bootToOn();
+    await rig.changes.submit(installB(), BIA);
+
+    const result = await rig.changes.submit(installB(), ANA, undefined, { replace: true });
+
+    expect(result).toEqual({ result: 'pending', changeId: 2, warnings: [] });
+    expect(await rig.repository.getChange(1)).toMatchObject({
+      status: 'discarded',
+      resolvedByUserId: 1,
+      replacedBy: 2,
+    });
+    expect((await rig.repository.listPending()).map((change) => change.id)).toEqual([2]);
+    expect(activityOf(rig, 'changes.replaced')).toEqual([
+      {
+        actor: 1,
+        action: 'changes.replaced',
+        details: {
+          replaced: {
+            id: 1,
+            workshopId: '200',
+            type: 'mod.install',
+            title: 'Example 200',
+            authorId: 2,
+          },
+          replacedBy: {
+            id: 2,
+            workshopId: '200',
+            type: 'mod.install',
+            title: 'Example 200',
+            authorId: 1,
+          },
+        },
+      },
+    ]);
+  });
+
+  it('lets the last request of the same person win, without a conflict', async () => {
+    const rig = createRig();
+    await rig.bootToOn();
+    await rig.changes.submit(installB(), ANA);
+
+    const result = await rig.changes.submit({ ...installB(), title: 'Other title' }, ANA);
+
+    expect(result.result).toBe('pending');
+    const pending = await rig.repository.listPending();
+    expect(pending).toHaveLength(1);
+    expect(pending[0]?.intent.title).toBe('Other title');
+    expect(await rig.repository.getChange(1)).toMatchObject({ status: 'discarded', replacedBy: 2 });
+    expect(activityOf(rig, 'changes.replaced')).toEqual([]);
+  });
+
+  it('only takes back the install when the same person removes what it was going to add', async () => {
+    const rig = createRig();
+    await rig.bootToOn();
+    await rig.changes.submit(installB(), ANA);
+
+    const result = await rig.changes.submit(remove('200'), ANA);
+
+    expect(result).toEqual({ result: 'discarded', changeId: 1, warnings: [] });
+    expect(await rig.repository.listPending()).toEqual([]);
+    expect(await rig.repository.getChange(2)).toBeNull();
+    expect(activityOf(rig, 'changes.discarded')).toHaveLength(1);
+    expect(rig.published.at(-1)).toEqual({ type: 'changes', data: { pendingCount: 0 } });
+  });
+
+  it('refuses the conflict before taking the slot when the server is off', async () => {
+    const rig = createRig();
+    await rig.start();
+    await rig.repository.addChange(installB(), BIA.id);
+
+    const error = await failure(rig.changes.submit(installB(), ANA));
+
+    expect(error.code).toBe('CHANGE_CONFLICT');
+    expect(rig.calls).toEqual([]);
+    expect(rig.executor.currentOperation()).toBeNull();
+  });
+
+  it('applies with the server off, and tells that the other person had pending changes', async () => {
+    const rig = createRig();
+    await rig.start();
+    await rig.repository.addChange(install('300', ['modC']), BIA.id);
+
+    const result = await rig.changes.submit(installB(), ANA);
+
+    expect(result.result).toBe('applied');
+    expect(result.warnings).toEqual([{ code: 'OTHER_USER_PENDING', authors: [BIA_AUTHOR] }]);
+  });
+
+  it('keeps two requests from adding the same target at once', async () => {
+    const rig = createRig();
+    await rig.bootToOn();
+
+    const results = await Promise.allSettled([
+      rig.changes.submit(installB(), ANA),
+      rig.changes.submit(installB(), BIA),
+    ]);
+
+    expect(results.map((result) => result.status)).toEqual(['fulfilled', 'rejected']);
+    expect(await rig.repository.listPending()).toHaveLength(1);
+  });
+});
+
+describe('list and discard', () => {
+  it('lists the pending changes with author and date', async () => {
+    const rig = createRig();
+    await rig.bootToOn();
+    await rig.changes.submit(install('300', ['modC']), BIA);
+    await rig.changes.submit(installB(), ANA);
+
+    const list = await rig.changes.list();
+
+    expect(list).toEqual([
+      {
+        id: 1,
+        intent: install('300', ['modC']),
+        author: BIA_AUTHOR,
+        createdAt: expect.stringMatching(/^2026-12-09T/) as string,
+      },
+      {
+        id: 2,
+        intent: installB(),
+        author: { kind: 'user', id: 1, name: 'Ana' },
+        createdAt: expect.stringMatching(/^2026-12-09T/) as string,
+      },
+    ]);
+  });
+
+  it('discards one, records who did it and whose it was, and says it was published', async () => {
+    const rig = createRig();
+    await rig.bootToOn();
+    await rig.changes.submit(installB(), BIA);
+
+    await rig.changes.discard(1, ANA);
+
+    expect(await rig.repository.listPending()).toEqual([]);
+    expect(await rig.repository.getChange(1)).toMatchObject({
+      status: 'discarded',
+      resolvedByUserId: 1,
+    });
+    expect(activityOf(rig, 'changes.discarded')).toEqual([
+      {
+        actor: 1,
+        action: 'changes.discarded',
+        details: {
+          count: 1,
+          changes: [
+            {
+              id: 1,
+              workshopId: '200',
+              type: 'mod.install',
+              title: 'Example 200',
+              authorId: 2,
+            },
+          ],
+        },
+      },
+    ]);
+    expect(rig.published.at(-1)).toEqual({ type: 'changes', data: { pendingCount: 0 } });
+    expect(await rig.repository.getOpenSet()).toBeNull();
+  });
+
+  it('answers NOT_FOUND for an id that does not exist, and NOT_PENDING for one already discarded', async () => {
+    const rig = createRig();
+    await rig.bootToOn();
+    await rig.changes.submit(installB(), BIA);
+    await rig.changes.discard(1, ANA);
+
+    expect((await failure(rig.changes.discard(99, ANA))).code).toBe('NOT_FOUND');
+    expect((await failure(rig.changes.discard(1, ANA))).code).toBe('CHANGE_NOT_PENDING');
+  });
+
+  it('does not discard while the set is being applied', async () => {
+    const rig = createRig();
+    await rig.bootToOn();
+    const { setId } = await rig.repository.addChange(installB(), BIA.id);
+    await rig.repository.markApplying(setId, [], 5);
+
+    expect((await failure(rig.changes.discard(1, ANA))).code).toBe('CHANGE_NOT_PENDING');
+    expect((await failure(rig.changes.discardAll(ANA))).code).toBe('CHANGE_NOT_PENDING');
+    expect(await rig.repository.listPending()).toHaveLength(1);
+  });
+
+  it('discards all of two people in one entry of the Atividade, and closes the set', async () => {
+    const rig = createRig();
+    await rig.bootToOn();
+    await rig.changes.submit(install('300', ['modC']), BIA);
+    await rig.changes.submit(installB(), ANA);
+
+    const count = await rig.changes.discardAll(ANA);
+
+    expect(count).toBe(2);
+    expect(await rig.repository.listPending()).toEqual([]);
+    expect(await rig.repository.getOpenSet()).toBeNull();
+    const [entry, ...rest] = activityOf(rig, 'changes.discarded');
+    expect(rest).toEqual([]);
+    expect(entry).toMatchObject({ actor: 1, details: { count: 2 } });
+    expect((entry?.details?.changes as { authorId: number }[]).map((c) => c.authorId)).toEqual([
+      2, 1,
+    ]);
+  });
+
+  it('answers zero, and records nothing, when there is nothing to discard', async () => {
+    const rig = createRig();
+    await rig.bootToOn();
+
+    expect(await rig.changes.discardAll(ANA)).toBe(0);
+    expect(activityOf(rig, 'changes.discarded')).toEqual([]);
+  });
+
+  it('keeps the entry of a big discard under the limit of the details', async () => {
+    const rig = createRig();
+    await rig.bootToOn();
+    for (let index = 0; index < 40; index += 1) {
+      await rig.changes.submit(
+        { ...install(`${1000 + index}`, [`mod${index}`]), title: 'ü'.repeat(200) },
+        index % 2 === 0 ? ANA : BIA,
+        undefined,
+        { replace: true },
+      );
+    }
+
+    expect(await rig.changes.discardAll(ANA)).toBe(40);
+    expect(activityOf(rig, 'changes.discarded')).toHaveLength(1);
   });
 });

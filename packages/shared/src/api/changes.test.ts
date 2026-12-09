@@ -68,5 +68,6 @@ describe('SubmitResult', () => {
 
     expect(SubmitResult.parse(result)).toEqual(result);
     expect(SubmitResult.safeParse({ ...result, result: 'done' }).success).toBe(false);
+    expect(SubmitResult.safeParse({ ...result, result: 'discarded' }).success).toBe(true);
   });
 });

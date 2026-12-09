@@ -43,11 +43,16 @@ export interface ChangeRecord {
 export interface ChangesRepository {
   getOpenSet(): Promise<OpenSet | null>;
   // Puts the change in the open set, creating it if there is none, in one transaction. A set that
-  // is `applying` takes no more changes: CONFLICT.
+  // is `applying` takes no more changes: CONFLICT. The pending changes in `replaces` are discarded
+  // in the same transaction, marked as replaced by the new one; `replaced` tells which ones were
+  // still pending to be.
   addChange(
     intent: ChangeIntent,
     authorUserId: number,
-  ): Promise<{ changeId: number; setId: number }>;
+    replaces?: readonly number[],
+  ): Promise<{ changeId: number; setId: number; replaced: number[] }>;
+  // Any change, of any state: null when there is none with this id.
+  getChange(changeId: number): Promise<ChangeRecord | null>;
   // The changes of the open set that wait to be applied, oldest first.
   listPending(): Promise<ChangeRecord[]>;
   // pending -> applying, with the keys the application will change and the operation that does it
@@ -123,7 +128,7 @@ export function createChangesRepository(
       };
     },
 
-    addChange(input, authorUserId) {
+    addChange(input, authorUserId, replaces = []) {
       return attempt(() =>
         db.transaction((tx) => {
           const intent = ChangeIntent.parse(input);
@@ -161,9 +166,36 @@ export function createChangesRepository(
             .returning({ id: changes.id })
             .all()[0];
           if (!row) throw new Error('the change was not saved');
-          return { changeId: row.id, setId };
+
+          const replaced =
+            replaces.length === 0
+              ? []
+              : tx
+                  .update(changes)
+                  .set({
+                    status: 'discarded',
+                    resolvedAt: now,
+                    resolvedByUserId: authorUserId,
+                    replacedBy: row.id,
+                  })
+                  .where(
+                    and(
+                      inArray(changes.id, [...replaces]),
+                      eq(changes.changeSetId, setId),
+                      eq(changes.status, 'pending'),
+                    ),
+                  )
+                  .returning({ id: changes.id })
+                  .all()
+                  .map((discarded) => discarded.id);
+          return { changeId: row.id, setId, replaced };
         }),
       );
+    },
+
+    async getChange(changeId) {
+      const [row] = await db.select().from(changes).where(eq(changes.id, changeId)).limit(1);
+      return row ? toRecord(row) : null;
     },
 
     async listPending() {

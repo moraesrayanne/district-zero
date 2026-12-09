@@ -1,8 +1,10 @@
 import {
   ChangeIntent,
+  targetOf,
   type AppliedKey,
   type Author,
   type ChangeWarning,
+  type PendingChange,
   type SubmitResult,
 } from '@dz/shared';
 import { AppError } from '../../core/errors/app-error';
@@ -18,11 +20,14 @@ import {
 } from '../server';
 import { type EventBus } from '../../platform/events';
 import { type ChangeRecord, type ChangesRepository } from './repository';
-import { type ServerFiles } from './ports';
+import { type ServerFiles, type UserNames } from './ports';
 
 const FILE = 'serverIni';
 // What goes into the Atividade is a summary: the list of a big set does not fit its 4 KB.
 const DETAILS_LIST_MAX = 25;
+// A discard lists the changes with their titles: fewer and shorter, to stay under the 4 KB.
+const DISCARD_LIST_MAX = 15;
+const DISCARD_TITLE_MAX = 40;
 
 const LIST_KEYS = [
   ['mods', 'Mods'],
@@ -35,10 +40,32 @@ export interface ApplyOptions {
   snapshot?: boolean;
 }
 
+type UserAuthor = Extract<Author, { kind: 'user' }>;
+
+export interface SubmitOptions {
+  // Takes the place of the pending change of another person on the same target, instead of
+  // being refused with CHANGE_CONFLICT.
+  replace?: boolean;
+}
+
 export interface ChangesService {
   // Writes now with the server off, or keeps the change as pending in any other state. A write
   // that fails saves nothing: the change is discarded and the error is the one of the operation.
-  submit(intent: ChangeIntent, actor: Author, ip?: string): Promise<SubmitResult>;
+  // A pending change of another person on the same target is CHANGE_CONFLICT (with the author)
+  // unless `replace`; one of the same person is replaced by the new one.
+  submit(
+    intent: ChangeIntent,
+    actor: Author,
+    ip?: string,
+    options?: SubmitOptions,
+  ): Promise<SubmitResult>;
+  // The changes of the open set, oldest first, each with its author.
+  list(): Promise<PendingChange[]>;
+  // NOT_FOUND for an id that does not exist; CHANGE_NOT_PENDING for one that is not pending any
+  // more or whose set is being applied.
+  discard(changeId: number, actor: UserAuthor): Promise<void>;
+  // All the pending ones, in one transaction; how many. CHANGE_NOT_PENDING while it is applying.
+  discardAll(actor: UserAuthor): Promise<number>;
   // Applies the pending changes on the file as it is now. Only from inside an operation of the
   // executor (it has the slot and the backup lock), with the container stopped: it checks that
   // again with the controller and writes nothing otherwise.
@@ -56,6 +83,7 @@ export interface ChangesService {
 export interface ChangesServiceDeps {
   repository: ChangesRepository;
   files: ServerFiles;
+  users: UserNames;
   controller: Pick<ControllerPort, 'getState'>;
   supervisor: Pick<Supervisor, 'state'>;
   executor: Pick<Executor, 'runExclusive'>;
@@ -121,6 +149,48 @@ function fileProblem(error: unknown): unknown {
   return error;
 }
 
+type Decision =
+  | { kind: 'conflict'; with: ChangeRecord }
+  | { kind: 'cancel'; changes: [ChangeRecord, ...ChangeRecord[]] }
+  | { kind: 'add'; replaces: ChangeRecord[] };
+
+// What a new change does to the pending ones on the same target. Pure.
+function decide(
+  intent: ChangeIntent,
+  authorId: number,
+  replace: boolean,
+  pending: readonly ChangeRecord[],
+): Decision {
+  const same = pending.filter((change) => change.target === targetOf(intent));
+  const others = same.filter((change) => change.authorUserId !== authorId);
+  const [firstOther] = others;
+  if (firstOther && !replace) return { kind: 'conflict', with: firstOther };
+
+  // Removing what an install of the same person still waits to put there: the install is only
+  // taken back, nothing is left to remove.
+  const [first, ...rest] = same.filter(
+    (change) => change.authorUserId === authorId && change.intent.type === 'mod.install',
+  );
+  if (intent.type === 'mod.remove' && first && others.length === 0) {
+    return { kind: 'cancel', changes: [first, ...rest] };
+  }
+  return { kind: 'add', replaces: same };
+}
+
+function summaryOf(change: ChangeRecord) {
+  return {
+    id: change.id,
+    workshopId: change.intent.workshopId,
+    type: change.intent.type,
+    title: change.intent.title.slice(0, DISCARD_TITLE_MAX),
+    authorId: change.authorUserId,
+  };
+}
+
+type Placed =
+  | { kind: 'added'; changeId: number; warnings: ChangeWarning[] }
+  | { kind: 'cancelled'; changeId: number };
+
 interface Plan {
   keys: AppliedKey[];
   text: string;
@@ -144,6 +214,7 @@ function plan(text: string, pending: readonly ChangeRecord[]): Plan {
 export function createChangesService({
   repository,
   files,
+  users,
   controller,
   supervisor,
   executor,
@@ -151,6 +222,41 @@ export function createChangesService({
   events,
   logger,
 }: ChangesServiceDeps): ChangesService {
+  // One decision at a time: two requests never both see "no one has this target" and add it.
+  let tail: Promise<unknown> = Promise.resolve();
+  function exclusive<T>(work: () => Promise<T>): Promise<T> {
+    const run = tail.then(work, work);
+    tail = run.catch(() => undefined);
+    return run;
+  }
+
+  // The name is resolved here, and not joined in the query (ADR-0002).
+  async function authorsOf(ids: readonly number[]): Promise<Map<number, UserAuthor>> {
+    const unique = [...new Set(ids)];
+    const names = unique.length === 0 ? new Map<number, string>() : await users.usernamesOf(unique);
+    return new Map(
+      unique.map((id) => [id, { kind: 'user', id, name: names.get(id) ?? `Usuário ${id}` }]),
+    );
+  }
+
+  async function conflictOf(change: ChangeRecord): Promise<AppError> {
+    const author = (await authorsOf([change.authorUserId])).get(change.authorUserId);
+    return new AppError('CHANGE_CONFLICT', 'Another person already has a pending change here', {
+      details: { changeId: change.id, author },
+    });
+  }
+
+  async function recordDiscarded(actor: UserAuthor, discarded: readonly ChangeRecord[]) {
+    await record({
+      actor: actor.id,
+      action: 'changes.discarded',
+      details: {
+        count: discarded.length,
+        changes: discarded.slice(0, DISCARD_LIST_MAX).map(summaryOf),
+      },
+    });
+  }
+
   async function publishCount() {
     const pendingCount = (await repository.listPending()).length;
     events.publish({ type: 'changes', data: { pendingCount } });
@@ -265,25 +371,97 @@ export function createChangesService({
     return { warnings };
   }
 
-  async function savePending(intent: ChangeIntent, actor: Extract<Author, { kind: 'user' }>) {
-    const { changeId } = await repository.addChange(intent, actor.id);
+  function place(intent: ChangeIntent, actor: UserAuthor, replace: boolean): Promise<Placed> {
+    return exclusive(async () => {
+      const pending = await repository.listPending();
+      const decision = decide(intent, actor.id, replace, pending);
+      if (decision.kind === 'conflict') throw await conflictOf(decision.with);
+
+      if (decision.kind === 'cancel') {
+        const ids = decision.changes.map((change) => change.id);
+        if ((await repository.markDiscarded(ids, actor.id)) === 0) {
+          throw new AppError('CONFLICT', 'The pending changes are being applied');
+        }
+        await recordDiscarded(actor, decision.changes);
+        await publishCount();
+        return { kind: 'cancelled', changeId: decision.changes[0].id };
+      }
+
+      const { changeId, replaced } = await repository.addChange(
+        intent,
+        actor.id,
+        decision.replaces.map((change) => change.id),
+      );
+      for (const old of decision.replaces) {
+        // Taking the place of one's own pending change is not worth a line in the Atividade.
+        if (!replaced.includes(old.id) || old.authorUserId === actor.id) continue;
+        await record({
+          actor: actor.id,
+          action: 'changes.replaced',
+          details: {
+            replaced: summaryOf(old),
+            replacedBy: {
+              id: changeId,
+              workshopId: intent.workshopId,
+              type: intent.type,
+              title: intent.title.slice(0, DISCARD_TITLE_MAX),
+              authorId: actor.id,
+            },
+          },
+        });
+      }
+
+      const otherIds = pending
+        .filter((change) => change.authorUserId !== actor.id && !replaced.includes(change.id))
+        .map((change) => change.authorUserId);
+      const authors = [...(await authorsOf(otherIds)).values()];
+      const [first, ...rest] = authors;
+      const warnings: ChangeWarning[] = first
+        ? [{ code: 'OTHER_USER_PENDING', authors: [first, ...rest] }]
+        : [];
+      return { kind: 'added', changeId, warnings };
+    });
+  }
+
+  async function savePending(
+    intent: ChangeIntent,
+    actor: UserAuthor,
+    replace: boolean,
+  ): Promise<SubmitResult> {
+    const placed = await place(intent, actor, replace);
+    if (placed.kind === 'cancelled') {
+      return { result: 'discarded', changeId: placed.changeId, warnings: [] };
+    }
     await record({
       actor: actor.id,
       action: 'changes.created',
-      details: { changeId, type: intent.type, workshopId: intent.workshopId, title: intent.title },
+      details: {
+        changeId: placed.changeId,
+        type: intent.type,
+        workshopId: intent.workshopId,
+        title: intent.title,
+      },
     });
     await publishCount();
-    return changeId;
+    return { result: 'pending', changeId: placed.changeId, warnings: placed.warnings };
   }
 
   async function writeNow(
     intent: ChangeIntent,
-    actor: Extract<Author, { kind: 'user' }>,
+    actor: UserAuthor,
     ip: string | undefined,
+    replace: boolean,
   ): Promise<SubmitResult> {
-    const state: { changeId?: number; failure?: unknown; warnings: ChangeWarning[] } = {
-      warnings: [],
-    };
+    // Refused before the slot is taken, so a conflict does not leave a failed operation behind.
+    const early = decide(intent, actor.id, replace, await repository.listPending());
+    if (early.kind === 'conflict') throw await conflictOf(early.with);
+
+    const state: {
+      changeId?: number;
+      cancelledId?: number;
+      failure?: unknown;
+      warnings: ChangeWarning[];
+    } = { warnings: [] };
     const handle = await executor.runExclusive(
       'write',
       { author: actor, ...(ip === undefined ? {} : { ip }) },
@@ -292,8 +470,14 @@ export function createChangesService({
           name: 'write',
           run: async (context) => {
             try {
-              state.changeId = (await repository.addChange(intent, actor.id)).changeId;
-              state.warnings = (await applyPending(context)).warnings;
+              const placed = await place(intent, actor, replace);
+              if (placed.kind === 'cancelled') {
+                state.cancelledId = placed.changeId;
+                return;
+              }
+              state.changeId = placed.changeId;
+              const applied = await applyPending(context);
+              state.warnings = [...placed.warnings, ...applied.warnings];
             } catch (error) {
               state.failure = error;
               throw error;
@@ -304,6 +488,9 @@ export function createChangesService({
     );
     const outcome = await handle.finished;
 
+    if (outcome.status === 'succeeded' && state.cancelledId !== undefined) {
+      return { result: 'discarded', changeId: state.cancelledId, warnings: [] };
+    }
     if (outcome.status === 'succeeded' && state.changeId !== undefined) {
       return { result: 'applied', changeId: state.changeId, warnings: state.warnings };
     }
@@ -319,17 +506,59 @@ export function createChangesService({
   }
 
   return {
-    async submit(input, actor, ip) {
+    async submit(input, actor, ip, options = {}) {
       const parsed = ChangeIntent.safeParse(input);
       if (!parsed.success) throw new AppError('VALIDATION_ERROR', 'The change is not valid');
       if (actor.kind !== 'user') throw new AppError('FORBIDDEN', 'Only a person asks for a change');
 
       // Writing only with the server off; any other state, a pending change, with no file read.
       if (supervisor.state().status !== 'off') {
-        const changeId = await savePending(parsed.data, actor);
-        return { result: 'pending', changeId, warnings: [] };
+        return savePending(parsed.data, actor, options.replace === true);
       }
-      return writeNow(parsed.data, actor, ip);
+      return writeNow(parsed.data, actor, ip, options.replace === true);
+    },
+
+    async list() {
+      const pending = await repository.listPending();
+      const authors = await authorsOf(pending.map((change) => change.authorUserId));
+      return pending.flatMap((change) => {
+        const author = authors.get(change.authorUserId);
+        if (!author) return [];
+        return [
+          {
+            id: change.id,
+            intent: change.intent,
+            author,
+            createdAt: change.createdAt.toISOString(),
+          },
+        ];
+      });
+    },
+
+    async discard(changeId, actor) {
+      const change = await repository.getChange(changeId);
+      if (!change) throw new AppError('NOT_FOUND', 'There is no such change');
+      const notPending = new AppError('CHANGE_NOT_PENDING', 'The change is not pending any more');
+      if (change.status !== 'pending') throw notPending;
+      // The condition is in the update: a set that started applying meanwhile counts zero.
+      if ((await repository.markDiscarded([changeId], actor.id)) === 0) throw notPending;
+      await recordDiscarded(actor, [change]);
+      await publishCount();
+    },
+
+    async discardAll(actor) {
+      const notPending = new AppError('CHANGE_NOT_PENDING', 'The changes are being applied');
+      if ((await repository.getOpenSet())?.status === 'applying') throw notPending;
+      const pending = await repository.listPending();
+      if (pending.length === 0) return 0;
+      const count = await repository.markDiscarded(
+        pending.map((change) => change.id),
+        actor.id,
+      );
+      if (count === 0) throw notPending;
+      await recordDiscarded(actor, pending);
+      await publishCount();
+      return count;
     },
 
     applyPending,

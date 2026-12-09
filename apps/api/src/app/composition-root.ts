@@ -3,6 +3,7 @@ import { createWriteGuard, type WriteGuard } from '../core/write-guard';
 import {
   createChangesHooks,
   createChangesRepository,
+  createChangesRoutes,
   createChangesService,
   type ChangesService,
 } from '../modules/changes';
@@ -98,6 +99,7 @@ const MODULES: readonly ModuleFactory[] = [
   createPlayersRoutes,
   ({ metrics }) => createMetricsRoutes({ history: metrics.history }),
   ({ timeline }) => createActivityRoutes({ timeline }),
+  ({ changes }) => createChangesRoutes({ changes }),
 ];
 
 // The only place that creates adapters and hands them to the modules, by hand and in order.
@@ -172,6 +174,7 @@ export async function createApp(config: Config) {
   const changes = createChangesService({
     repository: createChangesRepository(database.db, { clock, logger }),
     files,
+    users: auth,
     controller: controller.port,
     supervisor,
     executor: {

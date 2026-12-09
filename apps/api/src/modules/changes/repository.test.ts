@@ -208,6 +208,47 @@ describe('listPending', () => {
   });
 });
 
+describe('addChange replacing others', () => {
+  it('discards what it replaces in the same transaction, pointing to the new change', async () => {
+    const old = await repository.addChange(install('1'), ANA);
+
+    const added = await repository.addChange(install('2'), BIA, [old.changeId]);
+
+    expect(added.replaced).toEqual([old.changeId]);
+    expect(await changeRow(old.changeId)).toMatchObject({
+      status: 'discarded',
+      replacedBy: added.changeId,
+      resolvedByUserId: BIA,
+      resolvedAt: NOW,
+    });
+    expect((await repository.listPending()).map((change) => change.id)).toEqual([added.changeId]);
+  });
+
+  it('leaves alone what is not pending any more, and says so', async () => {
+    const old = await repository.addChange(install('1'), ANA);
+    await repository.markDiscarded([old.changeId], ANA);
+
+    const added = await repository.addChange(install('2'), BIA, [old.changeId, 999]);
+
+    expect(added.replaced).toEqual([]);
+    expect(await changeRow(old.changeId)).toMatchObject({ replacedBy: null });
+  });
+});
+
+describe('getChange', () => {
+  it('gives a change of any state, and null for one that does not exist', async () => {
+    const { changeId } = await repository.addChange(install(), ANA);
+    await repository.markDiscarded([changeId], BIA);
+
+    expect(await repository.getChange(changeId)).toMatchObject({
+      id: changeId,
+      status: 'discarded',
+      resolvedByUserId: BIA,
+    });
+    expect(await repository.getChange(999)).toBeNull();
+  });
+});
+
 describe('markApplying', () => {
   it('moves a pending set to applying, with the keys it will change', async () => {
     const { setId } = await repository.addChange(install(), ANA);
