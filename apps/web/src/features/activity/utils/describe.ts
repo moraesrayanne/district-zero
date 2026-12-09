@@ -45,6 +45,10 @@ function loginFailure(details: Details): string {
 const DESCRIBERS: Record<ActivityAction, (details: Details) => ActivityDescription> = {
   'auth.login': () => ({ text: 'entrou no painel' }),
   'auth.login_failed': (details) => ({ text: loginFailure(details), failed: true }),
+  'auth.password_confirm_failed': () => ({
+    text: 'errou a senha ao confirmar uma ação',
+    failed: true,
+  }),
   'auth.locked': (details) => {
     const until = text(details, 'until');
     const time = until === undefined ? '—' : formatTime(until);

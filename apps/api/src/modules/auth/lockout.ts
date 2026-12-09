@@ -8,7 +8,9 @@ import { type SessionInfo, type SessionOrigin, type SessionsService } from './se
 export const MAX_FAILED_ATTEMPTS = 5;
 export const LOCKOUT_MS = 15 * 60 * 1000;
 
-export type FailureReason = 'password' | 'code';
+// `confirmation` is a wrong password on a sensitive action of a logged-in person (AUT-07): it
+// counts with the others, so a stolen session cannot be used to guess the password.
+export type FailureReason = 'password' | 'code' | 'confirmation';
 
 export const isLocked = (
   user: Pick<User, 'lockedUntil'>,
@@ -57,8 +59,9 @@ export function createFailureRecorder({
 
     await activity.record({
       actor: user.id,
-      action: 'auth.login_failed',
-      details: { reason },
+      ...(reason === 'confirmation'
+        ? { action: 'auth.password_confirm_failed' as const }
+        : { action: 'auth.login_failed' as const, details: { reason } }),
       ip: origin.ip,
     });
     if (!result?.lockedUntil) throw wrong;
