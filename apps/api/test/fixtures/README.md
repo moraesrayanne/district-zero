@@ -81,6 +81,16 @@ linha vazia que separa os blocos), na ordem original: `PVP`, `PauseEmpty`, `Open
 `Password`, `WorkshopItems`, `BackupsCount`, `BackupsOnStart` e `ChatMessageSlowModeTime` (o
 último bloco do arquivo). Como no original, o arquivo **não** termina com quebra de linha.
 
+### `ini/synthetic.*.ini`
+
+Fixtures **sintéticas** (nenhum valor é de servidor real) dos casos de borda do `core/ini` (#82).
+Todas têm as mesmas chaves (`ResetID`, `Mods=`, `Password=senha-senha-senha`, `WorkshopItems=`,
+`Map=`, `ServerPlayerID`) e variam só no formato: `lf`, `crlf`, `mixed-eol` (CRLF e LF na mesma
+linha do tempo), `bom` (BOM no começo), `no-final-break` (sem quebra na última linha), `prefixed`
+(`Mods=\idA;\idB`), `missing-key` (sem `WorkshopItems=`) e `duplicated-key` (duas linhas `Mods=`).
+O `Password=senha-senha-senha` existe para os testes conferirem que nenhum resultado nem erro
+devolve o valor de uma chave que não é das três.
+
 ## O que foi substituído
 
 | Dado                   | No bruto                       | Na amostra                                                                                                                        |
