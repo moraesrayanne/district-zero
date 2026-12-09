@@ -2,6 +2,7 @@ import { MetricCard } from '@/shared/ui/MetricCard';
 import { METRIC_LABELS, METRIC_IDS, type MetricId } from '@/shared/ui/metrics';
 import { cn } from '@/shared/utils/cn';
 
+import { DASHBOARD_MOCK } from '../config';
 import { isLive, metricViews, type PanelLayout } from '../format';
 import type { DashboardSnapshot } from '../types';
 
@@ -27,18 +28,20 @@ export function MetricsGrid({ snapshot, layout, selected, onSelect }: MetricsGri
     >
       {METRIC_IDS.map((id) => {
         const view = views?.find((candidate) => candidate.id === id);
-        const measured = live || id === 'disk';
+        const measured = DASHBOARD_MOCK && (live || id === 'disk');
+        // The real measurements (E6) do not exist yet: the sample's numbers never reach the screen.
+        const shown = DASHBOARD_MOCK ? view : undefined;
         return (
           <MetricCard
             key={id}
             size={mobile ? 'sm' : 'md'}
             label={METRIC_LABELS[id]}
             loading={!view}
-            value={view && measured ? view.value : '—'}
-            unit={view && measured ? view.unit : ''}
-            caption={mobile ? undefined : view?.caption}
-            sparkline={view?.sparkline}
-            idle={!measured}
+            value={shown && measured ? shown.value : '—'}
+            unit={shown && measured ? shown.unit : ''}
+            caption={mobile ? undefined : shown?.caption}
+            sparkline={shown?.sparkline}
+            idle={DASHBOARD_MOCK && !measured}
             selected={!mobile && selected === id}
             onSelect={mobile || !onSelect ? undefined : () => onSelect(id)}
           />

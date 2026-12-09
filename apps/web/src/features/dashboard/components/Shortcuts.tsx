@@ -4,6 +4,7 @@ import { isScreenOpen, type GatedScreen } from '@/app/features';
 import { NavIcon } from '@/shared/ui/icons';
 import { formatRelative } from '@/shared/utils/datetime';
 
+import { DASHBOARD_MOCK } from '../config';
 import type { DashboardSnapshot } from '../types';
 
 interface Shortcut {
@@ -15,7 +16,17 @@ interface Shortcut {
   sub: string;
 }
 
+const NO_DATA = '—';
+
+// No screen of these three is connected to the server yet: in the real mode the line is a dash.
 function shortcutsOf(snapshot: DashboardSnapshot): Shortcut[] {
+  if (!DASHBOARD_MOCK) {
+    return [
+      { to: '/mods', icon: 'mods', screen: 'mods', title: 'Mods', sub: NO_DATA },
+      { to: '/world', icon: 'mundo', screen: 'world', title: 'Mundo', sub: NO_DATA },
+      { to: '/activity', icon: 'atividade', screen: 'activity', title: 'Atividade', sub: NO_DATA },
+    ];
+  }
   const { mods, world, lastActivity, now } = snapshot;
   const download = mods.downloadOnStart ? ` · ${mods.downloadOnStart} será baixado ao ligar` : '';
 
