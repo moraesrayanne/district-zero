@@ -4,6 +4,14 @@ import { type Clock } from '../../platform/clock';
 import { type SessionStage } from './schema';
 import { type SessionRepository, type SessionRow } from './session-repository';
 
+// What the list of sessions of an account shows; never the IP nor the token.
+export interface OpenSession {
+  id: number;
+  createdAt: Date;
+  lastUsedAt: Date;
+  userAgent: string | null;
+}
+
 const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 
@@ -63,6 +71,8 @@ export interface SessionsService {
   revoke(sessionId: number, reason: string): Promise<boolean>;
   // Every open session of the user, except one when given (the current one). Returns how many.
   revokeAllOfUser(userId: number, options?: { except?: number; reason?: string }): Promise<number>;
+  // The `active` sessions of the user that still let them in, the most recently used first.
+  listActive(userId: number): Promise<OpenSession[]>;
   // Of the given sessions, the ids that still let their owner in. One query for all of them.
   filterValid(ids: readonly number[]): Promise<Set<number>>;
   // Removes what ended or expired more than a day ago. Returns how many rows it removed.
@@ -154,6 +164,20 @@ export function createSessionsService({
 
     revokeAllOfUser: (userId, { except, reason = 'revoked' } = {}) =>
       repository.revokeAllOfUser(userId, except, reason, clock.now()),
+
+    async listActive(userId) {
+      const now = clock.now();
+      const rows = await repository.findActiveOfUser(userId);
+      return rows
+        .filter((row) => isValid(row, now))
+        .sort((a, b) => b.lastUsedAt.getTime() - a.lastUsedAt.getTime() || b.id - a.id)
+        .map(({ id, createdAt, lastUsedAt, userAgent }) => ({
+          id,
+          createdAt,
+          lastUsedAt,
+          userAgent,
+        }));
+    },
 
     async filterValid(ids) {
       const now = clock.now();

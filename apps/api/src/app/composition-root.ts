@@ -9,6 +9,8 @@ import {
   type ActivityTimeline,
 } from '../modules/activity';
 import {
+  createAccount,
+  createAccountRoutes,
   createAuth,
   createAuthRoutes,
   createPasswordConfirmation,
@@ -16,6 +18,7 @@ import {
   createFirstAccess,
   createLogin,
   createSessions,
+  type AccountService,
   type FirstAccessService,
   type LoginService,
   type SessionsService,
@@ -64,6 +67,7 @@ export interface ModuleDeps {
   sessions: SessionsService;
   login: LoginService;
   firstAccess: FirstAccessService;
+  account: AccountService;
   passwordConfirmation: PasswordConfirmation;
   controller: ControllerPort;
   writeGuard: WriteGuard;
@@ -79,6 +83,7 @@ type ModuleFactory = (deps: ModuleDeps) => RoutePlugin;
 // Each module adds a factory here; it receives the adapters and returns its routes.
 const MODULES: readonly ModuleFactory[] = [
   createAuthRoutes,
+  createAccountRoutes,
   createEventsRoutes,
   createServerRoutes,
   createPlayersRoutes,
@@ -109,6 +114,7 @@ export async function createApp(config: Config) {
   const ipRetention = createIpRetention(database.db, { sessions, clock, logger });
   const login = createLogin(database.db, { auth, sessions, hasher, clock, activity, logger });
   const firstAccess = createFirstAccess(database.db, { auth, sessions, hasher, clock, activity });
+  const account = createAccount(database.db, { auth, sessions, hasher, clock, activity });
   const passwordConfirmation = createPasswordConfirmation(database.db, {
     hasher,
     sessions,
@@ -192,6 +198,7 @@ export async function createApp(config: Config) {
         sessions,
         login,
         firstAccess,
+        account,
         passwordConfirmation,
         controller: controller.port,
         writeGuard,

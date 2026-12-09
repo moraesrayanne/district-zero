@@ -33,7 +33,7 @@ export interface PasswordConfirmationDeps {
 export const wrongPassword = () => new AppError('INVALID_PASSWORD', 'Wrong password');
 
 // The hook for any way of confirming: the real one and the fake of the tests of other modules.
-export function passwordConfirmationHook(
+export function passwordpreHandlerAsyncHookHandler(
   confirmPassword: PasswordConfirmation['confirmPassword'],
 ): preHandlerAsyncHookHandler {
   return async (request) => {
@@ -96,7 +96,7 @@ export function createPasswordConfirmation({
 
   return {
     confirmPassword,
-    requirePasswordConfirmation: () => passwordConfirmationHook(confirmPassword),
+    requirePasswordConfirmation: () => passwordpreHandlerAsyncHookHandler(confirmPassword),
   };
 }
 
@@ -122,6 +122,6 @@ export function createFakePasswordConfirmation(
   return {
     calls,
     confirmPassword,
-    requirePasswordConfirmation: () => passwordConfirmationHook(confirmPassword),
+    requirePasswordConfirmation: () => passwordpreHandlerAsyncHookHandler(confirmPassword),
   };
 }
