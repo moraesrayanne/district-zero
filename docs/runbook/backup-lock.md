@@ -79,8 +79,8 @@ a trava é considerada abandonada.
 | `backup`    | `acquired_at` tem mais de **4 horas**    |
 
 O script **não** atualiza `heartbeat_at`: exigiria um processo em segundo plano no `backup.sh`. O
-tempo limite mais longo cobre a duração do backup. O número de 4 horas é provisório: a #102 (E9-01)
-ajusta olhando a duração real no `backup.log`. Deve ser longo o bastante para nunca roubar a trava
+tempo limite mais longo cobre a duração do backup. O número de 4 horas ficou: a #102 (E9-01)
+mediu o `backup.log` real e o backup leva de 2 a 6 minutos. Deve ser longo o bastante para nunca roubar a trava
 de um backup lento e curto o bastante para não deixar o dashboard travado o dia todo.
 
 Um diretório sem `owner` legível (o script caiu entre o `mkdir` e a escrita) conta como **do
@@ -99,12 +99,14 @@ A API nunca apaga nada em `run/` além de `backup.lock/` (com o token certo) e d
 
 ### Permissão
 
-O script roda como root na VPS, e a API como o usuário do contêiner (UID 1000). Para a API conseguir
-renomear uma trava criada pelo script, o script deve criá-la com o **mesmo dono da pasta `run/`**
-(UID 1000) ou com permissão de grupo. Combinar isso na #102 (E9-01).
+O script roda como o usuário de manutenção da VPS, que é o **UID 1000**, o mesmo usuário do contêiner
+da API e dono da pasta `run/`. Por isso a trava que ele cria já tem o dono certo, e a API consegue
+renomeá-la na recuperação de uma trava abandonada.
 
-Enquanto não for combinado, se a recuperação falhar por permissão, a API **mantém o bloqueio** e
-registra o motivo no log, sem insistir. O dashboard fica recusando operações com `BACKUP_RUNNING`.
+Se um dia o script passar a rodar como outro usuário, a trava precisa ser criada com o dono da pasta
+`run/` (UID 1000) ou com permissão de grupo. Do contrário, se a recuperação falhar por permissão, a
+API **mantém o bloqueio** e registra o motivo no log, sem insistir: o dashboard fica recusando
+operações com `BACKUP_RUNNING`.
 
 ## O que o script faz
 

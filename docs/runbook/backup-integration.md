@@ -1,0 +1,158 @@
+# Integração com o backup
+
+Contrato entre o script do backup diário (`backup.sh`, na VPS) e a API do dashboard: o arquivo de
+resultado, a trava, a cópia do banco e o que entra no restic. A leitura do arquivo pela API é a
+issue #103 (E9-02); este documento é tudo o que ela precisa saber do lado do script.
+
+Decisões de origem: [ADR-0003](../adr/0003-server-supervisor-and-operations.md) (decisão 4, a trava)
+e [ADR-0008](../adr/0008-sqlite-access-library.md) (a cópia do banco). O protocolo da trava tem o
+próprio documento: [backup-lock.md](backup-lock.md), que não se repete aqui.
+
+> [!NOTE]
+> O script em si não está no repositório (tem caminhos e o repositório do restic da VPS). Este texto
+> descreve o que ele faz; os valores reais ficam só na VPS. Os marcadores `<pasta-run>` e
+> `<pasta-de-dados>` são os mesmos do [runbook de publicação](release.md).
+
+## O que o script faz, em ordem
+
+1. Grava o resultado `running`, com o horário de início.
+2. Toma a trava `<pasta-run>/backup.lock/` (protocolo de [backup-lock.md](backup-lock.md)). Se o
+   dashboard está com ela, tenta de novo a cada 10 segundos, por até **30 minutos**. Sem a trava no
+   limite, não faz o backup e grava `failure` com o motivo `lock_timeout`.
+3. Faz uma cópia consistente do banco do dashboard (seção "Cópia do banco").
+4. Envia ao restic o mundo, o `Server`, o `db` do jogo, a cópia do banco e a pasta `file-copies/`.
+5. Aplica a retenção (`forget --prune`) e, aos domingos, confere uma amostra de 5% dos dados.
+6. Grava o resultado final (`success` ou `failure`) e solta a trava. A liberação fica num
+   `trap ... EXIT`: acontece mesmo se o script parar no meio.
+
+O script roda como o usuário de manutenção da VPS, que é o **UID 1000**, o mesmo da API. Por isso a
+trava, o resultado e a cópia do banco já nascem com o dono certo.
+
+## O arquivo de resultado
+
+`<pasta-run>/backup-result.json`, uma linha de JSON, gravada de forma atômica (arquivo temporário na
+mesma pasta e `mv`), com permissão `644`. O horário é sempre **UTC**, no formato ISO 8601
+(`date -u +%Y-%m-%dT%H:%M:%SZ`), mesmo que o cron seja no horário de Brasília.
+
+| Campo           | Quando aparece | Conteúdo                                                                                      |
+| --------------- | -------------- | --------------------------------------------------------------------------------------------- |
+| `version`       | sempre         | `1`. Campos novos podem ser acrescentados sem mudar o número                                  |
+| `status`        | sempre         | `running`, `success` ou `failure`                                                             |
+| `startedAt`     | sempre         | Início da execução                                                                            |
+| `finishedAt`    | não em running | Fim da execução                                                                               |
+| `reason`        | só em failure  | `lock_timeout`, `db_copy_failed`, `restic_failed`, `restic_incomplete` ou `unknown`           |
+| `exitCode`      | só em failure  | Código de saída do passo que falhou (número)                                                  |
+| `snapshotId`    | só em success  | Opcional: id curto do snapshot do restic (hexadecimal), para a lista de backups do épico E14  |
+| `lastSuccessAt` | sempre         | Fim do último `success`, carregado das execuções anteriores. `null` se nunca houve um sucesso |
+
+O JSON é montado a partir de valores fixos (datas, códigos da lista acima e números). **Nenhuma
+saída do restic entra no arquivo**: ele nunca traz caminhos, nomes nem o endereço do repositório.
+
+### Exemplos
+
+Sucesso:
+
+```json
+{
+  "version": 1,
+  "status": "success",
+  "startedAt": "2026-01-02T06:00:01Z",
+  "finishedAt": "2026-01-02T06:03:40Z",
+  "snapshotId": "ab12cd34",
+  "lastSuccessAt": "2026-01-02T06:03:40Z"
+}
+```
+
+Falha (a trava ficou com o dashboard até o fim da espera):
+
+```json
+{
+  "version": 1,
+  "status": "failure",
+  "startedAt": "2026-01-03T06:00:01Z",
+  "finishedAt": "2026-01-03T06:30:02Z",
+  "reason": "lock_timeout",
+  "exitCode": 1,
+  "lastSuccessAt": "2026-01-02T06:03:40Z"
+}
+```
+
+Rodando:
+
+```json
+{
+  "version": 1,
+  "status": "running",
+  "startedAt": "2026-01-04T06:00:01Z",
+  "lastSuccessAt": "2026-01-02T06:03:40Z"
+}
+```
+
+### Motivos de falha
+
+| `reason`            | O que aconteceu                                                                                         |
+| ------------------- | ------------------------------------------------------------------------------------------------------- |
+| `lock_timeout`      | O dashboard segurou a trava durante todos os 30 minutos de espera. Nada foi enviado                     |
+| `db_copy_failed`    | A cópia do banco ou o `integrity_check` dela falhou. Nada foi enviado                                   |
+| `restic_failed`     | O `restic backup` terminou com erro (por exemplo, o repositório não abriu)                              |
+| `restic_incomplete` | O `restic backup` terminou com o código 3: o snapshot existe, mas alguns arquivos não puderam ser lidos |
+| `unknown`           | O script parou por outro motivo (o `trap` grava este resultado antes de sair)                           |
+
+Um backup de mundo com arquivos faltando não é confiável para restaurar, por isso o código 3 conta
+como falha.
+
+### Execução interrompida
+
+Se a VPS reiniciar ou o processo for morto no meio, o arquivo fica em `running` para sempre, porque
+ninguém grava o resultado final (o `trap` não roda num `kill -9` nem numa queda de energia). A
+leitura do arquivo (#103) deve tratar um `running` antigo, sem a trava do backup em `<pasta-run>`,
+como execução interrompida. O tempo limite da trava do backup (4 horas, em
+[backup-lock.md](backup-lock.md)) é uma referência razoável.
+
+### O que não muda o resultado
+
+- Uma falha de **escrita do próprio arquivo** de resultado não impede o backup: o script registra um
+  aviso no `backup.log` e segue.
+- Uma falha do `forget --prune` (por exemplo, uma trava velha no repositório do restic) vira um aviso
+  no `backup.log`. O snapshot foi salvo, então o resultado continua `success`.
+- O `restic check` dominical é só informativo e não altera o resultado.
+
+## Cópia do banco do dashboard
+
+Copiar o arquivo do SQLite com a API gravando pode gerar uma cópia corrompida. Por isso o script usa
+o mesmo método da cópia antes de cada publicação ([release.md](release.md), seção 4):
+
+```bash
+sqlite3 <pasta-de-dados>/dashboard.db ".backup '<pasta-de-dados>/backup-copy/dashboard.db.tmp'"
+sqlite3 <pasta-de-dados>/backup-copy/dashboard.db.tmp 'PRAGMA integrity_check;'   # deve imprimir ok
+```
+
+- Roda como UID 1000: um processo com outro dono criaria os arquivos `-wal` e `-shm` com ele como
+  dono, e a API deixaria de abrir o banco.
+- A cópia tem **nome fixo** (`dashboard.db`, dentro de `<pasta-de-dados>/backup-copy/`) e permissão
+  `600`: ela traz os hashes de senha e os segredos de 2FA cifrados. Só ela e a pasta `file-copies/`
+  vão ao restic; o `dashboard.db` vivo e os `-wal` e `-shm` ficam de fora.
+- Se o `dashboard.db` ainda não existe (dashboard não publicado), o passo é pulado e anotado no
+  `backup.log`: não é falha.
+- A chave do 2FA (`DZ_TOTP_KEY`) e o `.env` **não** entram no backup. O banco vai, e a chave que
+  protege os segredos dele fica só na VPS e na cópia da mantenedora.
+
+## O que a VPS mostra, para calibrar o alerta
+
+Medido no `backup.log` real (primeiros dias de operação):
+
+- O backup leva de **2 a 6 minutos**. O tempo limite de 4 horas da trava é folgado.
+- O Google Drive responde algumas vezes com `403 Quota exceeded ... requests per minute`. O rclone
+  tenta de novo e o restic termina bem: um backup **com avisos no log** é comum e **não** é falha.
+  O alerta deve se basear no resultado (`failure`), não na presença de avisos.
+- Uma noite falhou antes de começar (`Fatal: unable to open repository ... context deadline
+exceeded`): é o caso de `restic_failed`.
+- Quando o `forget --prune` falhou por uma trava velha do restic, o script antigo parava sem
+  registrar o fim. O novo registra o aviso e termina com sucesso.
+
+## Teste da espera pela trava
+
+A espera padrão de 30 minutos pode ser encurtada só para teste, com a variável de ambiente
+`DZ_BACKUP_LOCK_WAIT` (em segundos). Para testar `lock_timeout`, crie a trava como se fosse do
+dashboard (`owner=dashboard`), rode o script com `DZ_BACKUP_LOCK_WAIT=15`, confira o resultado e
+apague a trava de teste. O script **não** apaga a trava de outro dono.
