@@ -4,6 +4,7 @@ import {
   type AppliedKey,
   type Author,
   type ChangeWarning,
+  type ModInstallIntent,
   type PendingChange,
   type SubmitResult,
   type UndoPreviewResponse,
@@ -62,6 +63,9 @@ export interface ChangesService {
   ): Promise<SubmitResult>;
   // The changes of the open set, oldest first, each with its author.
   list(): Promise<PendingChange[]>;
+  // The last install intent of each Workshop item, from a change that waits or was applied: what
+  // the installed list knows about an item that is not on the disk yet.
+  installsOf(workshopIds: readonly string[]): Promise<Map<string, ModInstallIntent>>;
   // NOT_FOUND for an id that does not exist; CHANGE_NOT_PENDING for one that is not pending any
   // more or whose set is being applied.
   discard(changeId: number, actor: UserAuthor): Promise<void>;
@@ -658,6 +662,15 @@ export function createChangesService({
         return savePending(parsed.data, actor, options.replace === true);
       }
       return writeNow(parsed.data, actor, ip, options.replace === true);
+    },
+
+    async installsOf(workshopIds) {
+      const found = new Map<string, ModInstallIntent>();
+      for (const change of await repository.listInstalls(workshopIds)) {
+        if (change.intent.type === 'mod.install')
+          found.set(change.intent.workshopId, change.intent);
+      }
+      return found;
     },
 
     async list() {

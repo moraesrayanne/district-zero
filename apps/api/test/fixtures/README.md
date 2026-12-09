@@ -172,3 +172,34 @@ As prévias só valem em `https` e nestes hosts (a constante `PREVIEW_HOSTS` do 
 `shared.akamai.steamstatic.com`, `cdn.cloudflare.steamstatic.com`.
 
 A lista veio da documentação e do que a Steam costuma usar; **confira com as gravações reais**.
+
+## `workshop/`: a pasta da Workshop
+
+A estrutura de `DZ_WORKSHOP_DIR` (`<workshopId>/mods/<pasta do mod>/...`), com arquivos **sintéticos**
+(IDs `10000000xx`, nomes `Example...`). Os IDs `1000000001` a `1000000003` coincidem com as
+fixtures da Steam, para a lista de instalados juntar os dois lados. O leitor é `platform/workshop-files`.
+
+> [!WARNING]
+> A estrutura da B42 **não foi conferida com itens reais** (KI5 e `damnlib` baixados pelo SteamCMD,
+> como a issue #93 recomenda): é a regra abaixo, escrita a partir da documentação. Conferir e
+> ajustar é um passo manual da mantenedora.
+
+Regra de onde ficam os arquivos de cada mod (a mesma para o `mod.info` e para os mapas):
+
+1. as subpastas de versão (`42`, `42.13`...), da mais nova para a mais antiga;
+2. a própria pasta do mod;
+3. a pasta `common`.
+
+O `mod.info` vale o do primeiro lugar que tiver um; as pastas de mapa (`media/maps/<pasta>`) são a
+união de todos os lugares.
+
+| Item         | O que cobre                                                                                     |
+| ------------ | ----------------------------------------------------------------------------------------------- |
+| `1000000001` | dois mods; um deles com `mod.info` na raiz, em `42` e em `41` (vale o `42`); `require=` com `\` |
+| `1000000002` | a biblioteca exigida pelo item anterior                                                         |
+| `1000000003` | mapa: `media/maps` na raiz do mod e dentro de `42`                                              |
+| `1000000006` | oferece o mesmo Mod ID que o `1000000002` (conflito)                                            |
+| `1000000007` | `id=` do `mod.info` diferente do Mod ID escolhido ao instalar                                   |
+| `1000000008` | `mod.info` acima de 64 KB (recusado)                                                            |
+| `1000000009` | pasta do item sem `mods/` (download em andamento)                                               |
+| `1000000010` | `mod.info` só em `common`                                                                       |

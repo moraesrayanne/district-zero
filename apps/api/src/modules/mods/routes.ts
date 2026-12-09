@@ -1,10 +1,12 @@
 import {
+  InstalledModsResponse,
   WorkshopItemDetails,
   WorkshopParams,
   WorkshopSearchQuery,
   WorkshopSearchResult,
 } from '@dz/shared';
 import { type FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
+import { z } from 'zod';
 import { type ModsService } from './service';
 
 // Reads only: the session is asked for by the protection of the app, like every route. The answer
@@ -12,9 +14,18 @@ import { type ModsService } from './service';
 export function createModsRoutes({
   mods,
 }: {
-  mods: Pick<ModsService, 'search' | 'details'>;
+  mods: Pick<ModsService, 'search' | 'details' | 'listInstalled'>;
 }): FastifyPluginCallbackZod {
   return (app, _options, done) => {
+    app.get(
+      '/api/mods',
+      { schema: { querystring: z.strictObject({}), response: { 200: InstalledModsResponse } } },
+      async (_request, reply) => {
+        void reply.header('cache-control', 'no-store');
+        return mods.listInstalled();
+      },
+    );
+
     app.get(
       '/api/mods/workshop',
       { schema: { querystring: WorkshopSearchQuery, response: { 200: WorkshopSearchResult } } },

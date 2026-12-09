@@ -144,15 +144,17 @@ apps/api/src/
 │   ├── db/                         SQLite + Drizzle: schema.ts, migrations/
 │   ├── controller-client/          cliente HTTP do controller + simulador (só fora de produção)
 │   ├── steam/                      cliente da Steam Web API, o modo gravado e os hosts das imagens
+│   ├── workshop-files/             leitura da pasta da Workshop (somente leitura): mod.info e mapas de cada item
 │   ├── files/                      gravação atômica, cópias, restrição de caminhos
 │   ├── events/                     barramento de eventos interno
 │   ├── game-logs/                  leitura incremental do `*_user.txt` atual (só leitura)
 │   ├── crypto/ · clock/ · logger/ · config/
 │
 └── test/
-    ├── fixtures/                   arquivos de exemplo sintéticos (ini, logs, respostas da Steam)
+    ├── fixtures/                   arquivos de exemplo sintéticos (ini, logs, respostas da Steam, pasta da Workshop)
     ├── integration/                testes que atravessam vários módulos: rotas, simulador e pastas reais
-    └── msw/                        a Steam dos testes: handlers sobre as respostas gravadas (`steam.ts`)
+    ├── msw/                        a Steam dos testes: handlers sobre as respostas gravadas (`steam.ts`)
+    └── workshop.ts                 o caminho da pasta da Workshop sintética (`fixtures/workshop`)
 ```
 
 **A regra de dependência (Clean Architecture enxuta, ADR-0002):**

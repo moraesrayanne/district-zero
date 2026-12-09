@@ -55,6 +55,7 @@ import {
 import { createControllerAdapter } from '../platform/controller-client';
 import { createStatfsDiskUsage } from '../platform/disk';
 import { createWorkshop } from '../platform/steam';
+import { createWorkshopFiles } from '../platform/workshop-files';
 import { createUserLogSource } from '../platform/game-logs';
 import { type Config } from '../platform/config';
 import { createSystemClock, type Clock } from '../platform/clock';
@@ -201,7 +202,16 @@ export async function createApp(config: Config) {
     logger,
   });
 
-  const mods = createModsService({ steam: createWorkshop(config), clock });
+  const mods = createModsService({
+    steam: createWorkshop(config),
+    clock,
+    ini: { read: async () => (await files.readConfigFile('serverIni')).text },
+    workshopFiles: createWorkshopFiles({ dir: config.dirs.workshop, logger }),
+    changes: {
+      pending: async () => (await changes.list()).map((change) => change.intent),
+      installsOf: (workshopIds) => changes.installsOf(workshopIds),
+    },
+  });
 
   const players = createPlayersService({
     source: createUserLogSource({ dir: config.dirs.logs }),

@@ -2,13 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { useSteamServer, FAKE_STEAM_KEY } from '../../../test/msw/steam';
 import { createFakeClock } from '../../platform/clock';
 import { createSteamWorkshop } from '../../platform/steam/workshop';
+import { noInstalledSources } from './test-support';
 import { DETAILS_TTL_MS, SEARCH_TTL_MS, createModsService } from './service';
 
 const { calls } = useSteamServer();
 
 function setup() {
   const clock = createFakeClock();
-  const mods = createModsService({ steam: createSteamWorkshop({ apiKey: FAKE_STEAM_KEY }), clock });
+  const mods = createModsService({
+    ...noInstalledSources,
+    steam: createSteamWorkshop({ apiKey: FAKE_STEAM_KEY }),
+    clock,
+  });
   return { clock, mods };
 }
 const QUERY = { q: '', sort: 'relevance', page: 1, perPage: 20 } as const;
@@ -82,6 +87,7 @@ describe('search', () => {
 
   it('keeps a limited number of answers', async () => {
     const mods = createModsService({
+      ...noInstalledSources,
       steam: createSteamWorkshop({ apiKey: FAKE_STEAM_KEY }),
       clock: createFakeClock(),
       maxEntries: 2,

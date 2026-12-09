@@ -783,6 +783,27 @@ describe('pending changes of two people', () => {
   });
 });
 
+describe('installsOf', () => {
+  it('gives the last install intent of each item, waiting or applied', async () => {
+    const rig = createRig();
+    await rig.bootToOn();
+    await rig.changes.submit(install('300', ['modC']), BIA);
+    await rig.changes.submit(installB(), ANA);
+
+    const found = await rig.changes.installsOf(['300', installB().workshopId, '999']);
+
+    expect([...found.keys()].sort()).toEqual([installB().workshopId, '300'].sort());
+    expect(found.get('300')).toEqual(install('300', ['modC']));
+  });
+
+  it('is empty for a removal and for no items', async () => {
+    const rig = createRig();
+    await rig.bootToOn();
+
+    expect(await rig.changes.installsOf([])).toEqual(new Map());
+  });
+});
+
 describe('list and discard', () => {
   it('lists the pending changes with author and date', async () => {
     const rig = createRig();

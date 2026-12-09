@@ -76,6 +76,9 @@ export interface ChangesRepository {
   // Discards the ones that are still pending in a set that is still pending; returns how many.
   // A set left with nothing pending is discarded too.
   markDiscarded(changeIds: readonly number[], userId: number): Promise<number>;
+  // The install changes of these Workshop items that wait or were applied, oldest first (what a
+  // discarded or taken-back one said does not count).
+  listInstalls(workshopIds: readonly string[]): Promise<ChangeRecord[]>;
   // The changes applied from `time` on, oldest first.
   listAppliedSince(time: Date): Promise<ChangeRecord[]>;
   // The sets still `applied` after `since` (all of them when null), oldest first.
@@ -379,6 +382,25 @@ export function createChangesRepository(
           return row.id;
         }),
       );
+    },
+
+    async listInstalls(workshopIds) {
+      if (workshopIds.length === 0) return [];
+      const rows = await db
+        .select()
+        .from(changes)
+        .where(
+          and(
+            eq(changes.intent, 'mod.install'),
+            inArray(changes.status, ['pending', 'applied']),
+            inArray(
+              changes.target,
+              workshopIds.map((id) => `mod:${id}`),
+            ),
+          ),
+        )
+        .orderBy(asc(changes.id));
+      return rows.map(toRecord);
     },
 
     async listAppliedSince(time) {

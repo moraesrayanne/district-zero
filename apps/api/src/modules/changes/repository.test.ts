@@ -158,6 +158,43 @@ describe('only one open set', () => {
   });
 });
 
+describe('listInstalls', () => {
+  const remove = (workshopId: string): ChangeIntent => ({
+    type: 'mod.remove',
+    workshopId,
+    title: 'Example mod',
+    modIds: [`mod${workshopId}`],
+    maps: [],
+  });
+
+  it('gives the install changes of the items, pending or applied, oldest first', async () => {
+    const applied = await repository.addChange(install('1'), ANA);
+    await apply(applied.setId);
+    const pending = await repository.addChange(install('1'), BIA);
+    await repository.addChange(install('2'), BIA);
+    await repository.addChange(install('3'), BIA);
+
+    const found = await repository.listInstalls(['1', '2']);
+
+    expect(found.map((change) => change.id)).toEqual([applied.changeId, pending.changeId, 3]);
+  });
+
+  it('leaves out what was discarded, taken back, a removal and other items', async () => {
+    const a = await repository.addChange(install('1'), ANA);
+    await repository.markDiscarded([a.changeId], ANA);
+    await repository.addChange(remove('1'), ANA);
+    await repository.addChange(install('9'), ANA);
+
+    expect(await repository.listInstalls(['1'])).toEqual([]);
+  });
+
+  it('answers an empty list without asking the database when there are no items', async () => {
+    await repository.addChange(install('1'), ANA);
+
+    expect(await repository.listInstalls([])).toEqual([]);
+  });
+});
+
 describe('listPending', () => {
   it('lists the pending changes of the open set, oldest first', async () => {
     const a = await repository.addChange(install('1'), ANA);
