@@ -80,7 +80,7 @@ function linePhrase(props: AutoShutdownCardProps): string {
   }
 }
 
-const UNAVAILABLE_TITLE = 'Ainda não está ativo';
+const UNAVAILABLE_TITLE = 'Ainda não ativo';
 const UNAVAILABLE_SUB =
   'O servidor não desliga sozinho por enquanto: ele só desliga quando alguém o desliga.';
 
@@ -90,19 +90,20 @@ function isValidMinutes(text: string): boolean {
   return value >= MIN_MINUTES && value <= MAX_MINUTES;
 }
 
+// `minutes` is null when there is no value to show: the field is empty, with a dash.
 function MinutesField({
   minutes,
   disabled,
   onMinutesChange,
-}: Pick<AutoShutdownCardProps, 'minutes' | 'onMinutesChange'> & { disabled: boolean }) {
+}: Pick<AutoShutdownCardProps, 'onMinutesChange'> & { minutes: number | null; disabled: boolean }) {
   const messageId = useId();
-  const [text, setText] = useState(String(minutes));
-  const [synced, setSynced] = useState(minutes);
+  const [text, setText] = useState(minutes === null ? '' : String(minutes));
+  const [synced, setSynced] = useState<number | null>(minutes);
 
   // The server value changed from outside (another administrator, a scenario): show it.
   if (synced !== minutes) {
     setSynced(minutes);
-    setText(String(minutes));
+    setText(minutes === null ? '' : String(minutes));
   }
 
   const invalid = !disabled && !isValidMinutes(text);
@@ -122,6 +123,7 @@ function MinutesField({
             min={MIN_MINUTES}
             max={MAX_MINUTES}
             value={text}
+            placeholder="—"
             disabled={disabled}
             aria-invalid={invalid || undefined}
             aria-describedby={invalid ? messageId : undefined}
@@ -184,13 +186,23 @@ function AutoShutdownCard({
           className,
         )}
       >
-        <h2 id={labelId} className="text-[12.5px] font-medium text-text-muted">
-          Desligamento automático
-        </h2>
+        <div className="flex items-center justify-between text-[12.5px] font-medium text-text-muted">
+          <h2 id={labelId} className="font-medium">
+            Desligamento automático
+          </h2>
+          <Switch
+            checked={false}
+            disabled
+            aria-labelledby={labelId}
+            labels={{ on: 'Ativo', off: 'Inativo' }}
+            className="text-xs"
+          />
+        </div>
         <div>
           <p className="text-sm font-semibold">{UNAVAILABLE_TITLE}</p>
           <p className="mt-0.5 text-[12.5px] leading-normal text-text-muted">{UNAVAILABLE_SUB}</p>
         </div>
+        <MinutesField minutes={null} disabled />
       </section>
     );
   }

@@ -73,9 +73,33 @@ describe('the Painel with the real server', () => {
     serve(ON);
     await openPainel();
 
-    expect(screen.getByText('Ainda não está ativo')).toBeInTheDocument();
+    expect(screen.getByText('Ainda não ativo')).toBeInTheDocument();
     expect(screen.queryByText(/Desliga em/)).toBeNull();
-    expect(screen.queryByRole('switch', { name: 'Desligamento automático' })).toBeNull();
+    expect(screen.getByRole('switch', { name: 'Desligamento automático' })).toBeDisabled();
+  });
+
+  it('shows no sample data: metrics, history and shortcuts have nothing to say yet', async () => {
+    serve(ON, ['Jogador1']);
+    await openPainel();
+
+    const cards = Array.from(document.querySelectorAll('[data-slot="metric-card"]'));
+    expect(cards).toHaveLength(4);
+    for (const card of cards) {
+      expect(card.querySelector('svg')).toBeNull();
+      expect(card).toHaveTextContent('—');
+      expect(card.textContent).not.toMatch(/\d/);
+    }
+
+    const history = screen.getByRole('region', { name: 'Histórico' });
+    expect(within(history).getByText('Em breve')).toBeInTheDocument();
+    expect(within(history).queryByRole('tab')).toBeNull();
+    expect(history.querySelector('svg')).toBeNull();
+
+    const shortcuts = screen.getByRole('navigation', { name: 'Atalhos' });
+    expect(shortcuts).not.toHaveTextContent(/instalados|opções|há \d/);
+
+    // No invented capacity next to the count of players.
+    expect(screen.queryByText(/\/ 32/)).toBeNull();
   });
 
   it('says the version is unknown while the game was never read', async () => {

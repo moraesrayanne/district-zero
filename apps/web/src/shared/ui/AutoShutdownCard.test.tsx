@@ -116,13 +116,15 @@ describe('AutoShutdownCard (line)', () => {
 });
 
 describe('AutoShutdownCard (not active yet)', () => {
-  it('says so in the card, with no time and no control', () => {
+  it('says so in the card, with no time and the controls off', () => {
     render(<AutoShutdownCard {...BASE} unavailable remainingMin={18} countdownStartedAt="x" />);
 
     expect(screen.getByRole('heading', { name: 'Desligamento automático' })).toBeVisible();
-    expect(screen.getByText('Ainda não está ativo')).toBeVisible();
-    expect(screen.queryByRole('switch')).toBeNull();
-    expect(screen.queryByRole('spinbutton')).toBeNull();
+    expect(screen.getByText('Ainda não ativo')).toBeVisible();
+    expect(screen.getByRole('switch', { name: 'Desligamento automático' })).toBeDisabled();
+    expect(screen.getByRole('switch', { name: 'Desligamento automático' })).not.toBeChecked();
+    expect(screen.getByLabelText(/Desligar após/)).toBeDisabled();
+    expect(screen.getByLabelText(/Desligar após/)).toHaveValue(null);
     expect(screen.queryByText(/Desliga em/)).toBeNull();
   });
 
