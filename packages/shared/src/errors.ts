@@ -39,6 +39,7 @@ export const ERROR_CODES = [
   'NOTHING_TO_UNDO',
   'PENDING_CHANGES_INVALID',
   'SERVER_INI_INVALID',
+  'SERVER_NOT_STOPPED',
 ] as const;
 
 export const ErrorCode = z.enum(ERROR_CODES);

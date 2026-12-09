@@ -28,6 +28,20 @@ describe('describeActivity', () => {
     expect(describeActivity('mod.install', { name: 42 }).text).toBe('instalou um mod');
   });
 
+  it('describes the pending changes that were left and the ones that were applied', () => {
+    expect(describeActivity('changes.created', { title: 'Example Mod' })).toEqual({
+      text: 'deixou uma mudança pendente: Example Mod',
+      kind: 'mod',
+    });
+    expect(describeActivity('changes.created', { title: 7 }).text).toBe(
+      'deixou uma mudança pendente',
+    );
+    expect(describeActivity('changes.applied', {})).toEqual({
+      text: 'aplicou as mudanças pendentes',
+      kind: 'mod',
+    });
+  });
+
   it('tells a power action that worked from one that failed, with the reason when it is known', () => {
     expect(describeActivity('server.start', { result: 'succeeded' })).toEqual({
       text: 'ligou o servidor',

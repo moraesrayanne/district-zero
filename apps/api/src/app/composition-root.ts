@@ -1,5 +1,11 @@
 import path from 'node:path';
 import { createWriteGuard, type WriteGuard } from '../core/write-guard';
+import {
+  createChangesHooks,
+  createChangesRepository,
+  createChangesService,
+  type ChangesService,
+} from '../modules/changes';
 import { type ServerFiles } from '../modules/changes/ports';
 import {
   createActivity,
@@ -37,7 +43,6 @@ import {
   createServerRoutes,
   createStartFailureService,
   createSupervisor,
-  noHooks,
   type ControllerPort,
   type Executor,
   type OperationPort,
@@ -74,6 +79,7 @@ export interface ModuleDeps {
   controller: ControllerPort;
   writeGuard: WriteGuard;
   files: ServerFiles;
+  changes: ChangesService;
   supervisor: Supervisor;
   executor: Executor;
   players: PlayersService;
@@ -161,13 +167,26 @@ export async function createApp(config: Config) {
     simulated: controller.kind === 'simulated',
     gameVersion: createGameVersionReader({ dir: config.dirs.steamapps, logger }),
   });
-  // E7-05 replaces the empty hooks with the one that applies the pending changes.
+  // The changes need the executor to write with the server off, and the executor needs their hooks
+  // to apply them: the port closes the loop, as with the supervisor.
+  const changes = createChangesService({
+    repository: createChangesRepository(database.db, { clock, logger }),
+    files,
+    controller: controller.port,
+    supervisor,
+    executor: {
+      runExclusive: (kind, requester, steps) => executor.runExclusive(kind, requester, steps),
+    },
+    activity,
+    events,
+    logger,
+  });
   const executor = createExecutor({
     controller: controller.port,
     supervisor,
     backupLock,
     operations: operationsRepository,
-    hooks: noHooks,
+    hooks: createChangesHooks(changes),
     activity,
     clock,
     logger,
@@ -214,6 +233,7 @@ export async function createApp(config: Config) {
         controller: controller.port,
         writeGuard,
         files,
+        changes,
         supervisor,
         executor,
         players,
@@ -233,6 +253,8 @@ export async function createApp(config: Config) {
     // A write the last run did not finish leaves a temporary file; only when writing is allowed.
     if (writeGuard.status().ok) await files.removeStaleTemporaries();
     await executor.reconcile();
+    // After the operations are settled: an application cut off by a restart is closed or reopened.
+    await changes.resume();
     await supervisor.start();
     await players.start();
     await metrics.start();

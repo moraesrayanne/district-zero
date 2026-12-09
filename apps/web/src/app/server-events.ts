@@ -28,6 +28,10 @@ export const serverEventHandlers: ServerEventHandlers = {
   'server.progress': applyServerProgress,
   players: applyPlayers,
   'metrics.sample': applyMetricsSample,
+  // Only the count changed: the list of pending changes is read again.
+  changes: (_data, queryClient) => {
+    void queryClient.invalidateQueries({ queryKey: ['changes'] });
+  },
 };
 
 export function handleServerEvent(

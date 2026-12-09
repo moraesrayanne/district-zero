@@ -17,6 +17,15 @@ describe('handleServerEvent', () => {
     expect(heartbeat).toHaveBeenCalledExactlyOnceWith(event.data, queryClient);
   });
 
+  it('reads the list of pending changes again when they change', () => {
+    const queryClient = new QueryClient();
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+
+    handleServerEvent({ type: 'changes', data: { pendingCount: 2 } }, queryClient);
+
+    expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: ['changes'] });
+  });
+
   it('needs an entry for every event type of the contract', () => {
     // @ts-expect-error heartbeat is missing: a new event in @dz/shared breaks the typecheck the same way
     const incomplete: ServerEventHandlers = {};

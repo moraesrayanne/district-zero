@@ -282,7 +282,11 @@ export function createExecutor(deps: ExecutorDeps): Executor {
     plan: readonly PlanStep[],
     from: number,
   ): Promise<OperationOutcome> {
-    const context: OperationContext = { operationId: live.id, requestedBy: live.requestedBy };
+    const context: OperationContext = {
+      operationId: live.id,
+      kind: live.kind,
+      requestedBy: live.requestedBy,
+    };
     let errorCode: string | null = null;
     try {
       for (let index = from; index < plan.length; index += 1) {
