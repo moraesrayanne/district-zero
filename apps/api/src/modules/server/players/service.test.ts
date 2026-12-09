@@ -39,7 +39,9 @@ afterEach(() => {
   for (const cleanup of cleanups.splice(0)) cleanup();
 });
 
-function createRig(initial: GameRun = { kind: 'running', startedAt: STARTED, loading: false }) {
+function createRig(
+  initial: GameRun = { kind: 'running', startedAt: STARTED, loading: false, ready: false },
+) {
   const clock = createFakeClock(NOW);
   const events = new EventBus();
   const published: DzEvent[] = [];
@@ -115,7 +117,7 @@ describe('what the container says', () => {
   });
 
   it('says nobody is there while the game loads, without looking at the file', async () => {
-    const rig = createRig({ kind: 'running', startedAt: STARTED, loading: true });
+    const rig = createRig({ kind: 'running', startedAt: STARTED, loading: true, ready: false });
 
     const result = await rig.players.refresh();
 
@@ -212,7 +214,7 @@ describe('reading the file', () => {
     rig.state.reads.push(read(join('1', 'Jogador1', '20:26:10.000')));
     await rig.players.refresh();
     const newStart = new Date('2026-12-05T20:29:00.000Z');
-    rig.state.run = { kind: 'running', startedAt: newStart, loading: false };
+    rig.state.run = { kind: 'running', startedAt: newStart, loading: false, ready: false };
     const before = rig.state.forgotten;
     // The old file again, with a join that has no leave: that run crashed.
     rig.state.reads.push(read(join('1', 'Jogador1', '20:26:10.000'), { restarted: true }));
@@ -227,7 +229,7 @@ describe('reading the file', () => {
 describe('a file that is not there, or cannot be read', () => {
   it('shows an empty list before two minutes and says it was not found after', async () => {
     const startedAt = new Date(NOW.getTime() - 30_000);
-    const rig = createRig({ kind: 'running', startedAt, loading: false });
+    const rig = createRig({ kind: 'running', startedAt, loading: false, ready: false });
     rig.state.reads.push({ kind: 'missing' }, { kind: 'missing' });
 
     expect(await rig.players.refresh()).toMatchObject({ certainty: 'known', players: [] });
@@ -237,6 +239,48 @@ describe('a file that is not there, or cannot be read', () => {
       certainty: 'unknown',
       reason: 'LOG_NOT_FOUND',
     });
+  });
+
+  it('says nobody is there, with no file, when the game said it is ready', async () => {
+    const startedAt = new Date(NOW.getTime() - 3 * 60 * 60_000);
+    const rig = createRig({ kind: 'running', startedAt, loading: false, ready: true });
+    rig.state.reads.push({ kind: 'missing' });
+
+    expect(await rig.players.refresh()).toEqual({
+      certainty: 'known',
+      players: [],
+      emptySince: startedAt.toISOString(),
+      checkedAt: NOW.toISOString(),
+    });
+  });
+
+  it('stays in doubt about a missing file when the game did not say it is ready', async () => {
+    const startedAt = new Date(NOW.getTime() - 3 * 60 * 60_000);
+    const rig = createRig({ kind: 'running', startedAt, loading: false, ready: false });
+    rig.state.reads.push({ kind: 'missing' });
+
+    expect(await rig.players.refresh()).toMatchObject({
+      certainty: 'unknown',
+      reason: 'LOG_NOT_FOUND',
+    });
+  });
+
+  it('stays in doubt about a file that is there and cannot be read, even when ready', async () => {
+    const rig = createRig({ kind: 'running', startedAt: STARTED, loading: false, ready: true });
+    rig.state.reads.push({ kind: 'unreadable' });
+
+    expect(await rig.players.refresh()).toMatchObject({
+      certainty: 'unknown',
+      reason: 'LOG_UNREADABLE',
+    });
+  });
+
+  it('shows the players of a file that appeared after an empty ready game', async () => {
+    const rig = createRig({ kind: 'running', startedAt: STARTED, loading: false, ready: true });
+    rig.state.reads.push({ kind: 'missing' }, read(join('1', 'Jogador1', '20:26:10.000')));
+
+    expect(await rig.players.refresh()).toMatchObject({ certainty: 'known', players: [] });
+    expect(rig.names(await rig.players.refresh())).toEqual(['Jogador1']);
   });
 
   it('says it cannot read, never an empty list, and tries again from the start', async () => {
@@ -340,7 +384,9 @@ describe('with a real folder', () => {
     const events = new EventBus();
     const players = createPlayersService({
       source: createUserLogSource({ dir }),
-      run: { current: () => ({ kind: 'running', startedAt: STARTED, loading: false }) },
+      run: {
+        current: () => ({ kind: 'running', startedAt: STARTED, loading: false, ready: false }),
+      },
       clock,
       events,
       logger: captured.logger,

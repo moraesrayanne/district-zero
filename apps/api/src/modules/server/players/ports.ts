@@ -2,7 +2,14 @@
 
 // The container, as the supervisor knows it.
 export type GameRun =
-  | { kind: 'running'; startedAt: Date; loading: boolean }
+  | {
+      kind: 'running';
+      startedAt: Date;
+      loading: boolean;
+      // The game said SERVER STARTED in this run: it is up, so a missing players file only means
+      // that nobody has joined yet.
+      ready: boolean;
+    }
   | { kind: 'stopped' }
   | { kind: 'unknown' };
 
