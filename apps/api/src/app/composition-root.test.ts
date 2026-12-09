@@ -269,3 +269,45 @@ describe('createApp', () => {
     });
   });
 });
+
+describe('createApp and the files of the game', () => {
+  const leftover = '.district.ini.dz-tmp-abc123';
+
+  function folders(except: string[] = []) {
+    const names = ['Server', 'Logs', 'workshop', 'steamapps', 'run'].filter(
+      (name) => !except.includes(name),
+    );
+    for (const name of names) mkdirSync(path.join(dataDir, name));
+    mkdirSync(path.join(dataDir, 'Server'), { recursive: true });
+    writeFileSync(path.join(dataDir, 'Server', 'district.ini'), 'Mods=\n');
+    writeFileSync(path.join(dataDir, 'Server', leftover), 'half');
+    return configOf({
+      DZ_DATA_DIR: path.join(dataDir, 'data'),
+      DZ_SERVER_DIR: path.join(dataDir, 'Server'),
+      DZ_LOGS_DIR: path.join(dataDir, 'Logs'),
+      DZ_WORKSHOP_DIR: path.join(dataDir, 'workshop'),
+      DZ_STEAMAPPS_DIR: path.join(dataDir, 'steamapps'),
+      DZ_RUN_DIR: path.join(dataDir, 'run'),
+    });
+  }
+
+  it('deletes what an interrupted write left in the folder of the server when it starts', async () => {
+    mkdirSync(path.join(dataDir, 'data'));
+    const app = await createApp(folders());
+
+    await app.ready();
+
+    expect(readdirSync(path.join(dataDir, 'Server'))).toEqual(['district.ini']);
+    await app.close();
+  });
+
+  it('leaves the folder alone when the self-check blocked the writes', async () => {
+    mkdirSync(path.join(dataDir, 'data'));
+    const app = await createApp(folders(['run']));
+
+    await app.ready();
+
+    expect(readdirSync(path.join(dataDir, 'Server')).sort()).toEqual([leftover, 'district.ini']);
+    await app.close();
+  });
+});
