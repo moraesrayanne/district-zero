@@ -99,7 +99,7 @@ const MODULES: readonly ModuleFactory[] = [
   createPlayersRoutes,
   ({ metrics }) => createMetricsRoutes({ history: metrics.history }),
   ({ timeline }) => createActivityRoutes({ timeline }),
-  ({ changes }) => createChangesRoutes({ changes }),
+  ({ changes, passwordConfirmation }) => createChangesRoutes({ changes, passwordConfirmation }),
 ];
 
 // The only place that creates adapters and hands them to the modules, by hand and in order.
@@ -175,10 +175,12 @@ export async function createApp(config: Config) {
     repository: createChangesRepository(database.db, { clock, logger }),
     files,
     users: auth,
+    cycle: operationsRepository,
     controller: controller.port,
     supervisor,
     executor: {
       runExclusive: (kind, requester, steps) => executor.runExclusive(kind, requester, steps),
+      recover: (requester, restore) => executor.recover(requester, restore),
     },
     activity,
     events,

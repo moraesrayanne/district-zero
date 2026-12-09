@@ -8,6 +8,7 @@ import { AppError } from '../../core/errors/app-error';
 import { createWriteGuard } from '../../core/write-guard';
 import { createFakeClock } from '../../platform/clock';
 import { ControllerSimulator } from '../../platform/controller-client/simulator/simulator';
+import { type SimulatorScenario } from '../../platform/config';
 import { createTestDatabase } from '../../platform/db/test-database';
 import { EventBus } from '../../platform/events';
 import { createServerFiles } from '../../platform/files';
@@ -65,13 +66,14 @@ afterEach(() => {
 
 interface RigOptions {
   hangStop?: boolean;
+  scenario?: SimulatorScenario;
 }
 
 function createRig(options: RigOptions = {}) {
   const clock = createFakeClock(START);
   const simulator = new ControllerSimulator({
     clock,
-    scenario: 'normal',
+    scenario: options.scenario ?? 'normal',
     sleep: yieldToEventLoop,
   });
   const database = createTestDatabase();
@@ -159,6 +161,7 @@ function createRig(options: RigOptions = {}) {
     activity,
     repeat: () => () => undefined,
   });
+  const operationsRepository = createOperationsRepository(database.db);
   const repository = createChangesRepository(database.db, { clock, logger: captured.logger });
   const changes: ChangesService = createChangesService({
     repository,
@@ -166,10 +169,12 @@ function createRig(options: RigOptions = {}) {
     users: {
       usernamesOf: (ids) => Promise.resolve(new Map(ids.map((id) => [id, NAMES[id] ?? '']))),
     },
+    cycle: operationsRepository,
     controller,
     supervisor,
     executor: {
       runExclusive: (kind, requester, steps) => executor.runExclusive(kind, requester, steps),
+      recover: (requester, restore) => executor.recover(requester, restore),
     },
     activity,
     events,
@@ -179,7 +184,7 @@ function createRig(options: RigOptions = {}) {
     controller,
     supervisor,
     backupLock,
-    operations: createOperationsRepository(database.db),
+    operations: operationsRepository,
     hooks: createChangesHooks(changes),
     activity,
     clock,
@@ -234,6 +239,7 @@ function createRig(options: RigOptions = {}) {
     published,
     beforeReplace,
     advance,
+    advanceUntil,
     outcomeOf,
     bootToOn,
     start: () => supervisor.start(),
@@ -898,5 +904,236 @@ describe('list and discard', () => {
 
     expect(await rig.changes.discardAll(ANA)).toBe(40);
     expect(activityOf(rig, 'changes.discarded')).toHaveLength(1);
+  });
+});
+
+const installC = () => install('300', ['modC']);
+const failureOf = (rig: Rig) => rig.supervisor.state().status === 'failed';
+
+// The server is off, the changes are written at once, and the start does not work.
+async function failedStart(rig: Rig, scenario: SimulatorScenario = 'start_fail') {
+  await rig.start();
+  rig.simulator.setScenario(scenario);
+  const outcome = await rig.outcomeOf(await rig.executor.run('start', REQUESTER));
+  expect(outcome).toMatchObject({ status: 'failed', errorCode: 'START_FAILED' });
+  expect(failureOf(rig)).toBe(true);
+}
+
+async function waitForIdle(rig: Rig) {
+  for (let round = 0; round < 400 && rig.executor.currentOperation() !== null; round += 1) {
+    await rig.advance(2_000);
+  }
+  expect(rig.executor.currentOperation()).toBeNull();
+}
+
+describe('undo', () => {
+  async function twoInstallsThenFailure(rig: Rig) {
+    await rig.start();
+    await rig.changes.submit(installB(), BIA);
+    await rig.changes.submit(installC(), ANA);
+    expect(rig.iniText()).toContain('Mods=base;modB;modC');
+    await failedStart(rig);
+  }
+
+  it('shows what would be undone: key names, titles and authors, never values', async () => {
+    const rig = createRig();
+    await twoInstallsThenFailure(rig);
+    await rig.repository.addChange(install('400', ['modD']), BIA.id);
+
+    const preview = await rig.changes.undoPreview();
+
+    expect(preview).toEqual({
+      available: true,
+      keys: [
+        { file: 'serverIni', key: 'Mods' },
+        { file: 'serverIni', key: 'WorkshopItems' },
+      ],
+      changes: [
+        {
+          id: 1,
+          intent: installB(),
+          author: BIA_AUTHOR,
+          appliedAt: expect.stringMatching(/^2026-12-09T/) as string,
+        },
+        {
+          id: 2,
+          intent: installC(),
+          author: { kind: 'user', id: 1, name: 'Ana' },
+          appliedAt: expect.stringMatching(/^2026-12-09T/) as string,
+        },
+      ],
+      pendingCount: 1,
+    });
+    expect(JSON.stringify(preview)).not.toContain('senha');
+  });
+
+  it('puts the lines back as they were before the first set of the cycle, and starts again', async () => {
+    const rig = createRig();
+    await twoInstallsThenFailure(rig);
+    rig.simulator.setScenario('normal');
+    const copiesBefore = rig.copies();
+    rig.calls.length = 0;
+
+    const { operationId } = await rig.changes.undo(ANA, '203.0.113.9');
+    await rig.advanceUntil(() => rig.supervisor.state().status === 'on');
+
+    expect(operationId).toBeGreaterThan(0);
+    expect(rig.iniText()).toBe(INI);
+    expect(rig.copies()).toBe(copiesBefore + 1);
+    expect(rig.calls).toEqual(['files.replace running=false', 'controller.start']);
+    const sets = await rig.repository.listAppliedSets(null);
+    expect(sets.map((set) => set.kind)).toEqual(['undo']);
+    expect(sets[0]?.appliedKeys.map((key) => key.key)).toEqual(['Mods', 'WorkshopItems']);
+    expect((await rig.repository.getChange(1))?.status).toBe('rolled_back');
+    expect((await rig.repository.getChange(2))?.status).toBe('rolled_back');
+    expect(activityOf(rig, 'changes.undone')).toEqual([
+      {
+        actor: 1,
+        action: 'changes.undone',
+        details: { operationId, keys: ['Mods', 'WorkshopItems'], sets: [1, 2], changes: 2 },
+      },
+    ]);
+  });
+
+  it('stops a container that is still running, and never writes with it running', async () => {
+    const rig = createRig();
+    await rig.start();
+    await rig.changes.submit(installB(), ANA);
+    rig.simulator.setScenario('hang');
+    const handle = await rig.executor.run('start', REQUESTER);
+    await rig.advanceUntil(() => failureOf(rig), 30_000);
+    expect(await handle.finished).toMatchObject({ status: 'failed' });
+    expect((await rig.simulator.getState()).running).toBe(true);
+    rig.simulator.setScenario('normal');
+    rig.calls.length = 0;
+
+    await rig.changes.undo(ANA);
+    await rig.advanceUntil(() => rig.supervisor.state().status === 'on');
+
+    expect(rig.calls).toEqual([
+      'controller.stop',
+      'files.replace running=false',
+      'controller.start',
+    ]);
+    expect(rig.iniText()).toBe(INI);
+  });
+
+  it('restores even a line edited outside, and says so in the Atividade', async () => {
+    const rig = createRig();
+    await twoInstallsThenFailure(rig);
+    rig.writeIni(rig.iniText().replace('Mods=base;modB;modC', 'Mods=base;modB;modC;byHand'));
+    rig.simulator.setScenario('normal');
+
+    await rig.changes.undo(ANA);
+    await rig.advanceUntil(() => rig.supervisor.state().status === 'on');
+
+    expect(rig.iniText()).toBe(INI);
+    expect(activityOf(rig, 'changes.undone')[0]?.details).toMatchObject({ externalEdit: true });
+  });
+
+  it('only takes back the cycle after the last start that reached On', async () => {
+    const rig = createRig();
+    await rig.start();
+    await rig.changes.submit(installB(), ANA);
+    expect((await rig.outcomeOf(await rig.executor.run('start', REQUESTER))).status).toBe(
+      'succeeded',
+    );
+    await rig.outcomeOf(await rig.executor.run('stop', REQUESTER));
+    await rig.changes.submit(installC(), ANA);
+    await failedStart(rig);
+    rig.simulator.setScenario('normal');
+
+    const preview = await rig.changes.undoPreview();
+    await rig.changes.undo(ANA);
+    await rig.advanceUntil(() => rig.supervisor.state().status === 'on');
+
+    expect(preview.changes.map((change) => change.id)).toEqual([2]);
+    expect(rig.iniText()).toBe(WITH_B);
+  });
+
+  it('applies what was pending when it starts again', async () => {
+    const rig = createRig();
+    await twoInstallsThenFailure(rig);
+    await rig.repository.addChange(install('400', ['modD']), BIA.id);
+    rig.simulator.setScenario('normal');
+
+    await rig.changes.undo(ANA);
+    await rig.advanceUntil(() => rig.supervisor.state().status === 'on');
+
+    expect(rig.iniText()).toBe(
+      INI.replace('Mods=base', 'Mods=base;modD').replace('=100', '=100;400'),
+    );
+    expect(await rig.repository.listPending()).toEqual([]);
+  });
+
+  it('does not undo an undo: the server fails again and there is nothing to take back', async () => {
+    const rig = createRig();
+    await twoInstallsThenFailure(rig);
+
+    await rig.changes.undo(ANA);
+    await rig.advanceUntil(() => rig.executor.currentOperation() === null && failureOf(rig));
+
+    expect((await rig.changes.undoPreview()).available).toBe(false);
+    expect((await failure(rig.changes.undo(ANA))).code).toBe('NOTHING_TO_UNDO');
+  });
+
+  it('has nothing to undo when the failed start came after no change', async () => {
+    const rig = createRig();
+    await failedStart(rig);
+
+    expect((await rig.changes.undoPreview()).available).toBe(false);
+    expect((await failure(rig.changes.undo(ANA))).code).toBe('NOTHING_TO_UNDO');
+  });
+
+  it('is only for "Falhou ao ligar": the other states are refused, and nothing changes', async () => {
+    const rig = createRig();
+    await rig.start();
+    await rig.changes.submit(installB(), ANA);
+
+    const off = await failure(rig.changes.undo(ANA));
+    expect(off.code).toBe('INVALID_SERVER_STATE');
+    expect(off.details).toEqual({ status: 'off' });
+    expect((await rig.changes.undoPreview()).available).toBe(false);
+    expect(rig.iniText()).toBe(WITH_B);
+
+    await rig.outcomeOf(await rig.executor.run('start', REQUESTER));
+    expect((await failure(rig.changes.undo(ANA))).details).toEqual({ status: 'on' });
+    expect(rig.iniText()).toBe(WITH_B);
+  });
+
+  it('leaves the sets applied, and does not start, when the write fails', async () => {
+    const rig = createRig();
+    await twoInstallsThenFailure(rig);
+    rig.simulator.setScenario('normal');
+    rig.beforeReplace.run = () => {
+      throw new AppError('FILE_WRITE_FAILED');
+    };
+    rig.calls.length = 0;
+
+    await rig.changes.undo(ANA);
+    await waitForIdle(rig);
+
+    expect(rig.calls).toEqual(['files.replace running=false']);
+    expect(rig.iniText()).toContain('Mods=base;modB;modC');
+    expect((await rig.repository.listAppliedSets(null)).map((set) => set.kind)).toEqual([
+      'normal',
+      'normal',
+    ]);
+    expect(activityOf(rig, 'changes.undone')).toEqual([]);
+    expect(failureOf(rig)).toBe(true);
+  });
+
+  it('lets one of two people who click together do it, and refuses the other', async () => {
+    const rig = createRig();
+    await twoInstallsThenFailure(rig);
+    rig.simulator.setScenario('normal');
+
+    const results = await Promise.allSettled([rig.changes.undo(ANA), rig.changes.undo(BIA)]);
+
+    expect(results.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
+    const rejected = results.find((result) => result.status === 'rejected');
+    expect(rejected?.status === 'rejected' && (rejected.reason as AppError).code).toBe(
+      'SERVER_BUSY',
+    );
   });
 });

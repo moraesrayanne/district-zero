@@ -46,6 +46,17 @@ describe('describeActivity', () => {
       text: 'substituiu uma mudança pendente de outra pessoa',
       kind: 'mod',
     });
+    expect(
+      describeActivity('changes.undone', { keys: ['Mods', 'Map'], externalEdit: true }),
+    ).toEqual({
+      text: 'desfez as últimas mudanças do servidor',
+      kind: 'mod',
+      detail: 'Linhas restauradas: Mods, Map. O arquivo tinha sido editado fora do painel.',
+    });
+    expect(describeActivity('changes.undone', {})).toEqual({
+      text: 'desfez as últimas mudanças do servidor',
+      kind: 'mod',
+    });
     expect(describeActivity('changes.applied', {})).toEqual({
       text: 'aplicou as mudanças pendentes',
       kind: 'mod',

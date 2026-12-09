@@ -6,6 +6,7 @@ import {
   type ChangeWarning,
   type PendingChange,
   type SubmitResult,
+  type UndoPreviewResponse,
 } from '@dz/shared';
 import { AppError } from '../../core/errors/app-error';
 import { IniError, readModLines, replaceModLines, type ModLines } from '../../core/ini';
@@ -19,8 +20,8 @@ import {
   type Supervisor,
 } from '../server';
 import { type EventBus } from '../../platform/events';
-import { type ChangeRecord, type ChangesRepository } from './repository';
-import { type ServerFiles, type UserNames } from './ports';
+import { type AppliedSet, type ChangeRecord, type ChangesRepository } from './repository';
+import { type ServerCycle, type ServerFiles, type UserNames } from './ports';
 
 const FILE = 'serverIni';
 // What goes into the Atividade is a summary: the list of a big set does not fit its 4 KB.
@@ -66,6 +67,13 @@ export interface ChangesService {
   discard(changeId: number, actor: UserAuthor): Promise<void>;
   // All the pending ones, in one transaction; how many. CHANGE_NOT_PENDING while it is applying.
   discardAll(actor: UserAuthor): Promise<number>;
+  // What undoing would do: the sets applied since the last start that reached On, and only in
+  // "Falhou ao ligar". Key names and titles, never values of the file.
+  undoPreview(): Promise<UndoPreviewResponse>;
+  // Puts the lines of the last cycle back as they were before it and starts the server again, in
+  // one operation of the executor; answers as soon as it is running. INVALID_SERVER_STATE outside
+  // "Falhou ao ligar"; NOTHING_TO_UNDO with no set to take back (an undo is not undone).
+  undo(actor: UserAuthor, ip?: string): Promise<{ operationId: number }>;
   // Applies the pending changes on the file as it is now. Only from inside an operation of the
   // executor (it has the slot and the backup lock), with the container stopped: it checks that
   // again with the controller and writes nothing otherwise.
@@ -84,9 +92,10 @@ export interface ChangesServiceDeps {
   repository: ChangesRepository;
   files: ServerFiles;
   users: UserNames;
+  cycle: ServerCycle;
   controller: Pick<ControllerPort, 'getState'>;
   supervisor: Pick<Supervisor, 'state'>;
-  executor: Pick<Executor, 'runExclusive'>;
+  executor: Pick<Executor, 'runExclusive' | 'recover'>;
   activity: Pick<ActivityService, 'record'>;
   events: Pick<EventBus, 'publish'>;
   logger: Pick<Logger, 'info' | 'warn' | 'error'>;
@@ -187,6 +196,29 @@ function summaryOf(change: ChangeRecord) {
   };
 }
 
+interface UndoPlan {
+  sets: AppliedSet[];
+  // Per key: the value of before the cycle (the oldest `previous`) and the last one written.
+  keys: { key: AppliedKey['key']; restore: string; lastApplied: string }[];
+}
+
+const KEY_NAMES: AppliedKey['key'][] = ['Mods', 'WorkshopItems', 'Map'];
+
+// Pure. An undo set in the cycle means that one was done already: it is not undone.
+function undoPlanOf(sets: readonly AppliedSet[]): UndoPlan | null {
+  if (sets.some((set) => set.kind === 'undo')) return null;
+  const touching = sets.filter((set) => set.appliedKeys.length > 0);
+  const keys = KEY_NAMES.flatMap((name) => {
+    const values = touching.flatMap((set) => set.appliedKeys.filter((key) => key.key === name));
+    const oldest = values[0];
+    const newest = values.at(-1);
+    return oldest && newest
+      ? [{ key: name, restore: oldest.previous, lastApplied: newest.applied }]
+      : [];
+  });
+  return keys.length === 0 ? null : { sets: [...touching], keys };
+}
+
 type Placed =
   | { kind: 'added'; changeId: number; warnings: ChangeWarning[] }
   | { kind: 'cancelled'; changeId: number };
@@ -215,6 +247,7 @@ export function createChangesService({
   repository,
   files,
   users,
+  cycle,
   controller,
   supervisor,
   executor,
@@ -505,7 +538,116 @@ export function createChangesService({
     throw new AppError('INTERNAL_ERROR', 'The write did not finish');
   }
 
+  async function planUndo(): Promise<UndoPlan | null> {
+    return undoPlanOf(await repository.listAppliedSets(await cycle.lastReachedOn()));
+  }
+
+  // With the container stopped: the lines go back to what they were before the cycle, whatever
+  // they are now (an edit made outside is recorded, not refused).
+  async function restoreLines(context: OperationContext) {
+    await assertStopped();
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const plan = await planUndo();
+      if (!plan) throw new AppError('NOTHING_TO_UNDO', 'There is nothing to undo');
+      const file = await files.readConfigFile(FILE);
+
+      let text: string;
+      let current: ModLines;
+      try {
+        current = readModLines(file.text);
+        const next = { ...current };
+        for (const { key, restore } of plan.keys) {
+          next[LIST_OF_KEY[key]] = restore === '' ? [] : restore.split(';');
+        }
+        text = replaceModLines(file.text, next);
+      } catch (error) {
+        throw fileProblem(error);
+      }
+
+      const valueOf = (key: AppliedKey['key']) => join(current[LIST_OF_KEY[key]]);
+      const appliedKeys = plan.keys.flatMap(({ key, restore }) =>
+        valueOf(key) === restore
+          ? []
+          : [{ file: FILE, key, previous: valueOf(key), applied: restore } as const],
+      );
+      const externalEdit = plan.keys.some(({ key, lastApplied }) => valueOf(key) !== lastApplied);
+
+      if (text !== file.text) {
+        try {
+          await files.replaceConfigFile(FILE, { expectedSha256: file.sha256, text });
+        } catch (error) {
+          if (error instanceof AppError && error.code === 'FILE_CHANGED' && attempt === 0) continue;
+          throw error;
+        }
+      }
+      await repository.createUndoSet({
+        undoOf: plan.sets.map((set) => set.id),
+        appliedKeys,
+        operationId: context.operationId,
+      });
+      await record({
+        actor: context.requestedBy.kind === 'user' ? context.requestedBy.id : 'system',
+        action: 'changes.undone',
+        details: {
+          operationId: context.operationId,
+          keys: plan.keys.map(({ key }) => key),
+          sets: plan.sets.slice(0, DETAILS_LIST_MAX).map((set) => set.id),
+          changes: plan.sets.reduce((total, set) => total + set.changes.length, 0),
+          ...(externalEdit ? { externalEdit: true } : {}),
+        },
+      });
+      return;
+    }
+    throw new AppError('FILE_CHANGED', 'The file changed again while it was being written');
+  }
+
   return {
+    async undoPreview() {
+      const pendingCount = (await repository.listPending()).length;
+      const plan = supervisor.state().status === 'failed' ? await planUndo() : null;
+      if (!plan) return { available: false, keys: [], changes: [], pendingCount };
+
+      const changes = plan.sets.flatMap((set) => set.changes.map((change) => ({ set, change })));
+      const authors = await authorsOf(changes.map(({ change }) => change.authorUserId));
+      return {
+        available: true,
+        keys: plan.keys.map(({ key }) => ({ file: FILE, key })),
+        changes: changes.flatMap(({ set, change }) => {
+          const author = authors.get(change.authorUserId);
+          return author
+            ? [
+                {
+                  id: change.id,
+                  intent: change.intent,
+                  author,
+                  appliedAt: set.appliedAt.toISOString(),
+                },
+              ]
+            : [];
+        }),
+        pendingCount,
+      };
+    },
+
+    async undo(actor, ip) {
+      const { status } = supervisor.state();
+      if (status !== 'failed' && status !== 'offline') {
+        throw new AppError('INVALID_SERVER_STATE', `Cannot undo while the server is ${status}`, {
+          details: { status },
+        });
+      }
+      if (!(await planUndo())) throw new AppError('NOTHING_TO_UNDO', 'There is nothing to undo');
+
+      const handle = await executor.recover(
+        { author: actor, ...(ip === undefined ? {} : { ip }) },
+        {
+          name: 'restore',
+          run: restoreLines,
+        },
+      );
+      return { operationId: handle.operation.id };
+    },
+
     async submit(input, actor, ip, options = {}) {
       const parsed = ChangeIntent.safeParse(input);
       if (!parsed.success) throw new AppError('VALIDATION_ERROR', 'The change is not valid');

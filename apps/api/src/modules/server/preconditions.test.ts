@@ -1,6 +1,6 @@
 import { SERVER_STATUSES, type ServerStatus } from '@dz/shared';
 import { describe, expect, it } from 'vitest';
-import { checkPrecondition, type PowerKind } from './preconditions';
+import { checkPrecondition, checkRecoverPrecondition, type PowerKind } from './preconditions';
 
 type Case = [kind: PowerKind, status: ServerStatus, containerRunning: boolean, allowed: boolean];
 
@@ -61,5 +61,30 @@ describe('checkPrecondition', () => {
         expect(() => checkPrecondition(kind, status, true)).not.toThrow();
       }
     }
+  });
+});
+
+describe('checkRecoverPrecondition', () => {
+  it('allows undoing only after a start that did not work', () => {
+    expect(checkRecoverPrecondition('failed')).toEqual({ ok: true });
+  });
+
+  it.each(SERVER_STATUSES.filter((status) => status !== 'failed' && status !== 'offline'))(
+    'refuses it while the server is %s',
+    (status) => {
+      expect(checkRecoverPrecondition(status)).toEqual({
+        ok: false,
+        code: 'INVALID_SERVER_STATE',
+        status,
+      });
+    },
+  );
+
+  it('says there is no contact when it is offline', () => {
+    expect(checkRecoverPrecondition('offline')).toEqual({
+      ok: false,
+      code: 'CONTROLLER_UNAVAILABLE',
+      status: 'offline',
+    });
   });
 });

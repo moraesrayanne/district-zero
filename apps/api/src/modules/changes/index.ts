@@ -8,6 +8,7 @@ export {
 } from './service';
 export {
   createChangesRepository,
+  type AppliedSet,
   type ChangeRecord,
   type ChangesRepository,
   type ChangesRepositoryDeps,

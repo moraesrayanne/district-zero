@@ -6,7 +6,7 @@ import { type ActivityService } from '../activity';
 import { type BackupLock } from '../backup';
 import { type OperationContext, type OperationHooks, type ControllerPort } from './ports';
 import { type OperationRecord, type OperationsRepository } from './operations-repository';
-import { checkPrecondition, type PowerKind } from './preconditions';
+import { checkPrecondition, checkRecoverPrecondition, type PowerKind } from './preconditions';
 import { type Supervisor } from './supervisor';
 
 // Longest waits, so a start or a stop that never ends does not hold the only slot forever. The
@@ -89,6 +89,10 @@ export interface Executor {
     requester: Requester,
     steps: readonly PlanStep[],
   ): Promise<OperationHandle>;
+  // Undoes what a failed start left: stops the container if it still runs, runs `restore` (the
+  // step of the caller, with the container stopped), applies what is pending and starts again.
+  // Throws what `run` throws, and INVALID_SERVER_STATE unless the server is in "Falhou ao ligar".
+  recover(requester: Requester, restore: PlanStep): Promise<OperationHandle>;
   currentOperation(): ServerOperation | null;
   // At the start of the API, before any request: resumes or closes what the last run left.
   reconcile(): Promise<void>;
@@ -228,6 +232,30 @@ export function createExecutor(deps: ExecutorDeps): Executor {
           'STOP_WAIT_EXCEEDED',
           'STOP_FAILED',
         ),
+    },
+  };
+
+  async function containerRunning(): Promise<boolean> {
+    try {
+      return (await controller.getState()).running;
+    } catch {
+      throw new AppError('CONTROLLER_UNAVAILABLE', 'The controller did not answer');
+    }
+  }
+
+  // The name is the one the supervisor knows, to show "Desligando" only if there is something to
+  // stop. The container decides, and not the stored state: a start that hangs keeps it running.
+  const STOP_IF_RUNNING: PlanStep = {
+    name: 'controller_stop',
+    run: async () => {
+      if (!(await containerRunning())) return;
+      await callController(() => controller.stop(), 'stop');
+      const deadline = nowMs() + STOP_WAIT_CEILING_MS;
+      while (await containerRunning()) {
+        if (stopped) throw new ExecutorStopped();
+        if (nowMs() >= deadline) throw new OperationFailure('STOP_WAIT_EXCEEDED');
+        await sleep(WAIT_POLL_MS);
+      }
     },
   };
 
@@ -431,6 +459,30 @@ export function createExecutor(deps: ExecutorDeps): Executor {
   return {
     run(kind, requester) {
       return begin(kind, requester, powerPlan(kind), () => checkState(kind));
+    },
+
+    recover(requester, restore) {
+      const step = (name: string) => {
+        const found = POWER_STEPS[name];
+        if (!found) throw new Error(`no step named ${name}`);
+        return found;
+      };
+      const plan = [
+        STOP_IF_RUNNING,
+        restore,
+        step('before_start'),
+        step('controller_start'),
+        step('waiting_started'),
+      ];
+      return begin('recover', requester, plan, async () => {
+        await containerRunning();
+        const { status } = supervisor.state();
+        const result = checkRecoverPrecondition(status);
+        if (result.ok) return;
+        throw new AppError(result.code, `Cannot undo while the server is ${status}`, {
+          details: { status },
+        });
+      });
     },
 
     runExclusive(kind, requester, steps) {

@@ -9,6 +9,12 @@ export interface UserNames {
   usernamesOf(ids: readonly number[]): Promise<Map<number, string>>;
 }
 
+// What the changes ask of the server module: where the cycle of the changes begins.
+export interface ServerCycle {
+  // When the last start that reached On finished; null if there was none.
+  lastReachedOn(): Promise<Date | null>;
+}
+
 export interface ConfigFileContent {
   // UTF-8 with the BOM, if the file has one, kept in the text (core/ini works on it as it is).
   text: string;

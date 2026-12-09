@@ -1,5 +1,5 @@
 import { type Author, type OperationKind, type StartFailureReason } from '@dz/shared';
-import { and, desc, eq, isNotNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, max } from 'drizzle-orm';
 import { type Db } from '../../platform/db';
 import { operations, type OperationStatus } from './schema';
 
@@ -38,6 +38,8 @@ export interface SavedStartFailure {
   truncated: boolean;
 }
 
+const STARTING_KINDS = ['start', 'restart', 'recover'] as const;
+
 export interface OperationsRepository {
   create(input: NewOperation): Promise<number>;
   setStep(id: number, step: string, now: Date): Promise<void>;
@@ -53,6 +55,9 @@ export interface OperationsRepository {
   saveFailure(failure: Omit<SavedStartFailure, 'attemptStartedAt' | 'sawDownload'>): Promise<void>;
   // The failure of the last attempt that has one.
   latestFailure(): Promise<SavedStartFailure | null>;
+  // When the last start that reached On finished (a start, a restart or a recover): the cycle
+  // of the changes begins there.
+  lastReachedOn(): Promise<Date | null>;
 }
 
 interface StoredLines {
@@ -107,6 +112,14 @@ export function createOperationsRepository(db: Db): OperationsRepository {
         .update(operations)
         .set({ status, errorCode, updatedAt: now, finishedAt: now })
         .where(eq(operations.id, id));
+    },
+
+    async lastReachedOn() {
+      const [row] = await db
+        .select({ at: max(operations.finishedAt) })
+        .from(operations)
+        .where(and(eq(operations.status, 'succeeded'), inArray(operations.kind, STARTING_KINDS)));
+      return row?.at ?? null;
     },
 
     async running() {
