@@ -54,6 +54,10 @@ export interface UserRepository {
   // still `previousHash` and the account still must change it. False means another request got
   // there first (or the password was changed in the meantime), so a temporary password is spent once.
   completePasswordChange(userId: number, change: PasswordChange): Promise<boolean>;
+  // A person who is signed in changes the password: stores the new hash and stamps
+  // `password_changed_at`, only while the stored hash is still `previousHash`. False means the
+  // password was changed in the meantime and nothing is written.
+  changePassword(userId: number, change: PasswordChange): Promise<boolean>;
   // Promotes the pending secret to the confirmed one in a single statement: records the accepted
   // step, clears the pending secret and zeroes the failure counter and the lock. Only if the
   // pending secret is still `pendingSecret`, has not expired and the step is newer than the one
@@ -232,6 +236,15 @@ export function createUserRepository(db: Db): UserRepository {
             eq(users.mustChangePassword, true),
           ),
         )
+        .returning({ id: users.id });
+      return rows.length > 0;
+    },
+
+    async changePassword(userId, { previousHash, newHash, now }) {
+      const rows = await db
+        .update(users)
+        .set({ passwordHash: newHash, passwordChangedAt: now, updatedAt: now })
+        .where(and(eq(users.id, userId), eq(users.passwordHash, previousHash)))
         .returning({ id: users.id });
       return rows.length > 0;
     },

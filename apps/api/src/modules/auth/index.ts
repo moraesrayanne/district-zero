@@ -1,6 +1,11 @@
 import { type Db } from '../../platform/db';
 import { createUserRepository } from './repository';
 import {
+  createAccountService,
+  type AccountService,
+  type AccountServiceDeps,
+} from './account-service';
+import {
   createFirstAccessService,
   type FirstAccessService,
   type FirstAccessServiceDeps,
@@ -23,6 +28,8 @@ export {
   UserNotFoundError,
   UsernameTakenError,
 } from './errors';
+export { createAccountRoutes } from './account-routes';
+export type { AccountService } from './account-service';
 export type { FirstAccessService } from './first-access-service';
 export type { LoginService } from './login-service';
 export {
@@ -80,4 +87,12 @@ export function createPasswordConfirmation(
   deps: Omit<PasswordConfirmationDeps, 'repository'>,
 ): PasswordConfirmation {
   return buildPasswordConfirmation({ ...deps, repository: createUserRepository(db) });
+}
+
+// Password, 2FA and sessions of the person who is signed in (/api/account).
+export function createAccount(
+  db: Db,
+  deps: Omit<AccountServiceDeps, 'repository'>,
+): AccountService {
+  return createAccountService({ ...deps, repository: createUserRepository(db) });
 }

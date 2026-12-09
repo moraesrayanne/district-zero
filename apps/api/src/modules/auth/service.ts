@@ -50,7 +50,13 @@ export interface AuthService {
   // What the person needs to add the account to an authenticator. A pending secret that has not
   // expired is returned again (the page was reloaded); otherwise a new one is made and stored
   // encrypted as the pending one.
-  startTotpEnrollment(userId: number): Promise<TotpEnrollment>;
+  // `replacePending` throws away a pending secret that is still valid and makes a new one: the
+  // person who reconfigures the 2FA starts over, and the old secret keeps working until the
+  // confirmation.
+  startTotpEnrollment(
+    userId: number,
+    options?: { replacePending?: boolean },
+  ): Promise<TotpEnrollment>;
   // Checks a code against the pending secret and, if it is right, makes that secret the confirmed
   // one in a single step (the code is spent, the pending secret is cleared, the failures are
   // zeroed). It does not touch sessions or the activity: the caller decides what the new 2FA means.
@@ -171,12 +177,12 @@ export function createAuthService({
       };
     },
 
-    async startTotpEnrollment(userId) {
+    async startTotpEnrollment(userId, { replacePending = false } = {}) {
       const user = await repository.findById(userId);
       if (!user) throw new UserNotFoundError(userId);
 
       const now = clock.now();
-      if (hasLivePendingSecret(user, now)) {
+      if (!replacePending && hasLivePendingSecret(user, now)) {
         const secret = cipher.decrypt(user.totpPendingSecret);
         return { otpauthUri: buildOtpauthUri({ username: user.username, secret }), secret };
       }

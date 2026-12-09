@@ -4,7 +4,10 @@ import { CurrentPassword, Password, TotpCode, TotpEnrollment } from './auth';
 
 // A sensitive route (AUT-07) asks for the current password in its body: there is no elevated
 // session to manage. The result keeps the other fields and the strictness of `schema`.
-export function withPasswordConfirmation<T extends z.ZodObject>(schema: T) {
+export function withPasswordConfirmation<
+  Shape extends z.core.$ZodShape,
+  Config extends z.core.$ZodObjectConfig,
+>(schema: z.ZodObject<Shape, Config>) {
   return schema.extend({ password: CurrentPassword });
 }
 

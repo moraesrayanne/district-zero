@@ -21,6 +21,14 @@ const text = (details: Details, key: string): string | undefined => {
   return typeof value === 'string' && value !== '' ? value : undefined;
 };
 
+function sessionsRevoked(details: Details): ActivityDescription {
+  const count = details.count;
+  if (typeof count !== 'number' || !Number.isInteger(count) || count < 1) {
+    return { text: 'encerrou as outras sessões' };
+  }
+  return { text: count === 1 ? 'encerrou 1 outra sessão' : `encerrou ${count} outras sessões` };
+}
+
 // A power action records whether it worked; a failure carries the code of the error.
 function power(done: string, failedText: string) {
   return (details: Details): ActivityDescription => {
@@ -60,6 +68,9 @@ const DESCRIBERS: Record<ActivityAction, (details: Details) => ActivityDescripti
   },
   'auth.logout': () => ({ text: 'saiu do painel' }),
   'auth.first_access_completed': () => ({ text: 'concluiu o primeiro acesso' }),
+  'auth.password_changed': () => ({ text: 'trocou a senha' }),
+  'auth.totp_changed': () => ({ text: 'trocou o aplicativo autenticador' }),
+  'auth.sessions_revoked': sessionsRevoked,
   'server.start': power('ligou o servidor', 'não conseguiu ligar o servidor'),
   'server.stop': power('desligou o servidor', 'não conseguiu desligar o servidor'),
   'server.restart': power('reiniciou o servidor', 'não conseguiu reiniciar o servidor'),

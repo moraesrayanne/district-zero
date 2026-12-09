@@ -13,6 +13,10 @@ export interface SessionRow {
   revokedAt: Date | null;
 }
 
+export interface SessionListRow extends SessionRow {
+  userAgent: string | null;
+}
+
 export interface NewSession {
   tokenHash: string;
   userId: number;
@@ -55,6 +59,8 @@ export interface SessionRepository {
   deleteStale(cutoffs: StaleCutoffs): Promise<number>;
   // Wipes the IP of the sessions created before `cutoff`. Returns how many rows lost an IP.
   clearIpsCreatedBefore(cutoff: Date): Promise<number>;
+  // The `active` sessions of a user that are not revoked, with the User-Agent they were made with.
+  findActiveOfUser(userId: number): Promise<SessionListRow[]>;
   mustChangePassword(userId: number): Promise<boolean>;
 }
 
@@ -144,6 +150,20 @@ export function createSessionRepository(db: Db): SessionRepository {
         )
         .returning({ id: sessions.id });
       return rows.length;
+    },
+
+    async findActiveOfUser(userId) {
+      return db
+        .select({ ...columns, userAgent: sessions.userAgent })
+        .from(sessions)
+        .innerJoin(users, eq(users.id, sessions.userId))
+        .where(
+          and(
+            eq(sessions.userId, userId),
+            eq(sessions.stage, 'active'),
+            isNull(sessions.revokedAt),
+          ),
+        );
     },
 
     async findOpenByIds(ids) {

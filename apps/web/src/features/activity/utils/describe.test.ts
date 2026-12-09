@@ -55,6 +55,22 @@ describe('describeActivity', () => {
     expect(describeActivity('auth.login_failed', {})).toMatchObject({ failed: true });
   });
 
+  it('writes the changes of the account, and how many sessions ended', () => {
+    expect(describeActivity('auth.password_changed', { sessionsEnded: 2 }).text).toBe(
+      'trocou a senha',
+    );
+    expect(describeActivity('auth.totp_changed', {}).text).toBe('trocou o aplicativo autenticador');
+    expect(describeActivity('auth.sessions_revoked', { count: 1 }).text).toBe(
+      'encerrou 1 outra sessão',
+    );
+    expect(describeActivity('auth.sessions_revoked', { count: 3 }).text).toBe(
+      'encerrou 3 outras sessões',
+    );
+    expect(describeActivity('auth.sessions_revoked', { count: 'x' }).text).toBe(
+      'encerrou as outras sessões',
+    );
+  });
+
   it('gives the time the account is locked until, in the time of Brasília', () => {
     expect(describeActivity('auth.locked', { until: '2026-12-05T23:30:00.000Z' }).detail).toBe(
       'Bloqueada até 20:30.',
