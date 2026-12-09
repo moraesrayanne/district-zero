@@ -22,7 +22,7 @@ tela**. O Specs (`specs.dc.html`) define tokens, componentes, máquina de estado
 mantenedora.
 
 ## Estado atual (2026-12-07)
-- PRD, arquitetura e ADRs 0001 a 0013 aceitos (o 0009 foi substituído pelo 0010).
+- PRD, arquitetura e ADRs 0001 a 0014 aceitos (o 0009 foi substituído pelo 0010).
 - Design pronto.
 - **Backlog aprovado** (2026-12-06).
 - **Todas as issues do backlog existem no GitHub** (2026-12-07): F0 e E1 a E11 com épico e
