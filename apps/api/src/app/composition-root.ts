@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { createWriteGuard, type WriteGuard } from '../core/write-guard';
+import { type ServerFiles } from '../modules/changes/ports';
 import {
   createActivity,
   createActivityRoutes,
@@ -52,6 +53,7 @@ import { createSystemClock, type Clock } from '../platform/clock';
 import { createPasswordHasher, createSecretCipher } from '../platform/crypto';
 import { DATABASE_FILE, openDatabase, type Db } from '../platform/db';
 import { EventBus } from '../platform/events';
+import { createServerFiles } from '../platform/files';
 import { createLogger, type Logger } from '../platform/logger';
 import { buildApp, type RoutePlugin } from './http';
 import { runSelfCheck } from './self-check';
@@ -71,6 +73,7 @@ export interface ModuleDeps {
   passwordConfirmation: PasswordConfirmation;
   controller: ControllerPort;
   writeGuard: WriteGuard;
+  files: ServerFiles;
   supervisor: Supervisor;
   executor: Executor;
   players: PlayersService;
@@ -125,6 +128,14 @@ export async function createApp(config: Config) {
   // A failure does not stop the start (the panel must open to show the problem): it only blocks
   // the writes, until the API restarts.
   const writeGuard = createWriteGuard(await runSelfCheck(config, { logger }));
+  const files = createServerFiles({
+    serverDir: config.dirs.server,
+    dataDir: config.dirs.data,
+    serverName: config.serverName,
+    writeGuard,
+    clock,
+    logger,
+  });
   const backupLock = createBackupLock({
     runDir: config.dirs.run,
     writeGuard,
@@ -202,6 +213,7 @@ export async function createApp(config: Config) {
         passwordConfirmation,
         controller: controller.port,
         writeGuard,
+        files,
         supervisor,
         executor,
         players,
@@ -218,6 +230,8 @@ export async function createApp(config: Config) {
   // Starts once the migrations ran and the port is ready, and stops before the database closes.
   // What the last run left running is settled before the supervisor reads the current operation.
   app.addHook('onReady', async () => {
+    // A write the last run did not finish leaves a temporary file; only when writing is allowed.
+    if (writeGuard.status().ok) await files.removeStaleTemporaries();
     await executor.reconcile();
     await supervisor.start();
     await players.start();

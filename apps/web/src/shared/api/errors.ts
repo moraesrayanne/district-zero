@@ -36,6 +36,11 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   SERVER_BUSY: 'Outra operação no servidor já está em andamento. Aguarde ela terminar.',
   INVALID_SERVER_STATE: 'O servidor não está num estado que permita isso agora. Atualize a página.',
   PLAYERS_ONLINE: 'Há jogadores no servidor. Confirme para continuar.',
+  FILE_CHANGED:
+    'O arquivo de configuração do jogo mudou desde a última leitura. Atualize a página e tente de novo.',
+  FILE_WRITE_FAILED:
+    'Não foi possível gravar o arquivo de configuração do jogo. Nada foi alterado.',
+  INI_UNREADABLE: 'Não foi possível ler o arquivo de configuração do jogo. Nada foi alterado.',
   NETWORK_ERROR: 'Sem conexão com o painel. Confira sua internet e tente de novo.',
   SERVICE_UNAVAILABLE: 'O painel está fora do ar no momento. Tente de novo em instantes.',
 };

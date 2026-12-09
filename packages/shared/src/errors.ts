@@ -30,6 +30,9 @@ export const ERROR_CODES = [
   'SERVER_BUSY',
   'INVALID_SERVER_STATE',
   'PLAYERS_ONLINE',
+  'FILE_CHANGED',
+  'FILE_WRITE_FAILED',
+  'INI_UNREADABLE',
 ] as const;
 
 export const ErrorCode = z.enum(ERROR_CODES);

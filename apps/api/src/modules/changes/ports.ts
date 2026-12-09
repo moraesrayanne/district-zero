@@ -1,0 +1,33 @@
+// The game files the dashboard may read and write, by logical name. No path ever comes from a
+// request: the adapter (platform/files) turns the name into the file of the server. The F2 adds
+// `sandboxVars`.
+export const CONFIG_FILE_NAMES = ['serverIni'] as const;
+export type ConfigFileName = (typeof CONFIG_FILE_NAMES)[number];
+
+export interface ConfigFileContent {
+  // UTF-8 with the BOM, if the file has one, kept in the text (core/ini works on it as it is).
+  text: string;
+  // Of the bytes of the file.
+  sha256: string;
+}
+
+export interface FileCopy {
+  // Short id of the copy; it is part of the name of the copy and orders the copies by time.
+  copyId: string;
+}
+
+// Reads and writes the files of the game (ADR-0004: nothing else touches them). The errors are
+// AppError: WRITES_BLOCKED, FILE_CHANGED, FILE_WRITE_FAILED and INI_UNREADABLE.
+export interface ServerFiles {
+  // INI_UNREADABLE when the file is missing, is not a regular file or is not valid UTF-8.
+  readConfigFile(name: ConfigFileName): Promise<ConfigFileContent>;
+  // A copy of the file as it is now, without writing the file (the restart cycle, architecture
+  // §7.4). `reason` only goes to the log.
+  snapshot(name: ConfigFileName, reason: string): Promise<FileCopy>;
+  // Writes `text` only if the file still has the content with `expectedSha256`; otherwise
+  // FILE_CHANGED and nothing is touched. A copy of the old content is kept before the write.
+  replaceConfigFile(
+    name: ConfigFileName,
+    change: { expectedSha256: string; text: string },
+  ): Promise<FileCopy & { sha256: string }>;
+}
