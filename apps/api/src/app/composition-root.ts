@@ -31,7 +31,12 @@ import {
   type LoginService,
   type SessionsService,
 } from '../modules/auth';
-import { createBackupLock } from '../modules/backup';
+import {
+  createBackupLock,
+  createBackupRunsRepository,
+  createBackupService,
+  createResultReader,
+} from '../modules/backup';
 import {
   createModLoadChecks,
   createModLoadRepository,
@@ -161,6 +166,14 @@ export async function createApp(config: Config) {
     clock,
     logger,
     activity,
+  });
+  const backup = createBackupService({
+    reader: createResultReader({ runDir: config.dirs.run, logger }),
+    lock: backupLock,
+    repository: createBackupRunsRepository(database.db),
+    activity,
+    clock,
+    logger,
   });
   // The supervisor reads the current operation from the executor, which in turn needs the
   // supervisor to publish what it does: the port closes the loop.
@@ -299,6 +312,7 @@ export async function createApp(config: Config) {
     await changes.resume();
     await supervisor.start();
     await modLoadChecks.start();
+    await backup.start();
     await players.start();
     await metrics.start();
     await ipRetention.start();
@@ -307,6 +321,7 @@ export async function createApp(config: Config) {
     ipRetention.stop();
     metrics.stop();
     modLoadChecks.stop();
+    backup.stop();
     players.stop();
     executor.stop();
     supervisor.stop();

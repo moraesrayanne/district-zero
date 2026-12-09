@@ -44,6 +44,21 @@ describe('prepareDevData', () => {
     expect(statSync(path.join(base, 'run')).isDirectory()).toBe(true);
   });
 
+  it('copies the example backup result to run/ once, and leaves one that is there', async () => {
+    const base = path.join(root, 'dev');
+    const exampleBackupResult = path.join(root, 'success.json');
+    writeFileSync(exampleBackupResult, '{"example":1}');
+
+    await prepareDevData(configIn(base), { exampleIni, exampleBackupResult });
+    expect(readFileSync(path.join(base, 'run', 'backup-result.json'), 'utf8')).toBe(
+      '{"example":1}',
+    );
+
+    writeFileSync(path.join(base, 'run', 'backup-result.json'), 'mine');
+    await prepareDevData(configIn(base), { exampleIni, exampleBackupResult });
+    expect(readFileSync(path.join(base, 'run', 'backup-result.json'), 'utf8')).toBe('mine');
+  });
+
   it('does not overwrite an .ini that already exists', async () => {
     const base = path.join(root, 'dev');
     mkdirSync(path.join(base, 'Server'), { recursive: true });

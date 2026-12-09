@@ -13,6 +13,8 @@ export interface PrepareDevDataOptions {
   // The synthetic appmanifest of the game (apps/api/test/fixtures/steamapps), so the dashboard
   // has a version to show.
   exampleManifest?: string;
+  // A synthetic backup result (apps/api/test/fixtures/backup/success.json), for run/.
+  exampleBackupResult?: string;
 }
 
 // true when it made the copy, false when the destination was already there.
@@ -31,7 +33,7 @@ async function copyIfMissing(source: string, destination: string): Promise<boole
 // exactly as it is.
 export async function prepareDevData(
   config: Pick<Config, 'dirs' | 'serverName'>,
-  { exampleIni, exampleManifest }: PrepareDevDataOptions,
+  { exampleIni, exampleManifest, exampleBackupResult }: PrepareDevDataOptions,
 ): Promise<{ createdIni: boolean; createdManifest: boolean }> {
   await Promise.all(
     Object.values(config.dirs).map((folder) => fs.mkdir(folder, { recursive: true })),
@@ -47,5 +49,9 @@ export async function prepareDevData(
       exampleManifest,
       path.join(config.dirs.steamapps, path.basename(exampleManifest)),
     ));
+  // Without it the backup status would be "unknown" all the time in development.
+  if (exampleBackupResult !== undefined) {
+    await copyIfMissing(exampleBackupResult, path.join(config.dirs.run, 'backup-result.json'));
+  }
   return { createdIni, createdManifest };
 }

@@ -16,4 +16,5 @@ export * from '../../modules/auth/schema';
 export * from '../../modules/changes/schema';
 export * from '../../modules/metrics/schema';
 export * from '../../modules/mods/schema';
+export * from '../../modules/backup/schema';
 export * from '../../modules/server/schema';
