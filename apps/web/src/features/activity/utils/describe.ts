@@ -21,6 +21,12 @@ const text = (details: Details, key: string): string | undefined => {
   return typeof value === 'string' && value !== '' ? value : undefined;
 };
 
+const list = (details: Details, key: string): string[] => {
+  const value = details[key];
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is string => typeof item === 'string' && item !== '');
+};
+
 function sessionsRevoked(details: Details): ActivityDescription {
   const count = details.count;
   if (typeof count !== 'number' || !Number.isInteger(count) || count < 1) {
@@ -100,6 +106,17 @@ const DESCRIBERS: Record<ActivityAction, (details: Details) => ActivityDescripti
   'mod.install': (details) => {
     const name = text(details, 'name');
     return { text: name === undefined ? 'instalou um mod' : `instalou o mod ${name}`, kind: 'mod' };
+  },
+  'mod.load_failed': (details) => {
+    const ids = list(details, 'modIds');
+    return {
+      text:
+        ids.length === 0
+          ? 'um mod novo não carregou ao ligar o servidor'
+          : `não carregaram ao ligar o servidor: ${ids.join(', ')}`,
+      kind: 'mod',
+      failed: true,
+    };
   },
   'changes.created': (details) => {
     const title = text(details, 'title');

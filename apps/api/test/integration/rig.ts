@@ -26,7 +26,12 @@ import {
   type ChangesService,
 } from '../../src/modules/changes';
 import { type ServerFiles } from '../../src/modules/changes/ports';
-import { createModsRoutes, createModsService } from '../../src/modules/mods';
+import {
+  createModLoadChecks,
+  createModLoadRepository,
+  createModsRoutes,
+  createModsService,
+} from '../../src/modules/mods';
 import {
   createExecutor,
   createObservationsRepository,
@@ -136,6 +141,9 @@ export async function createRig(options: RigOptions = {}) {
   const iniPath = path.join(serverDir, 'district.ini');
   cpSync(FIXTURE_INI, iniPath);
   const originalIni = readFileSync(iniPath);
+  // A copy of the synthetic Workshop folder: a test may add the item that the simulator loads.
+  const workshopDir = path.join(root, 'workshop');
+  cpSync(WORKSHOP_FIXTURES, workshopDir, { recursive: true });
   const copiesDir = path.join(dataDir, 'file-copies', 'serverIni');
 
   const rewrite: { transform?: (text: string) => string } = {};
@@ -246,11 +254,25 @@ export async function createRig(options: RigOptions = {}) {
     sleep: yieldToEventLoop,
   });
   // The Steam answers from the recorded files and the Workshop folder is the synthetic one.
+  const modIni = { read: async () => (await files.readConfigFile('serverIni')).text };
+  const modLoadChecks = createModLoadChecks({
+    watch: supervisor,
+    events,
+    ini: modIni,
+    changes,
+    repository: createModLoadRepository(database.db),
+    activity: {
+      record: (input) => activity.record(input),
+    },
+    clock,
+    logger: captured.logger,
+  });
   const mods = createModsService({
     steam: createRecordedWorkshop(),
     clock,
-    ini: { read: async () => (await files.readConfigFile('serverIni')).text },
-    workshopFiles: createWorkshopFiles({ dir: WORKSHOP_FIXTURES, logger: captured.logger }),
+    ini: modIni,
+    loadResults: modLoadChecks.results,
+    workshopFiles: createWorkshopFiles({ dir: workshopDir, logger: captured.logger }),
     changes: {
       pending: () => changes.list(),
       installsOf: (workshopIds) => changes.installsOf(workshopIds),
@@ -282,6 +304,7 @@ export async function createRig(options: RigOptions = {}) {
 
   cleanups.push(() => {
     void app.close();
+    modLoadChecks.stop();
     executor.stop();
     supervisor.stop();
     simulator.reset();
@@ -328,6 +351,9 @@ export async function createRig(options: RigOptions = {}) {
     calls,
     writes,
     recorded,
+    events,
+    workshopDir,
+    modLoadChecks,
     clock,
     advance,
     advanceUntil,
@@ -346,6 +372,7 @@ export async function createRig(options: RigOptions = {}) {
     },
     async bootToOn() {
       await supervisor.start();
+      await modLoadChecks.start();
       await simulator.start();
       await advanceUntil(() => supervisor.state().status === 'on');
       await advance(2_000);
@@ -353,6 +380,7 @@ export async function createRig(options: RigOptions = {}) {
     },
     async boot() {
       await supervisor.start();
+      await modLoadChecks.start();
       await advance(2_000);
     },
     async power(action: 'start' | 'stop' | 'restart', who: Who = 'ana') {

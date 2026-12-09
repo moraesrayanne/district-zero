@@ -26,6 +26,21 @@ describe('handleServerEvent', () => {
     expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: ['changes'] });
   });
 
+  it('reads the installed list again when a start was checked', () => {
+    const queryClient = new QueryClient();
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+
+    handleServerEvent(
+      {
+        type: 'mods.status',
+        data: { checkedAt: '2026-12-09T12:05:00.000Z', newlyFailed: ['SampleMod'] },
+      },
+      queryClient,
+    );
+
+    expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: ['mods', 'installed'] });
+  });
+
   it('needs an entry for every event type of the contract', () => {
     // @ts-expect-error heartbeat is missing: a new event in @dz/shared breaks the typecheck the same way
     const incomplete: ServerEventHandlers = {};

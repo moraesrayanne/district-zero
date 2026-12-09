@@ -3,6 +3,7 @@ import type { QueryClient } from '@tanstack/react-query';
 
 import { invalidateActivity } from '@/features/activity';
 import { invalidateChanges } from '@/features/changes';
+import { modsKeys } from '@/features/mods/keys';
 import {
   applyMetricsSample,
   applyPlayers,
@@ -32,6 +33,10 @@ export const serverEventHandlers: ServerEventHandlers = {
   // Only the count changed: the list of pending changes is read again.
   changes: (_data, queryClient) => {
     void invalidateChanges(queryClient);
+  },
+  // A start was checked: the installed list shows the new situation of each mod.
+  'mods.status': (_data, queryClient) => {
+    void queryClient.invalidateQueries({ queryKey: modsKeys.installed() });
   },
 };
 

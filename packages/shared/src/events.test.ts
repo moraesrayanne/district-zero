@@ -142,3 +142,25 @@ describe('DzEvent metrics.sample', () => {
     expect(DzEvent.safeParse({ type: 'metrics.sample', data }).success).toBe(false);
   });
 });
+
+describe('DzEvent mods.status', () => {
+  const event = {
+    type: 'mods.status',
+    data: { checkedAt: '2026-12-09T12:05:00.000Z', newlyFailed: ['SampleMod'] },
+  };
+
+  it('accepts the date of the check and the Mod IDs that newly failed', () => {
+    expect(DzEvent.parse(event)).toEqual(event);
+  });
+
+  it.each([
+    ['a date that is not ISO', { checkedAt: 'now', newlyFailed: [] }],
+    ['a missing list', { checkedAt: '2026-12-09T12:05:00.000Z' }],
+    [
+      'a field beyond the contract',
+      { checkedAt: '2026-12-09T12:05:00.000Z', newlyFailed: [], x: 1 },
+    ],
+  ])('rejects %s', (_name, data) => {
+    expect(DzEvent.safeParse({ type: 'mods.status', data }).success).toBe(false);
+  });
+});

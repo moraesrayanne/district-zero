@@ -55,6 +55,17 @@ export const ChangesEvent = z.object({
 });
 export type ChangesEvent = z.infer<typeof ChangesEvent>;
 
+// A start was checked against what the log showed: the installed list is read again, and
+// `newlyFailed` holds the Mod IDs installed since the last check that did not load.
+export const ModsStatusEvent = z.object({
+  type: z.literal('mods.status'),
+  data: z.strictObject({
+    checkedAt: z.iso.datetime(),
+    newlyFailed: z.array(z.string()),
+  }),
+});
+export type ModsStatusEvent = z.infer<typeof ModsStatusEvent>;
+
 export const DzEvent = z.discriminatedUnion('type', [
   HeartbeatEvent,
   ActivityEvent,
@@ -63,6 +74,7 @@ export const DzEvent = z.discriminatedUnion('type', [
   PlayersEvent,
   MetricsSampleEvent,
   ChangesEvent,
+  ModsStatusEvent,
 ]);
 export type DzEvent = z.infer<typeof DzEvent>;
 

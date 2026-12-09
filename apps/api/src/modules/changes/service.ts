@@ -63,6 +63,9 @@ export interface ChangesService {
   ): Promise<SubmitResult>;
   // The changes of the open set, oldest first, each with its author.
   list(): Promise<PendingChange[]>;
+  // The Mod IDs of the installs applied from `since` on (resolved at that time or later): which
+  // mods are new for the check of the next start.
+  installedModIdsSince(since: Date): Promise<string[]>;
   // The last install intent of each Workshop item, from a change that waits or was applied: what
   // the installed list knows about an item that is not on the disk yet.
   installsOf(workshopIds: readonly string[]): Promise<Map<string, ModInstallIntent>>;
@@ -662,6 +665,13 @@ export function createChangesService({
         return savePending(parsed.data, actor, options.replace === true);
       }
       return writeNow(parsed.data, actor, ip, options.replace === true);
+    },
+
+    async installedModIdsSince(since) {
+      const applied = await repository.listAppliedSince(since);
+      return applied.flatMap((change) =>
+        change.intent.type === 'mod.install' ? change.intent.modIds : [],
+      );
     },
 
     async installsOf(workshopIds) {
