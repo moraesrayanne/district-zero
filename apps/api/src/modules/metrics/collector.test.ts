@@ -1,11 +1,12 @@
 import { type ContainerStats } from '@dz/shared/controller';
+import { DzEvent } from '@dz/shared/events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeClock } from '../../platform/clock';
 import { createTestDatabase, type TestDatabase } from '../../platform/db/test-database';
 import { createCollector, DISK_INTERVAL_MS, SAMPLE_INTERVAL_MS } from './collector';
 import { createMetricsRepository } from './repository';
 import { metricSamples } from './schema';
-import { fakeDisk, logger, stats } from './test-support';
+import { events, fakeDisk, logger, stats } from './test-support';
 
 const START = new Date('2026-03-04T10:00:00.000Z');
 
@@ -15,6 +16,7 @@ const clock = createFakeClock(START);
 beforeEach(() => {
   database = createTestDatabase();
   clock.set(START);
+  events.publish.mockClear();
   logger.warn.mockClear();
   logger.info.mockClear();
   logger.error.mockClear();
@@ -31,6 +33,7 @@ function setup(getStats: () => Promise<ContainerStats | null>) {
     disk,
     repository: createMetricsRepository(database.db),
     clock,
+    events,
     logger,
   });
   const rows = () => database.db.select().from(metricSamples);
@@ -99,6 +102,52 @@ describe('a sample of a running container', () => {
     await collector.tick();
 
     expect((await rows())[0]?.at).toEqual(START);
+  });
+});
+
+describe('the event', () => {
+  it('publishes every stored sample in the format of the contract', async () => {
+    const { collector } = setup(() => Promise.resolve(stats({ cpuPercent: 150 })));
+
+    await collector.tick();
+
+    expect(events.publish).toHaveBeenCalledTimes(1);
+    const event = events.publish.mock.calls[0]?.[0];
+    expect(DzEvent.parse(event)).toEqual({
+      type: 'metrics.sample',
+      data: {
+        at: START.toISOString(),
+        state: 'running',
+        cpu: 37.5,
+        memUsed: 2_000,
+        memLimit: 8_000,
+        netRx: null,
+        netTx: null,
+        diskUsed: 40,
+        diskTotal: 100,
+      },
+    });
+  });
+
+  it('publishes the unavailable and stopped samples too, so the chart knows', async () => {
+    const { collector } = setup(() => Promise.resolve(null));
+
+    await collector.tick();
+
+    expect(events.publish).toHaveBeenCalledWith({
+      type: 'metrics.sample',
+      data: expect.objectContaining({ state: 'stopped', cpu: null }) as unknown,
+    });
+  });
+
+  it('publishes nothing when the sample could not be stored', async () => {
+    const { collector } = setup(() => Promise.resolve(stats()));
+    database.close();
+
+    await collector.tick();
+
+    expect(events.publish).not.toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -205,6 +254,7 @@ describe('the cycle', () => {
       disk: fakeDisk().disk,
       repository: createMetricsRepository(database.db),
       clock,
+      events,
       logger,
       repeat: (task, ms) => {
         expect(task).toBeTypeOf('function');

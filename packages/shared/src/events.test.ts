@@ -89,3 +89,38 @@ describe('DzEvent server.state and server.progress', () => {
     expect(DzEvent.safeParse(event).success).toBe(false);
   });
 });
+
+describe('DzEvent metrics.sample', () => {
+  const sample = {
+    at: '2026-03-04T10:00:00.000Z',
+    state: 'running',
+    cpu: 37.5,
+    memUsed: 3_000,
+    memLimit: 8_000,
+    netRx: 100,
+    netTx: 200,
+    diskUsed: 40,
+    diskTotal: 100,
+  };
+
+  it('accepts a sample', () => {
+    const event = { type: 'metrics.sample', data: sample };
+
+    expect(DzEvent.parse(event)).toEqual(event);
+  });
+
+  it('accepts a sample of a stopped server, with null values', () => {
+    const data = { ...sample, state: 'stopped', cpu: null, memUsed: null, netRx: null };
+
+    expect(DzEvent.safeParse({ type: 'metrics.sample', data }).success).toBe(true);
+  });
+
+  it.each([
+    ['a state that does not exist', { ...sample, state: 'on' }],
+    ['a date that is not ISO', { ...sample, at: 'now' }],
+    ['a missing value', { ...sample, cpu: undefined }],
+    ['a field beyond the contract', { ...sample, container: 'game' }],
+  ])('rejects %s', (_name, data) => {
+    expect(DzEvent.safeParse({ type: 'metrics.sample', data }).success).toBe(false);
+  });
+});

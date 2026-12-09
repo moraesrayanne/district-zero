@@ -20,6 +20,8 @@ export const serverEventHandlers: ServerEventHandlers = {
   'server.state': applyServerState,
   'server.progress': applyServerProgress,
   players: applyPlayers,
+  // The Painel (E6-05) writes the sample into the cache of the metrics; nothing shows it yet.
+  'metrics.sample': () => undefined,
 };
 
 export function handleServerEvent(

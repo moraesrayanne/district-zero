@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ServerProgress, ServerState } from './api/server';
+import { MetricSample } from './api/metrics';
 import { OnlinePlayers } from './domain/players';
 import { START_STEPS } from './domain/server-status';
 
@@ -40,12 +41,20 @@ export const PlayersEvent = z.object({
 });
 export type PlayersEvent = z.infer<typeof PlayersEvent>;
 
+// One per sample of the collector (every 5 s): the web app writes it into its cache.
+export const MetricsSampleEvent = z.object({
+  type: z.literal('metrics.sample'),
+  data: MetricSample,
+});
+export type MetricsSampleEvent = z.infer<typeof MetricsSampleEvent>;
+
 export const DzEvent = z.discriminatedUnion('type', [
   HeartbeatEvent,
   ActivityEvent,
   ServerStateEvent,
   ServerProgressEvent,
   PlayersEvent,
+  MetricsSampleEvent,
 ]);
 export type DzEvent = z.infer<typeof DzEvent>;
 

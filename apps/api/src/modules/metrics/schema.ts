@@ -1,7 +1,7 @@
+import { type MetricSampleState } from '@dz/shared';
 import { index, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
-export const SAMPLE_STATES = ['running', 'stopped', 'unavailable'] as const;
-export type SampleState = (typeof SAMPLE_STATES)[number];
+export type SampleState = MetricSampleState;
 
 // One row every 5 s. Only numbers and the state: no container name, path or Docker id.
 export const metricSamples = sqliteTable(
@@ -28,6 +28,9 @@ export const metricRollups = sqliteTable('metric_rollups', {
   bucketStart: integer('bucket_start', { mode: 'timestamp_ms' }).primaryKey(),
   samples: integer().notNull(),
   runningSamples: integer('running_samples').notNull(),
+  // With `samples` and `running_samples` it tells a minute of a stopped server from one with no
+  // answer from the controller (the history labels them differently).
+  stoppedSamples: integer('stopped_samples').notNull().default(0),
   cpuAvg: real('cpu_avg'),
   cpuMax: real('cpu_max'),
   memAvg: real('mem_avg'),

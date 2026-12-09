@@ -1,6 +1,9 @@
 import { type ContainerStats } from '@dz/shared/controller';
+import { type DzEvent } from '@dz/shared/events';
 import { vi } from 'vitest';
 import { type DiskUsage } from './ports';
+
+export const events = { publish: vi.fn<(event: DzEvent) => void>() };
 
 export const logger = { warn: vi.fn(), info: vi.fn(), error: vi.fn() };
 
