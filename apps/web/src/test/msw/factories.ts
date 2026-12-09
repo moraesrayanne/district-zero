@@ -1,6 +1,8 @@
 import {
   ErrorResponse,
   HealthResponse,
+  MetricSample,
+  MetricsHistoryResponse,
   OnlinePlayers,
   PowerOperationResponse,
   ServerState,
@@ -92,3 +94,62 @@ export const makeStartFailureResponse = defineFactory(
   StartFailureResponse,
   () => ({ failure: null }) as const,
 );
+
+const GIB = 1024 ** 3;
+
+// A recent sample of a running server; `at` is the instant of the test unless it says otherwise.
+export const makeMetricSample = defineFactory(
+  MetricSample,
+  () =>
+    ({
+      at: new Date().toISOString(),
+      state: 'running',
+      cpu: 37.5,
+      memUsed: 3 * GIB,
+      memLimit: 8 * GIB,
+      netRx: 1500,
+      netTx: 6000,
+      diskUsed: 40 * GIB,
+      diskTotal: 100 * GIB,
+    }) as const,
+);
+
+const STEP_SECONDS = { '1h': 5, '24h': 120, '7d': 900 } as const;
+
+interface HistoryOptions {
+  range?: keyof typeof STEP_SECONDS;
+  // How many points the window has (a real one has 720, 720 or 672: a test needs far fewer).
+  points?: number;
+  // The window ends with the point of this instant.
+  endsAt?: number;
+  cpu?: (index: number) => number | null;
+}
+
+// The history in the columns of the contract, a server that ran the whole window.
+export function makeMetricsHistory({
+  range = '1h',
+  points = 12,
+  endsAt = Date.now(),
+  cpu = () => 20,
+}: HistoryOptions = {}): MetricsHistoryResponse {
+  const stepMs = STEP_SECONDS[range] * 1000;
+  const to = (Math.floor(endsAt / stepMs) + 1) * stepMs;
+  const from = to - points * stepMs;
+  const column = (value: (index: number) => number | null) =>
+    Array.from({ length: points }, (_, index) => value(index));
+  return MetricsHistoryResponse.parse({
+    range,
+    from: new Date(from).toISOString(),
+    to: new Date(to).toISOString(),
+    stepSeconds: STEP_SECONDS[range],
+    at: column((index) => from + index * stepMs),
+    cpu: column(cpu),
+    memUsed: column(() => 3 * GIB),
+    memLimit: column(() => 8 * GIB),
+    netRx: column(() => 1500),
+    netTx: column(() => 6000),
+    diskUsed: column(() => 40 * GIB),
+    diskTotal: column(() => 100 * GIB),
+    gaps: [],
+  });
+}

@@ -1,3 +1,5 @@
+import type { MetricsRange } from '@dz/shared';
+
 import type { HistoryQuery } from './types';
 
 export const dashboardKeys = {
@@ -6,4 +8,10 @@ export const dashboardKeys = {
   startFailure: () => ['server', 'start-failure'] as const,
   history: (query: HistoryQuery & { serverRunning: boolean }) =>
     [...dashboardKeys.all, 'history', query] as const,
+};
+
+export const metricsKeys = {
+  all: ['metrics'] as const,
+  current: () => [...metricsKeys.all, 'current'] as const,
+  history: (range: MetricsRange) => [...metricsKeys.all, 'history', range] as const,
 };

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import { InfoCircleIcon } from '@/shared/ui/icons';
 import { cn } from '@/shared/utils/cn';
 
 import { DASHBOARD_MOCK } from '../config';
@@ -14,6 +15,21 @@ function Avatar({ name, className }: { name: string; className: string }) {
     >
       {name.charAt(0).toUpperCase()}
     </span>
+  );
+}
+
+// The log could not be read: saying "nobody online" would be a guess.
+function UnconfirmedNotice({ className }: { className?: string }) {
+  return (
+    <div className={cn('flex items-start gap-2', className)}>
+      <InfoCircleIcon size={16} className="mt-px" />
+      <div>
+        <p className="text-sm font-medium">Não foi possível confirmar quem está jogando</p>
+        <p className="mt-0.5 text-[12.5px] leading-normal text-text-muted">
+          O registro do jogo não pôde ser lido agora.
+        </p>
+      </div>
+    </div>
   );
 }
 
@@ -43,9 +59,11 @@ interface PlayersCardProps {
 export function PlayersCard({ snapshot, layout, footer }: PlayersCardProps) {
   const mobile = layout === 'mobile';
   const players = isLive(snapshot.status) ? snapshot.players : [];
+  const unconfirmed = isLive(snapshot.status) && !snapshot.playersConfirmed;
+  // The only live region of the card: a screen reader hears the count change, not the whole list.
   const count = (
-    <span className="font-mono text-text">
-      {players.length}
+    <span aria-live="polite" className="font-mono text-text">
+      {unconfirmed ? '—' : players.length}
       {DASHBOARD_MOCK && ` / ${snapshot.maxPlayers}`}
     </span>
   );
@@ -62,7 +80,9 @@ export function PlayersCard({ snapshot, layout, footer }: PlayersCardProps) {
           </h2>
           {count}
         </div>
-        {players.length > 0 ? (
+        {unconfirmed ? (
+          <UnconfirmedNotice className="mt-2" />
+        ) : players.length > 0 ? (
           <ul className="mt-2.5 flex flex-wrap gap-1.5">
             {players.map((player) => (
               <li
@@ -97,7 +117,9 @@ export function PlayersCard({ snapshot, layout, footer }: PlayersCardProps) {
         </h2>
         {count}
       </div>
-      {players.length > 0 ? (
+      {unconfirmed ? (
+        <UnconfirmedNotice className="mt-3.5" />
+      ) : players.length > 0 ? (
         <ul className="mt-3 flex flex-col gap-2 text-[13.5px] font-medium">
           {players.map((player) => (
             <li key={player.name} className="flex items-center gap-2">

@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import { cn } from '@/shared/utils/cn';
 
 import { sparklinePath } from './metrics';
@@ -16,6 +18,8 @@ type MetricCardProps = {
   sparkline?: number[];
   // The server is off: the card shows "—" and says so instead of drawing a line.
   idle?: boolean;
+  // Instead of the line: why there is no number ("Sem atualização"), always with an icon.
+  note?: { icon: ReactNode; text: string };
   loading?: boolean;
   // md is the computer card, sm the phone one (no caption, smaller type, never a button).
   size?: MetricCardSize;
@@ -54,17 +58,19 @@ function Body({
   caption,
   sparkline,
   idle,
+  note,
   loading,
   size = 'md',
 }: Pick<
   MetricCardProps,
-  'label' | 'value' | 'unit' | 'caption' | 'sparkline' | 'idle' | 'loading' | 'size'
+  'label' | 'value' | 'unit' | 'caption' | 'sparkline' | 'idle' | 'note' | 'loading' | 'size'
 >) {
   const s = SIZES[size];
 
   if (loading) {
     return (
       <>
+        <span className="sr-only">{label}, carregando</span>
         <Skeleton className="h-3 w-[60px]" />
         <Skeleton className="mt-2.5 h-[22px] w-[90px] rounded-[5px]" />
         <Skeleton className="mt-3 h-[22px] rounded-[5px]" />
@@ -82,7 +88,12 @@ function Body({
         {value}
         {unit && <span className={cn('font-semibold text-text-muted', s.unit)}>{unit}</span>}
       </div>
-      {idle ? (
+      {note ? (
+        <div className={cn('flex items-center gap-1.5 text-text-muted', s.idleText)}>
+          {note.icon}
+          {note.text}
+        </div>
+      ) : idle ? (
         <div className={cn('text-text-muted', s.idleText)}>{s.idleLabel}</div>
       ) : (
         sparkline && (
@@ -119,6 +130,7 @@ function MetricCard({
   caption,
   sparkline,
   idle,
+  note,
   loading,
 }: MetricCardProps) {
   const box = cn(
@@ -135,6 +147,7 @@ function MetricCard({
       caption={caption}
       sparkline={sparkline}
       idle={idle}
+      note={note}
       loading={loading}
       size={size}
     />

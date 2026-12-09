@@ -1,7 +1,12 @@
 import type { DzEvent, DzEventType } from '@dz/shared/events';
 import type { QueryClient } from '@tanstack/react-query';
 
-import { applyPlayers, applyServerProgress, applyServerState } from '@/features/dashboard';
+import {
+  applyMetricsSample,
+  applyPlayers,
+  applyServerProgress,
+  applyServerState,
+} from '@/features/dashboard';
 
 type EventData<K extends DzEventType> = Extract<DzEvent, { type: K }>['data'];
 
@@ -20,8 +25,7 @@ export const serverEventHandlers: ServerEventHandlers = {
   'server.state': applyServerState,
   'server.progress': applyServerProgress,
   players: applyPlayers,
-  // The Painel (E6-05) writes the sample into the cache of the metrics; nothing shows it yet.
-  'metrics.sample': () => undefined,
+  'metrics.sample': applyMetricsSample,
 };
 
 export function handleServerEvent(

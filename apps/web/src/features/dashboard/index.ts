@@ -19,3 +19,7 @@ export const applyServerProgress: (typeof import('./live'))['applyServerProgress
 ) => void live().then((module) => module.applyServerProgress(progress, client));
 export const applyPlayers: (typeof import('./live'))['applyPlayers'] = (players, client) =>
   void live().then((module) => module.applyPlayers(players, client));
+export const applyMetricsSample: (typeof import('./live'))['applyMetricsSample'] = (
+  sample,
+  client,
+) => void live().then((module) => module.applyMetricsSample(sample, client));

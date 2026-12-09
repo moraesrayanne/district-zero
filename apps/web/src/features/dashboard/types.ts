@@ -94,6 +94,8 @@ export interface DashboardSnapshot {
   writes: ServerWrites;
   maxPlayers: number;
   players: OnlinePlayer[];
+  // false: the log could not be read, so "nobody online" would be a guess (the list is empty).
+  playersConfirmed: boolean;
   pending: PendingChange[];
   backup: { running: boolean; failure: BackupFailure | null };
   autoShutdown: AutoShutdownState;

@@ -2,10 +2,13 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { axe } from '@/test/axe';
 import {
   http,
   HttpResponse,
   makeErrorResponse,
+  makeMetricSample,
+  makeMetricsHistory,
   makePlayers,
   makePowerOperationResponse,
   makeServerState,
@@ -18,6 +21,25 @@ import { renderApp } from '@/test/render-app';
 
 // The Painel reading the real API: the sample mode is off for the whole file.
 vi.mock('@/features/dashboard/config', () => ({ DASHBOARD_MOCK: false }));
+
+// jsdom has no canvas: the chart of the library is a stand-in that only says what it was given.
+vi.mock('@/features/dashboard/components/MetricsChart', () => ({
+  default: ({
+    model,
+    range,
+    label,
+    describedBy,
+  }: {
+    model: { lines: { label: string }[]; gaps: unknown[] };
+    range: string;
+    label: string;
+    describedBy: string;
+  }) => (
+    <div role="img" aria-label={label} aria-describedby={describedBy}>
+      {range}: {model.lines.map((line) => line.label).join(', ')} ({model.gaps.length} periodos)
+    </div>
+  ),
+}));
 
 // The durations count from the clock of the computer: the instants are relative to the real now.
 const HOUR_MS = 3_600_000;
@@ -56,6 +78,12 @@ async function openPainel() {
 }
 
 const button = (name: string) => screen.getByRole('button', { name });
+const metricCards = () => Array.from(document.querySelectorAll('[data-slot="metric-card"]'));
+const cardOf = (label: string) => {
+  const card = metricCards().find((candidate) => candidate.textContent?.startsWith(label));
+  if (!card) throw new Error(`No card for ${label}`);
+  return card;
+};
 
 describe('the Painel with the real server', () => {
   it('shows the state, the version and starts the server with an empty body', async () => {
@@ -80,28 +108,253 @@ describe('the Painel with the real server', () => {
     expect(screen.getByRole('switch', { name: 'Desligamento automático' })).toBeDisabled();
   });
 
-  it('shows no sample data: metrics, history and shortcuts have nothing to say yet', async () => {
+  it('shows no sample data: no number is written without a measurement', async () => {
     serve(ON, ['Jogador1']);
     await openPainel();
 
-    const cards = Array.from(document.querySelectorAll('[data-slot="metric-card"]'));
-    expect(cards).toHaveLength(4);
-    for (const card of cards) {
-      expect(card.querySelector('svg')).toBeNull();
+    expect(await screen.findAllByText('Sem atualização')).toHaveLength(4);
+    for (const card of metricCards()) {
+      // The icon of the note is the only drawing: no line of a sparkline.
+      expect(card.querySelector('path[stroke="var(--dz-text)"]')).toBeNull();
       expect(card).toHaveTextContent('—');
       expect(card.textContent).not.toMatch(/\d/);
     }
-
-    const history = screen.getByRole('region', { name: 'Histórico' });
-    expect(within(history).getByText('Em breve')).toBeInTheDocument();
-    expect(within(history).queryByRole('tab')).toBeNull();
-    expect(history.querySelector('svg')).toBeNull();
 
     const shortcuts = screen.getByRole('navigation', { name: 'Atalhos' });
     expect(shortcuts).not.toHaveTextContent(/instalados|opções|há \d/);
 
     // No invented capacity next to the count of players.
     expect(screen.queryByText(/\/ 32/)).toBeNull();
+  });
+
+  describe('the metrics', () => {
+    it('shows the latest sample in the cards and changes it with the metrics.sample event', async () => {
+      serve(ON);
+      let reads = 0;
+      server.use(
+        http.get('/api/metrics/current', () => {
+          reads += 1;
+          return HttpResponse.json({ sample: makeMetricSample({ cpu: 37 }) });
+        }),
+      );
+      const { stream } = await openPainel();
+
+      await waitFor(() => expect(cardOf('CPU')).toHaveTextContent('37%'));
+      expect(cardOf('Memória')).toHaveTextContent('3 GB / 8 GB');
+      expect(cardOf('Disco')).toHaveTextContent('40 GB / 100 GB');
+      expect(cardOf('Rede')).toHaveTextContent(/↑.*↓/);
+      const before = reads;
+
+      stream.send({ type: 'metrics.sample', data: makeMetricSample({ cpu: 82 }) });
+
+      await waitFor(() => expect(cardOf('CPU')).toHaveTextContent('82%'));
+      expect(reads).toBe(before);
+    });
+
+    it('says the server is off in three cards and keeps showing the disk', async () => {
+      serve({ status: 'off' });
+      server.use(
+        http.get('/api/metrics/current', () =>
+          HttpResponse.json({
+            sample: makeMetricSample({
+              state: 'stopped',
+              cpu: null,
+              memUsed: null,
+              netRx: null,
+              netTx: null,
+            }),
+          }),
+        ),
+      );
+      await openPainel();
+
+      await waitFor(() => expect(cardOf('Disco')).toHaveTextContent('40 GB / 100 GB'));
+      for (const label of ['CPU', 'Memória', 'Rede']) {
+        expect(cardOf(label)).toHaveTextContent('Servidor desligado');
+        expect(cardOf(label)).toHaveTextContent('—');
+      }
+    });
+
+    it('says there is no update when the sample is old or the read fails', async () => {
+      serve(ON);
+      server.use(
+        http.get('/api/metrics/current', () =>
+          HttpResponse.json({
+            sample: makeMetricSample({ at: new Date(Date.now() - 60_000).toISOString() }),
+          }),
+        ),
+      );
+      await openPainel();
+      expect(await screen.findAllByText('Sem atualização')).toHaveLength(4);
+    });
+
+    it('does not leave the cards loading forever when the read fails', async () => {
+      serve(ON);
+      server.use(
+        http.get('/api/metrics/current', () =>
+          HttpResponse.json(makeErrorResponse(), { status: 500 }),
+        ),
+      );
+      await openPainel();
+
+      expect(await screen.findAllByText('Sem atualização')).toHaveLength(4);
+    });
+
+    it('has no accessibility violation with a value or without update', async () => {
+      serve(ON);
+      server.use(
+        http.get('/api/metrics/current', () =>
+          HttpResponse.json({ sample: makeMetricSample({ cpu: 37 }) }),
+        ),
+      );
+      const { container } = await openPainel();
+      await waitFor(() => expect(cardOf('CPU')).toHaveTextContent('37%'));
+      expect(await axe(container)).toHaveNoViolations();
+    });
+  });
+
+  describe('the history', () => {
+    it('opens on the last hour, with the text of the chart and the legend of the gaps', async () => {
+      serve(ON);
+      const history = {
+        ...makeMetricsHistory({ cpu: (index) => (index === 3 ? 90 : 10) }),
+      };
+      server.use(
+        http.get('/api/metrics/history', () =>
+          HttpResponse.json({
+            ...history,
+            gaps: [
+              {
+                from: new Date(history.at[5]!).toISOString(),
+                to: new Date(history.at[7]!).toISOString(),
+                reason: 'server_off',
+              },
+            ],
+          }),
+        ),
+      );
+      const user = userEvent.setup();
+      await openPainel();
+
+      const chart = await screen.findByRole('img', { name: 'Histórico de CPU' });
+      expect(chart).toHaveTextContent('1h: CPU (1 periodos)');
+      expect(
+        document.getElementById(chart.getAttribute('aria-describedby') ?? ''),
+      ).toHaveTextContent(/CPU na última hora: média 17%, máximo 90%.*Servidor desligado das/);
+      expect(screen.getByText('Servidor desligado ou sem dados (não é erro)')).toBeInTheDocument();
+      expect(button('1 h')).toHaveAttribute('aria-pressed', 'true');
+
+      await user.click(screen.getByRole('tab', { name: 'Rede' }));
+      expect(await screen.findByRole('img', { name: 'Histórico de Rede' })).toHaveTextContent(
+        'Entrada, Saída',
+      );
+    });
+
+    it('reads the longer range when it is picked', async () => {
+      serve(ON);
+      const ranges: (string | null)[] = [];
+      server.use(
+        http.get('/api/metrics/history', ({ request }) => {
+          const range = new URL(request.url).searchParams.get('range');
+          ranges.push(range);
+          return HttpResponse.json(makeMetricsHistory({ range: range === '24h' ? '24h' : '1h' }));
+        }),
+      );
+      const user = userEvent.setup();
+      await openPainel();
+      await screen.findByRole('img', { name: 'Histórico de CPU' });
+
+      await user.click(button('24 h'));
+
+      await waitFor(() => expect(ranges).toContain('24h'));
+      expect(await screen.findByRole('img', { name: 'Histórico de CPU' })).toHaveTextContent(
+        '24h:',
+      );
+    });
+
+    it('changes the metric with the arrow keys, as in a tab list', async () => {
+      serve(ON);
+      const user = userEvent.setup();
+      await openPainel();
+      await screen.findByRole('img', { name: 'Histórico de CPU' });
+
+      screen.getByRole('tab', { name: 'CPU' }).focus();
+      await user.keyboard('{ArrowRight}');
+
+      expect(await screen.findByRole('img', { name: 'Histórico de Memória' })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: 'Memória' })).toHaveFocus();
+    });
+
+    it('says it could not load the history, and tries again on request', async () => {
+      serve(ON);
+      let fail = true;
+      server.use(
+        http.get('/api/metrics/history', () =>
+          fail
+            ? HttpResponse.json(makeErrorResponse(), { status: 500 })
+            : HttpResponse.json(makeMetricsHistory()),
+        ),
+      );
+      const user = userEvent.setup();
+      await openPainel();
+
+      expect(await screen.findByText('Não foi possível carregar o histórico.')).toBeInTheDocument();
+      fail = false;
+      await user.click(button('Tentar de novo'));
+
+      expect(await screen.findByRole('img', { name: 'Histórico de CPU' })).toBeInTheDocument();
+    });
+
+    it('has no accessibility violation', async () => {
+      serve(ON);
+      const { container } = await openPainel();
+      await screen.findByRole('img', { name: 'Histórico de CPU' });
+
+      expect(await axe(container)).toHaveNoViolations();
+    });
+  });
+
+  describe('the players', () => {
+    const UNREADABLE = {
+      certainty: 'unknown',
+      reason: 'LOG_NOT_FOUND',
+      checkedAt: '2026-12-08T12:00:00.000Z',
+    };
+
+    it('says it could not confirm who is playing instead of saying nobody is', async () => {
+      serve(ON);
+      server.use(http.get('/api/players', () => HttpResponse.json(UNREADABLE)));
+      await openPainel();
+
+      const card = screen.getByRole('region', { name: 'Jogadores online' });
+      expect(
+        await within(card).findByText('Não foi possível confirmar quem está jogando'),
+      ).toBeInTheDocument();
+      expect(within(card).queryByText('Ninguém online')).toBeNull();
+      expect(card).toHaveTextContent('—');
+    });
+
+    it('goes back to the list when the players event confirms it', async () => {
+      serve(ON);
+      server.use(http.get('/api/players', () => HttpResponse.json(UNREADABLE)));
+      const { stream } = await openPainel();
+      const card = screen.getByRole('region', { name: 'Jogadores online' });
+      await within(card).findByText('Não foi possível confirmar quem está jogando');
+
+      stream.send({ type: 'players', data: makePlayers(['Jogador1']) });
+
+      expect(await within(card).findByText('Jogador1')).toBeInTheDocument();
+      expect(within(card).queryByText('Não foi possível confirmar quem está jogando')).toBeNull();
+    });
+
+    it('has no accessibility violation when it could not confirm', async () => {
+      serve(ON);
+      server.use(http.get('/api/players', () => HttpResponse.json(UNREADABLE)));
+      const { container } = await openPainel();
+      await screen.findByText('Não foi possível confirmar quem está jogando');
+
+      expect(await axe(container)).toHaveNoViolations();
+    });
   });
 
   it('says the version is unknown while the game was never read', async () => {
