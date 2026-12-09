@@ -44,6 +44,8 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   CHANGE_CONFLICT: 'Outra pessoa já tem uma mudança pendente neste item.',
   CHANGE_NOT_PENDING: 'Essa mudança não está mais pendente. Atualize a página.',
   NOTHING_TO_UNDO: 'Não há mudanças aplicadas no último ciclo para desfazer.',
+  INSTALLED_MODS_UNAVAILABLE:
+    'Não foi possível ler a lista de mods do servidor agora. Confira o arquivo de configuração e tente de novo.',
   STEAM_UNAVAILABLE: 'Não foi possível falar com a Steam agora. Tente de novo daqui a pouco.',
   WORKSHOP_ITEM_NOT_FOUND: 'Esse item não foi encontrado na Workshop do Project Zomboid.',
   PENDING_CHANGES_INVALID:

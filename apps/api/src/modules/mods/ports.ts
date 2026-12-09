@@ -1,4 +1,7 @@
 import {
+  type ChangeIntent,
+  type ModInstallIntent,
+  type ModStatus,
   type RequiredItem,
   type WorkshopItemSummary,
   type WorkshopSearchQuery,
@@ -21,3 +24,44 @@ export interface SteamWorkshop {
   // another game; STEAM_UNAVAILABLE when the Steam does not answer properly.
   details(workshopId: string): Promise<WorkshopItemSource>;
 }
+
+// One folder of `mods/` inside a downloaded item.
+export interface WorkshopModFolder {
+  folder: string;
+  // The text of the mod.info that applies to the folder (the highest version folder that has one,
+  // then the folder itself, then `common`); null when there is none. A file over the limit comes
+  // cut a byte past it, so the reader refuses it.
+  modInfo: string | null;
+  // The folders of `media/maps/` of the mod.
+  maps: string[];
+}
+
+// The folder of the Workshop of the game, read only (it is mounted read only, PRD §11.5). A link
+// that leads out of the folder is ignored.
+export interface WorkshopFiles {
+  // null when the item has no folder yet (the server downloads it at the next start).
+  readItem(workshopId: string): Promise<{ mods: WorkshopModFolder[] } | null>;
+}
+
+// The district.ini as text; the module reads only the three lines it needs from it. Throws AppError
+// INI_UNREADABLE when the file cannot be read.
+export interface ServerIni {
+  read(): Promise<string>;
+}
+
+// What the changes know about mods, so the list shows the pending ones and finds the Mod IDs of an
+// item that is not on the disk yet (the module does not read the tables of the changes: ADR-0002).
+export interface ModChanges {
+  // The intents of the changes that wait for the next cycle.
+  pending(): Promise<ChangeIntent[]>;
+  // The last install intent of each item, whether it waits or was applied.
+  installsOf(workshopIds: readonly string[]): Promise<Map<string, ModInstallIntent>>;
+}
+
+// What the last starts said about each mod. The real one comes with the situation after the start
+// (#96); until then nothing is known.
+export interface ModLoadResults {
+  statusOf(item: { workshopId: string; modIds: readonly string[] }): ModStatus;
+}
+
+export const unknownLoadResults: ModLoadResults = { statusOf: () => 'unchecked' };

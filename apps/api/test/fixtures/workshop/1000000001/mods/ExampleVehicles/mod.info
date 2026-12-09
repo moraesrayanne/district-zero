@@ -1,0 +1,5 @@
+name=Example Vehicles
+id=ExampleVehicles
+poster=poster.png
+require=\ExampleLib
+description=Synthetic.

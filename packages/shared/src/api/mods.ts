@@ -73,3 +73,58 @@ export const WorkshopNotFoundDetails = z.strictObject({
   reason: z.enum(WORKSHOP_NOT_FOUND_REASONS),
 });
 export type WorkshopNotFoundDetails = z.infer<typeof WorkshopNotFoundDetails>;
+
+// GET /api/mods: what the server loads, from the district.ini (Mods=, WorkshopItems=, Map=), the
+// folder of the Workshop and the mod.info of each mod.
+
+// `pending_download`: the item is in the file but not on the disk yet ("Será baixado ao ligar").
+// `loaded` and `not_loaded` come from what the last start said about it; `unchecked` is "not known".
+export const MOD_STATUSES = ['pending_download', 'loaded', 'not_loaded', 'unchecked'] as const;
+export const ModStatus = z.enum(MOD_STATUSES);
+export type ModStatus = z.infer<typeof ModStatus>;
+
+export const InstalledMod = z.strictObject({
+  workshopId: WorkshopId,
+  // The title of the Workshop; the name of the mod.info when the Steam does not answer.
+  title: z.string(),
+  // Only an https image from a host the page allows (CSP); null shows the reserved space.
+  previewUrl: z.string().nullable(),
+  // The Mod IDs of the item that are in Mods=, in the order of the line.
+  modIds: z.array(z.string()),
+  // What the item offers (mod.info) and is not active.
+  availableModIds: z.array(z.string()),
+  // The folders of the maps of the item, and which of them are in Map=.
+  maps: z.array(z.string()),
+  mapInUse: z.array(z.string()),
+  // The Mod IDs the active mods of the item ask for (require=), and those that are not active.
+  requires: z.array(z.string()),
+  missingRequires: z.array(z.string()),
+  status: ModStatus,
+  // A change that waits for the next start: an install that is not in the file yet, or a removal.
+  pending: z.enum(['install', 'remove']).nullable(),
+});
+export type InstalledMod = z.infer<typeof InstalledMod>;
+
+export const MOD_WARNING_CODES = [
+  'missing_dependency',
+  'mod_id_not_in_item',
+  'duplicated_mod_id',
+] as const;
+export const ModWarningCode = z.enum(MOD_WARNING_CODES);
+export type ModWarningCode = z.infer<typeof ModWarningCode>;
+
+export const ModWarning = z.strictObject({
+  code: ModWarningCode,
+  workshopId: WorkshopId,
+  modId: z.string(),
+});
+export type ModWarning = z.infer<typeof ModWarning>;
+
+export const InstalledModsResponse = z.strictObject({
+  // In the order of WorkshopItems=, then the installs that are still pending.
+  items: z.array(InstalledMod),
+  // The Mod IDs of Mods= that no item of the Workshop offers (edited by hand): shown, never removed.
+  withoutItem: z.array(z.string()),
+  warnings: z.array(ModWarning),
+});
+export type InstalledModsResponse = z.infer<typeof InstalledModsResponse>;

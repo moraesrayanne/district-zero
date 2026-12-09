@@ -1,12 +1,21 @@
-import { ErrorResponse, WorkshopItemDetails, WorkshopSearchResult } from '@dz/shared';
+import {
+  ErrorResponse,
+  InstalledModsResponse,
+  WorkshopItemDetails,
+  WorkshopSearchResult,
+} from '@dz/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FAKE_STEAM_KEY, useSteamServer } from '../../../test/msw/steam';
+import { WORKSHOP_FIXTURES } from '../../../test/workshop';
 import { buildApp } from '../../app/http';
 import { createSecurityFixture, type SecurityFixture } from '../../app/test-support';
+import { AppError } from '../../core/errors/app-error';
 import { createFakeClock } from '../../platform/clock';
 import { createSteamWorkshop } from '../../platform/steam/workshop';
+import { createWorkshopFiles } from '../../platform/workshop-files';
 import { createModsRoutes } from './routes';
 import { createModsService } from './service';
+import { noInstalledSources } from './test-support';
 
 const { calls } = useSteamServer();
 
@@ -14,8 +23,10 @@ let fixture: SecurityFixture;
 let cookie: string;
 let app: ReturnType<typeof buildApp>;
 
-function open(apiKey: string | null) {
+function open(apiKey: string | null, installed: Partial<typeof noInstalledSources> = {}) {
   const mods = createModsService({
+    ...noInstalledSources,
+    ...installed,
     steam: createSteamWorkshop({ apiKey }),
     clock: createFakeClock(),
   });
@@ -33,6 +44,61 @@ afterEach(async () => {
 });
 const get = (url: string, headers: Record<string, string> = { cookie }) =>
   app.inject({ method: 'GET', url, headers });
+
+describe('GET /api/mods', () => {
+  const SECRET = 'SYNTHETIC-PASSWORD-1234';
+  const ini = [
+    `Password=${SECRET}`,
+    'Mods=ExampleLib',
+    'WorkshopItems=1000000002',
+    'Map=Muldraugh, KY',
+    '',
+  ].join('\n');
+  const withFiles = (text: string | Error) => ({
+    ini: { read: () => (text instanceof Error ? Promise.reject(text) : Promise.resolve(text)) },
+    workshopFiles: createWorkshopFiles({
+      dir: WORKSHOP_FIXTURES,
+      logger: { warn: () => undefined },
+    }),
+  });
+
+  it('answers the installed items in the contract and nothing else of the file', async () => {
+    await app.close();
+    open(FAKE_STEAM_KEY, withFiles(ini));
+
+    const response = await get('/api/mods');
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(InstalledModsResponse.parse(response.json())).toMatchObject({
+      items: [{ workshopId: '1000000002', title: 'Example Library', modIds: ['ExampleLib'] }],
+      withoutItem: [],
+      warnings: [],
+    });
+    expect(response.body).not.toContain(SECRET);
+  });
+
+  it('answers 503 INSTALLED_MODS_UNAVAILABLE when the file cannot be read', async () => {
+    await app.close();
+    open(
+      FAKE_STEAM_KEY,
+      withFiles(new AppError('INI_UNREADABLE', 'The serverIni could not be read')),
+    );
+
+    const response = await get('/api/mods');
+
+    expect(response.statusCode).toBe(503);
+    expect(ErrorResponse.parse(response.json()).code).toBe('INSTALLED_MODS_UNAVAILABLE');
+  });
+
+  it('answers 401 without a session', async () => {
+    expect((await get('/api/mods', {})).statusCode).toBe(401);
+  });
+
+  it('refuses a query it does not know', async () => {
+    expect((await get('/api/mods?path=/etc')).statusCode).toBe(400);
+  });
+});
 
 describe('GET /api/mods/workshop', () => {
   it('answers the list in the contract, never stored by the browser', async () => {
