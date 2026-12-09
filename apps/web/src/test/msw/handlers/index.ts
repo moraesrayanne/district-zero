@@ -5,6 +5,7 @@ import { eventsHandlers } from './events';
 import { activityHandlers } from './activity';
 import { healthHandlers } from './health';
 import { metricsHandlers } from './metrics';
+import { modsHandlers } from './mods';
 import { serverHandlers } from './server';
 
 // The happy path of each resource. Errors and delays are always set by the test with server.use().
@@ -17,5 +18,6 @@ export const defaultHandlers = [
   ...metricsHandlers,
   ...activityHandlers,
   ...changesHandlers,
+  ...modsHandlers,
   ...eventsHandlers,
 ];

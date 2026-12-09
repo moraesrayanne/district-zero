@@ -1,4 +1,9 @@
 import {
+  ModId,
+  type Author,
+  type InstallCheckResponse,
+  type InstallModRequest,
+  type InstallModResponse,
   type InstalledMod,
   type InstalledModsResponse,
   type ModInstallIntent,
@@ -61,6 +66,15 @@ export interface ModsService {
   // INSTALLED_MODS_UNAVAILABLE when the district.ini cannot be read: never an empty list, which
   // would look like "no mod installed". The Steam failing never fails the list.
   listInstalled(): Promise<InstalledModsResponse>;
+  // The same steps 1 to 3 of installMod, creating nothing.
+  checkInstall(workshopId: string, actorId: number): Promise<InstallCheckResponse>;
+  // MOD_ALREADY_INSTALLED, MISSING_DEPENDENCIES, WORKSHOP_ITEM_NOT_FOUND and STEAM_UNAVAILABLE stop
+  // it; what the changes refuse (conflict, operation running, backup) goes through unchanged.
+  installMod(input: {
+    actor: Author;
+    ip?: string;
+    request: ParsedInstallRequest;
+  }): Promise<InstallModResponse>;
 }
 
 export interface ModsServiceDeps {
@@ -111,6 +125,23 @@ function offeredBy(folders: readonly WorkshopModFolder[]): Offered[] {
 
 const unique = (items: readonly string[]) => [...new Set(items)];
 
+const MAX_TITLE = 200;
+const MAX_REQUIRES = 100;
+
+export type ParsedInstallRequest = Omit<InstallModRequest, 'acknowledgeMissingDependencies'> & {
+  acknowledgeMissingDependencies: boolean;
+};
+
+function uniqueAuthors(authors: readonly Author[]): Author[] {
+  const seen = new Set<string>();
+  return authors.filter((author) => {
+    const key = author.kind === 'user' ? `u${author.id}` : 'system';
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export function createModsService({
   steam,
   clock,
@@ -156,6 +187,144 @@ export function createModsService({
     return found;
   }
 
+  // `withSteam` false leaves out the title and the image: what the install needs does not.
+  async function buildInstalled(withSteam: boolean): Promise<InstalledModsResponse> {
+    const lines = await readLines(ini);
+    const pending = (await changes.pending()).map((change) => change.intent);
+    const pendingInstalls = new Map<string, ModInstallIntent>();
+    const removing = new Set<string>();
+    for (const intent of pending) {
+      if (intent.type === 'mod.install') pendingInstalls.set(intent.workshopId, intent);
+      else removing.add(intent.workshopId);
+    }
+
+    const inFile = unique(lines.workshopItems);
+    const waiting = [...pendingInstalls.keys()].filter((id) => !inFile.includes(id));
+    const installs = await changes.installsOf(inFile);
+    const steamInfo = withSteam
+      ? await fromSteam([...inFile, ...waiting])
+      : new Map<string, WorkshopItemDetails>();
+    const willBeActive = new Set([...pendingInstalls.values()].flatMap((intent) => intent.modIds));
+
+    const active = new Set(lines.mods);
+    const claimed = new Set<string>();
+    const warnings: ModWarning[] = [];
+    const items: InstalledMod[] = [];
+
+    for (const workshopId of [...inFile, ...waiting]) {
+      const listed = inFile.includes(workshopId);
+      const intent = pendingInstalls.get(workshopId) ?? installs.get(workshopId);
+      const info = steamInfo.get(workshopId);
+      const files = listed ? await workshopFiles.readItem(workshopId) : null;
+      const offered = offeredBy(files?.mods ?? []);
+      const offeredIds = unique(
+        offered.flatMap(({ info: modInfo }) => (modInfo?.id ? [modInfo.id] : [])),
+      );
+
+      // What the item brings: the mod.info when there is one, otherwise what the person chose
+      // when installing, otherwise what the page of the Steam says.
+      const candidates =
+        offeredIds.length > 0 ? offeredIds : unique(intent?.modIds ?? info?.modIds ?? []);
+      const mine: string[] = [];
+      for (const modId of candidates) {
+        if (claimed.has(modId)) {
+          warnings.push({ code: 'duplicated_mod_id', workshopId, modId });
+          continue;
+        }
+        mine.push(modId);
+      }
+      // Chosen when installing, active, and not in the mod.info: the id changed (MOD-05).
+      const strays =
+        offeredIds.length > 0
+          ? unique(intent?.modIds ?? []).filter(
+              (modId) => active.has(modId) && !offeredIds.includes(modId) && !claimed.has(modId),
+            )
+          : [];
+      for (const modId of strays) warnings.push({ code: 'mod_id_not_in_item', workshopId, modId });
+
+      const own = [...mine, ...strays];
+      const activeIds = listed ? lines.mods.filter((modId) => own.includes(modId)) : own;
+      if (listed) for (const modId of activeIds) claimed.add(modId);
+
+      const maps =
+        listed && files
+          ? unique(files.mods.flatMap((folder) => folder.maps)).sort()
+          : unique(intent?.maps ?? info?.mapFolders ?? []);
+      const requires = unique(
+        files
+          ? offered.flatMap(({ info: modInfo }) =>
+              modInfo?.id && activeIds.includes(modInfo.id) ? modInfo.require : [],
+            )
+          : (intent?.requires ?? []),
+      ).filter((modId) => !own.includes(modId));
+      const missingRequires = requires.filter(
+        (modId) => !active.has(modId) && !willBeActive.has(modId),
+      );
+      for (const modId of missingRequires) {
+        warnings.push({ code: 'missing_dependency', workshopId, modId });
+      }
+
+      const name = offered.find(({ info: modInfo }) => modInfo?.name)?.info?.name;
+      items.push({
+        workshopId,
+        title: info?.title ?? intent?.title ?? name ?? workshopId,
+        previewUrl: info?.previewUrl ?? null,
+        modIds: activeIds,
+        availableModIds: listed ? own.filter((modId) => !active.has(modId)) : [],
+        maps,
+        mapInUse: maps.filter((map) => lines.map.includes(map)),
+        requires,
+        missingRequires,
+        status:
+          files === null
+            ? 'pending_download'
+            : loadResults.statusOf({ workshopId, modIds: activeIds }),
+        pending: removing.has(workshopId) ? 'remove' : listed ? null : 'install',
+      });
+    }
+
+    return {
+      items,
+      withoutItem: unique(lines.mods.filter((modId) => !claimed.has(modId))),
+      warnings,
+    };
+  }
+
+  // Steps 1 to 3 of the install: the item must exist, then what is installed or waiting, then what
+  // the item needs that is not there. `state` is the entry of the list when it is already there.
+  async function prepareInstall(workshopId: string) {
+    const item = await details(workshopId);
+    const installed = (await buildInstalled(false)).items;
+    const state = installed.find((entry) => entry.workshopId === workshopId) ?? null;
+    const known = new Set(installed.map((entry) => entry.workshopId));
+    const missing = item.requiredItems.filter((required) => !known.has(required.workshopId));
+    return { item, state, missing, installed };
+  }
+
+  // The Mod IDs that must load before the new one: those of each required item, from the list when
+  // it is there, from the page of the Steam when it is not (a miss is only a missing warning).
+  async function requiredModIds(
+    required: readonly { workshopId: string }[],
+    installed: readonly InstalledMod[],
+  ): Promise<string[]> {
+    const found: string[] = [];
+    for (const { workshopId } of required) {
+      const entry = installed.find((item) => item.workshopId === workshopId);
+      if (entry) {
+        found.push(...(entry.modIds.length > 0 ? entry.modIds : entry.availableModIds));
+        continue;
+      }
+      try {
+        found.push(...(await details(workshopId)).modIds);
+      } catch {
+        // The Steam does not know it: the screen already lists it as missing.
+      }
+    }
+    return unique(found)
+      .filter((modId) => ModId.safeParse(modId).success)
+      .slice(0, MAX_REQUIRES);
+  }
+
   return {
     async search(query) {
       const key = JSON.stringify([query.q, query.sort, query.page, query.perPage]);
@@ -169,107 +338,47 @@ export function createModsService({
 
     details,
 
-    async listInstalled() {
-      const lines = await readLines(ini);
-      const pending = await changes.pending();
-      const pendingInstalls = new Map<string, ModInstallIntent>();
-      const removing = new Set<string>();
-      for (const intent of pending) {
-        if (intent.type === 'mod.install') pendingInstalls.set(intent.workshopId, intent);
-        else removing.add(intent.workshopId);
-      }
+    listInstalled: () => buildInstalled(true),
 
-      const inFile = unique(lines.workshopItems);
-      const waiting = [...pendingInstalls.keys()].filter((id) => !inFile.includes(id));
-      const installs = await changes.installsOf(inFile);
-      const steamInfo = await fromSteam([...inFile, ...waiting]);
-      const willBeActive = new Set(
-        [...pendingInstalls.values()].flatMap((intent) => intent.modIds),
+    async checkInstall(workshopId, actorId) {
+      const { missing, state } = await prepareInstall(workshopId);
+      const others = (await changes.pending()).flatMap((change) =>
+        change.author.kind === 'user' && change.author.id !== actorId ? [change.author] : [],
       );
+      return {
+        alreadyInstalled: state !== null,
+        missingDependencies: missing,
+        outcome: changes.serverIsOff() ? 'apply_now' : 'pending',
+        otherUsersPending: uniqueAuthors(others),
+      };
+    },
 
-      const active = new Set(lines.mods);
-      const claimed = new Set<string>();
-      const warnings: ModWarning[] = [];
-      const items: InstalledMod[] = [];
-
-      for (const workshopId of [...inFile, ...waiting]) {
-        const listed = inFile.includes(workshopId);
-        const intent = pendingInstalls.get(workshopId) ?? installs.get(workshopId);
-        const info = steamInfo.get(workshopId);
-        const files = listed ? await workshopFiles.readItem(workshopId) : null;
-        const offered = offeredBy(files?.mods ?? []);
-        const offeredIds = unique(
-          offered.flatMap(({ info: modInfo }) => (modInfo?.id ? [modInfo.id] : [])),
-        );
-
-        // What the item brings: the mod.info when there is one, otherwise what the person chose
-        // when installing, otherwise what the page of the Steam says.
-        const candidates =
-          offeredIds.length > 0 ? offeredIds : unique(intent?.modIds ?? info?.modIds ?? []);
-        const mine: string[] = [];
-        for (const modId of candidates) {
-          if (claimed.has(modId)) {
-            warnings.push({ code: 'duplicated_mod_id', workshopId, modId });
-            continue;
-          }
-          mine.push(modId);
-        }
-        // Chosen when installing, active, and not in the mod.info: the id changed (MOD-05).
-        const strays =
-          offeredIds.length > 0
-            ? unique(intent?.modIds ?? []).filter(
-                (modId) => active.has(modId) && !offeredIds.includes(modId) && !claimed.has(modId),
-              )
-            : [];
-        for (const modId of strays)
-          warnings.push({ code: 'mod_id_not_in_item', workshopId, modId });
-
-        const own = [...mine, ...strays];
-        const activeIds = listed ? lines.mods.filter((modId) => own.includes(modId)) : own;
-        if (listed) for (const modId of activeIds) claimed.add(modId);
-
-        const maps =
-          listed && files
-            ? unique(files.mods.flatMap((folder) => folder.maps)).sort()
-            : unique(intent?.maps ?? info?.mapFolders ?? []);
-        const requires = unique(
-          files
-            ? offered.flatMap(({ info: modInfo }) =>
-                modInfo?.id && activeIds.includes(modInfo.id) ? modInfo.require : [],
-              )
-            : (intent?.requires ?? []),
-        ).filter((modId) => !own.includes(modId));
-        const missingRequires = requires.filter(
-          (modId) => !active.has(modId) && !willBeActive.has(modId),
-        );
-        for (const modId of missingRequires) {
-          warnings.push({ code: 'missing_dependency', workshopId, modId });
-        }
-
-        const name = offered.find(({ info: modInfo }) => modInfo?.name)?.info?.name;
-        items.push({
-          workshopId,
-          title: info?.title ?? intent?.title ?? name ?? workshopId,
-          previewUrl: info?.previewUrl ?? null,
-          modIds: activeIds,
-          availableModIds: listed ? own.filter((modId) => !active.has(modId)) : [],
-          maps,
-          mapInUse: maps.filter((map) => lines.map.includes(map)),
-          requires,
-          missingRequires,
-          status:
-            files === null
-              ? 'pending_download'
-              : loadResults.statusOf({ workshopId, modIds: activeIds }),
-          pending: removing.has(workshopId) ? 'remove' : listed ? null : 'install',
+    async installMod({ actor, ip, request }) {
+      const { item, missing, state, installed } = await prepareInstall(request.workshopId);
+      if (state !== null) {
+        throw new AppError('MOD_ALREADY_INSTALLED', 'The mod is already installed or waiting', {
+          details: {
+            pendingRemoval: state.pending === 'remove',
+            pendingInstall: state.pending === 'install',
+          },
+        });
+      }
+      if (missing.length > 0 && !request.acknowledgeMissingDependencies) {
+        throw new AppError('MISSING_DEPENDENCIES', 'Items this mod needs are not installed', {
+          details: { items: missing },
         });
       }
 
-      return {
-        items,
-        withoutItem: unique(lines.mods.filter((modId) => !claimed.has(modId))),
-        warnings,
+      const intent: ModInstallIntent = {
+        type: 'mod.install',
+        workshopId: request.workshopId,
+        title: item.title.trim().slice(0, MAX_TITLE) || request.workshopId,
+        modIds: request.modIds,
+        maps: request.mapFolders,
+        requires: await requiredModIds(item.requiredItems, installed),
       };
+      const result = await changes.submit(intent, actor, ip, { replace: request.replace });
+      return { ...result, missingDependencies: missing };
     },
   };
 }

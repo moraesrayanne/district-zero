@@ -1,6 +1,8 @@
 import {
-  type ChangeIntent,
+  type Author,
   type ModInstallIntent,
+  type PendingChange,
+  type SubmitResult,
   type ModStatus,
   type RequiredItem,
   type WorkshopItemSummary,
@@ -52,10 +54,20 @@ export interface ServerIni {
 // What the changes know about mods, so the list shows the pending ones and finds the Mod IDs of an
 // item that is not on the disk yet (the module does not read the tables of the changes: ADR-0002).
 export interface ModChanges {
-  // The intents of the changes that wait for the next cycle.
-  pending(): Promise<ChangeIntent[]>;
+  // The changes that wait for the next cycle, with their authors.
+  pending(): Promise<PendingChange[]>;
   // The last install intent of each item, whether it waits or was applied.
   installsOf(workshopIds: readonly string[]): Promise<Map<string, ModInstallIntent>>;
+  // Writes now with the server off, or leaves the change pending (the service of the changes
+  // decides, records the activity and refuses what cannot be done).
+  submit(
+    intent: ModInstallIntent,
+    actor: Author,
+    ip: string | undefined,
+    options: { replace?: boolean },
+  ): Promise<SubmitResult>;
+  // The server is off: a change is written in the same request.
+  serverIsOff(): boolean;
 }
 
 // What the last starts said about each mod. The real one comes with the situation after the start

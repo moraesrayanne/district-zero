@@ -73,9 +73,19 @@ function setup(world: World = {}) {
       logger: { warn: () => undefined },
     }),
     changes: {
-      pending: () => Promise.resolve(pending),
+      pending: () =>
+        Promise.resolve(
+          pending.map((intent, index) => ({
+            id: index + 1,
+            intent,
+            author: { kind: 'user' as const, id: 1, name: 'Ana' },
+            createdAt: '2026-12-09T12:00:00.000Z',
+          })),
+        ),
       installsOf: () =>
         Promise.resolve(new Map(installs.map((intent) => [intent.workshopId, intent]))),
+      submit: () => Promise.reject(new Error('not used')),
+      serverIsOff: () => true,
     },
     ...(loadResults ? { loadResults } : {}),
   });

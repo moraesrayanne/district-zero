@@ -26,6 +26,7 @@ import {
   type ChangesService,
 } from '../../src/modules/changes';
 import { type ServerFiles } from '../../src/modules/changes/ports';
+import { createModsRoutes, createModsService } from '../../src/modules/mods';
 import {
   createExecutor,
   createObservationsRepository,
@@ -40,6 +41,9 @@ import { type SimulatorScenario } from '../../src/platform/config';
 import { EventBus } from '../../src/platform/events';
 import { createServerFiles } from '../../src/platform/files';
 import { createCapturedLogger } from '../../src/platform/logger/capture';
+import { createRecordedWorkshop } from '../../src/platform/steam/recorded';
+import { createWorkshopFiles } from '../../src/platform/workshop-files';
+import { WORKSHOP_FIXTURES } from '../workshop';
 
 // The reduced sample of the real district.ini (Build 42.22.2): comments, many keys and long lines.
 const FIXTURE_INI = new URL('../fixtures/ini/district.ini', import.meta.url);
@@ -241,6 +245,19 @@ export async function createRig(options: RigOptions = {}) {
     logger: captured.logger,
     sleep: yieldToEventLoop,
   });
+  // The Steam answers from the recorded files and the Workshop folder is the synthetic one.
+  const mods = createModsService({
+    steam: createRecordedWorkshop(),
+    clock,
+    ini: { read: async () => (await files.readConfigFile('serverIni')).text },
+    workshopFiles: createWorkshopFiles({ dir: WORKSHOP_FIXTURES, logger: captured.logger }),
+    changes: {
+      pending: () => changes.list(),
+      installsOf: (workshopIds) => changes.installsOf(workshopIds),
+      submit: (intent, actor, ip, options) => changes.submit(intent, actor, ip, options),
+      serverIsOff: () => supervisor.state().status === 'off',
+    },
+  });
   const passwordConfirmation = createFakePasswordConfirmation(PASSWORD);
   const app = buildApp({
     routes: [
@@ -258,6 +275,7 @@ export async function createRig(options: RigOptions = {}) {
         }),
       }),
       createChangesRoutes({ changes, passwordConfirmation }),
+      createModsRoutes({ mods }),
     ],
     protection: fixture.protection,
   });

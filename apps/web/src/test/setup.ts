@@ -9,6 +9,7 @@ import { installMatchMedia } from './match-media';
 import { accountState } from './msw/handlers/account';
 import { authState } from './msw/handlers/auth';
 import { changesState } from './msw/handlers/changes';
+import { modsState } from './msw/handlers/mods';
 import { assertNoUnhandledRequests, server, startServer } from './msw/server';
 
 // The pre-commit hook runs every workspace's tests at once, and lazy screens load slowly then.
@@ -67,6 +68,7 @@ afterEach(() => {
   authState.reset();
   accountState.reset();
   changesState.reset();
+  modsState.reset();
   assertNoUnhandledRequests();
 });
 

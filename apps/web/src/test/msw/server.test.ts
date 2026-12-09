@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { http, HttpResponse } from './index';
+import { http, HttpResponse, modsState } from './index';
 import { assertNoUnhandledRequests, server } from './server';
 
 describe('MSW server', () => {
@@ -24,5 +24,45 @@ describe('MSW server', () => {
     );
     // The list is emptied, so the afterEach of setup.ts does not fail this test too.
     expect(() => assertNoUnhandledRequests()).not.toThrow();
+  });
+});
+
+describe('MSW handlers of the mods', () => {
+  const post = (body: unknown) =>
+    fetch('/api/mods', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+  it('answers a clean check and an applied install by default, and keeps the body', async () => {
+    const check = await fetch('/api/mods/workshop/1000000002/install-check');
+    const response = await post({ workshopId: '1000000002', modIds: ['ExampleLib'] });
+
+    expect(await check.json()).toMatchObject({ outcome: 'apply_now', missingDependencies: [] });
+    expect(await response.json()).toMatchObject({ result: 'applied' });
+    expect(modsState.installBodies()).toEqual([
+      { workshopId: '1000000002', modIds: ['ExampleLib'] },
+    ]);
+  });
+
+  it('refuses the install with MISSING_DEPENDENCIES until the person confirms', async () => {
+    modsState.setCheck({
+      alreadyInstalled: false,
+      missingDependencies: [{ workshopId: '1000000009', title: null }],
+      outcome: 'pending',
+      otherUsersPending: [],
+    });
+
+    const refused = await post({ workshopId: '1000000001', modIds: ['A'] });
+    const accepted = await post({
+      workshopId: '1000000001',
+      modIds: ['A'],
+      acknowledgeMissingDependencies: true,
+    });
+
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({ code: 'MISSING_DEPENDENCIES' });
+    expect(accepted.status).toBe(200);
   });
 });
