@@ -1,11 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
 
+import { AlertsList } from '@/app/layout/AlertsList';
 import { Banner } from '@/shared/ui/Banner';
 import { WifiOffIcon } from '@/shared/ui/icons';
 import { Button } from '@/shared/ui/primitives/button';
 import { toast } from '@/shared/ui/primitives/sonner';
 import { formatTime } from '@/shared/utils/datetime';
 
+import { DASHBOARD_MOCK } from '../config';
 import { dashboardKeys } from '../keys';
 import { formatShortDay, formatShortDayTime, type PanelLayout } from '../format';
 import type { DashboardSnapshot } from '../types';
@@ -23,14 +25,17 @@ interface DashboardAlertsProps {
   onRestartToApply: () => void;
 }
 
-// The banners of the Painel, in the order of the design: backup, no contact, started outside.
+// The banners of the Painel. With the real server the alerts come from the API (backup, pending
+// and unapplied changes, in the order it sends them), followed by the loss of contact. The sample
+// mode keeps its own banners, in the order of the design: backup, no contact, started outside.
 export function DashboardAlerts({ snapshot, layout, onRestartToApply }: DashboardAlertsProps) {
   const queryClient = useQueryClient();
   const mobile = layout === 'mobile';
-  const failure = snapshot.backup.failure;
+  const failure = DASHBOARD_MOCK ? snapshot.backup.failure : null;
 
   return (
     <>
+      {!DASHBOARD_MOCK && <AlertsList onRestartToApply={onRestartToApply} />}
       {failure && (
         <Banner
           tone="danger"
@@ -71,7 +76,7 @@ export function DashboardAlerts({ snapshot, layout, onRestartToApply }: Dashboar
           }
         />
       )}
-      {!mobile && snapshot.externalStart && snapshot.pending.length > 0 && (
+      {DASHBOARD_MOCK && !mobile && snapshot.externalStart && snapshot.pending.length > 0 && (
         <Banner
           tone="pending"
           title="Há mudanças pendentes não aplicadas"

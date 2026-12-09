@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { axe } from '@/test/axe';
 import {
+  alertsState,
   http,
   HttpResponse,
   makeActivityItem,
@@ -11,12 +12,14 @@ import {
   makeErrorResponse,
   makeMetricSample,
   makeMetricsHistory,
+  makePendingChange,
   makePlayers,
   makePowerOperationResponse,
   makeServerState,
   makeStartFailureResponse,
   mockServerEvents,
   server,
+  changesState,
   undoState,
 } from '@/test/msw';
 import { installMatchMedia } from '@/test/match-media';
@@ -128,6 +131,47 @@ describe('the Painel with the real server', () => {
 
     // No invented capacity next to the count of players.
     expect(screen.queryByText(/\/ 32/)).toBeNull();
+  });
+
+  describe('the alerts', () => {
+    it('shows the alerts of the API at the top, and takes them away with the event', async () => {
+      alertsState.set([
+        {
+          kind: 'backup.failed',
+          id: 'run:2026-01-09T06:00:00.000Z',
+          data: {
+            at: '2026-01-09T06:00:00.000Z',
+            reason: 'missed',
+            lastSuccessAt: '2026-01-08T06:05:00.000Z',
+          },
+        },
+      ]);
+      serve(ON);
+      const { stream } = await openPainel();
+
+      const area = screen.getByRole('complementary', { name: 'Alertas' });
+      expect(await within(area).findByText('O backup falhou')).toBeInTheDocument();
+      expect(area).toHaveTextContent('nenhum backup começou na janela das 03:00');
+
+      stream.send({ type: 'alerts', data: { alerts: [] } });
+
+      await waitFor(() => {
+        expect(within(area).queryByText('O backup falhou')).not.toBeInTheDocument();
+      });
+    });
+
+    it('restarts the server from "Reiniciar para aplicar" when it was started outside', async () => {
+      alertsState.set([{ kind: 'changes.unapplied', id: 'changes.unapplied', data: { count: 1 } }]);
+      changesState.set([makePendingChange()]);
+      serve({ ...ON, externalStart: true });
+      const bodies = recordPower('restart');
+      const user = userEvent.setup();
+      await openPainel();
+
+      await user.click(await screen.findByRole('button', { name: 'Reiniciar para aplicar' }));
+
+      await waitFor(() => expect(bodies).toHaveLength(1));
+    });
   });
 
   describe('the Mods shortcut', () => {
