@@ -17,7 +17,10 @@ const DEPLOY_DIR = path.resolve(import.meta.dirname, '..');
 const CADDY_ROOT_CERTIFICATE = '/data/caddy/pki/authorities/local/root.crt';
 
 const CSP =
-  "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
+  "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: " +
+  'https://images.steamusercontent.com https://steamuserimages-a.akamaihd.net ' +
+  'https://cdn.akamai.steamstatic.com https://shared.akamai.steamstatic.com ' +
+  'https://cdn.cloudflare.steamstatic.com; ' +
   "font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; " +
   "form-action 'self'; frame-ancestors 'none'";
 
