@@ -41,6 +41,13 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   FILE_WRITE_FAILED:
     'Não foi possível gravar o arquivo de configuração do jogo. Nada foi alterado.',
   INI_UNREADABLE: 'Não foi possível ler o arquivo de configuração do jogo. Nada foi alterado.',
+  CHANGE_CONFLICT: 'Outra pessoa já tem uma mudança pendente neste item.',
+  CHANGE_NOT_PENDING: 'Essa mudança não está mais pendente. Atualize a página.',
+  NOTHING_TO_UNDO: 'Não há mudanças aplicadas no último ciclo para desfazer.',
+  PENDING_CHANGES_INVALID:
+    'Uma das mudanças pendentes não pode ser aplicada ao arquivo atual. Revise a lista.',
+  SERVER_INI_INVALID:
+    'O arquivo de configuração do jogo está num formato que impede a troca segura. Nada foi alterado.',
   NETWORK_ERROR: 'Sem conexão com o painel. Confira sua internet e tente de novo.',
   SERVICE_UNAVAILABLE: 'O painel está fora do ar no momento. Tente de novo em instantes.',
 };

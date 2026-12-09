@@ -15,11 +15,17 @@ arquivos (§6.2.3).
 
 ## Decisão
 
-- Uma pendência é uma **intenção**, não conteúdo de arquivo: `mod.install {workshopId, modIds,
-map?}`, `mod.remove {workshopId}`, `sandbox.set {key, value, expectedPrevious}`.
+- Uma pendência é uma **intenção**, não conteúdo de arquivo: `mod.install {workshopId, title,
+modIds, maps, requires}`, `mod.remove {workshopId, title, modIds, maps}` (os Mod IDs e os mapas
+  são guardados na criação, a partir da lista de instalados, para aplicar não precisar ler a pasta
+  da Workshop e para a tela mostrar o que vai sair), `sandbox.set {key, value, expectedPrevious}`
+  (F2).
 - As mudanças pertencem a um **grupo de mudanças** (change set): o grupo aberto reúne as
-  pendências; aplicar fecha o grupo e registra, para cada chave tocada, o valor que estava no
-  arquivo logo antes da gravação (`previous`).
+  pendências; aplicar fecha o grupo e registra, **por chave e no grupo** (`applied_keys`), o valor
+  que estava no arquivo logo antes da gravação (`previous`) e o que foi gravado (`applied`), porque
+  várias intenções do mesmo grupo mexem na mesma linha (`Mods=`). Há no máximo **um grupo aberto**
+  (`pending` ou `applying`); o estado `applying` permite retomar sem erro uma aplicação
+  interrompida por um reinício da API.
 - **Aplicar** = reler o arquivo atual → calcular os novos `Mods=`, `WorkshopItems=` e `Map=` (ou
   as chaves do sandbox) a partir dos valores atuais do arquivo mais as intenções, com a ordem de
   dependências e a regra do mapa antes de `Muldraugh, KY` → validar → copiar → gravar de forma
