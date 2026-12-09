@@ -159,7 +159,9 @@ services:
     group_add:
       - ${DZ_DOCKER_GID:?Set DZ_DOCKER_GID in deploy/.env (see deploy/.env.example)}
     networks: [control]
-    mem_limit: 64m
+    # The game dumps thousands of lines while it starts and the stream turns them into garbage faster
+    # than the 0.25 CPU collects it: 64m was killed (exit 137) at the end of a start.
+    mem_limit: 128m
     cpus: 0.25
     pids_limit: 64
     logging: *logging
