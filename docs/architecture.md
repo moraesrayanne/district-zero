@@ -395,8 +395,9 @@ Podem mudar o desenho e devem ser conferidos antes ou durante as primeiras taref
 | [0011](adr/0011-shadcn-ui-tailwind.md)               | shadcn/ui + Tailwind CSS, com os tokens do design                                               | Aceito                |
 | [0012](adr/0012-branches-and-releases.md)            | Fluxo de branches (`develop` → `main`), revisão por PR e releases                               | Aceito                |
 | [0013](adr/0013-defer-e2e-tests.md)                  | Adiar os testes de ponta a ponta com Playwright para a F3                                       | Aceito                |
+| [0014](adr/0014-game-update-detection.md)            | Detectar a nova versão do jogo pelo `api.steamcmd.net`, com falha silenciosa                    | Aceito                |
 
 Continuam em aberto no PRD (§16) e não são decididos aqui: proxy reverso compartilhado com outros
 serviços da VPS (#1: o dashboard sobe com o próprio Caddy; se o home lab for público, os dois passam
-a usar um único proxy), tempos limite (#3), detecção de nova versão (#4), "Criar backup agora" (#5)
+a usar um único proxy), tempos limite (#3), "Criar backup agora" (#5)
 e domínio (#11). As decisões que aparecem durante as tarefas estão no [backlog](backlog.md).

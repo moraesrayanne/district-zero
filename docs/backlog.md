@@ -211,13 +211,14 @@ PRD: MOD-01 a MOD-07. Critério de aceite 9.
 
 PRD: §6.2.4, §7.5. Critério de aceite 12.
 
-| ID    | Tarefa                                                                                                                                       | Camada      | Depende de   | Pronto quando                                 |
-| ----- | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | ------------ | --------------------------------------------- |
-| E9-01 | **[VPS]** Mudança no `backup.sh`: gravar o resultado num arquivo, usar a trava, cópia consistente do banco do dashboard                      | ops         | E5-05        | Combinado e aplicado com o "sim"              |
-| E9-02 | Leitura do resultado do backup e do "backup recente"                                                                                         | api         | E9-01        | Testes com arquivos de exemplo                |
-| E9-03 | Cálculo dos alertas (falha do backup, pendências, pendências não aplicadas, backup em andamento) + "Marcar como visto" para os dois usuários | api, shared | E9-02, E7-05 | Regras de aparecer e sumir da §6.2.4 testadas |
-| E9-04 | **Spike**: detectar nova versão do jogo (PRD §16 #4); se inviável, o alerta sai do MVP                                                       | api         | E5-09        | Decisão registrada                            |
-| E9-05 | Banners no topo do Painel, com ícone e texto por severidade                                                                                  | web         | E9-03, E2-06 | Igual ao design                               |
+| ID    | Tarefa                                                                                                                                       | Camada           | Depende de   | Pronto quando                                                           |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- | ------------ | ----------------------------------------------------------------------- |
+| E9-01 | **[VPS]** Mudança no `backup.sh`: gravar o resultado num arquivo, usar a trava, cópia consistente do banco do dashboard                      | ops              | E5-05        | Combinado e aplicado com o "sim"                                        |
+| E9-02 | Leitura do resultado do backup e do "backup recente"                                                                                         | api              | E9-01        | Testes com arquivos de exemplo                                          |
+| E9-03 | Cálculo dos alertas (falha do backup, pendências, pendências não aplicadas, backup em andamento) + "Marcar como visto" para os dois usuários | api, shared      | E9-02, E7-05 | Regras de aparecer e sumir da §6.2.4 testadas                           |
+| E9-04 | **Spike**: detectar nova versão do jogo (PRD §16 #4); se inviável, o alerta sai do MVP                                                       | api              | E5-09        | Decidido: ADR-0014                                                      |
+| E9-05 | Banners no topo do Painel, com ícone e texto por severidade                                                                                  | web              | E9-03, E2-06 | Igual ao design                                                         |
+| E9-06 | Alerta "Nova versão do jogo" (`game.update_available`): consulta do `buildid` do branch (ADR-0014), alerta na lista e banner                 | api, shared, web | E9-03, E9-05 | Aparece e some conforme o `appmanifest`; falha da fonte não mostra erro |
 
 ### E10 · Atividade
 
@@ -282,7 +283,7 @@ entram quando valer a pena (por exemplo, com uma segunda pessoa desenvolvendo).
 | Tempos limite de "Falhou ao ligar" (PRD §16 #3)              | E5-08                                                 |
 | Biblioteca de gráficos                                       | E6-04                                                 |
 | Fase do "Verificar atualizações" (MOD-08)                    | Decidido: F2, aviso automático (PRD §16 #6)           |
-| Detecção de nova versão do jogo (PRD §16 #4)                 | E9-04                                                 |
+| Detecção de nova versão do jogo (PRD §16 #4)                 | Decidido: `api.steamcmd.net`, ADR-0014 (tarefa E9-06) |
 | Domínio (PRD §16 #11)                                        | E11-04                                                |
 | Prazos de retenção (PRD §16 #9): 90 dias, 20 cópias, 30 dias | confirmar antes do E6-02 e do E10-02                  |
 | Aprovações obrigatórias nos PRs                              | quando houver uma segunda pessoa revisando (ADR-0012) |
