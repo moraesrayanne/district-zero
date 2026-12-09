@@ -1,6 +1,12 @@
 import path from 'node:path';
 import { createWriteGuard, type WriteGuard } from '../core/write-guard';
-import { createActivity, type ActivityService } from '../modules/activity';
+import {
+  createActivity,
+  createActivityRoutes,
+  createTimeline,
+  type ActivityService,
+  type ActivityTimeline,
+} from '../modules/activity';
 import {
   createAuth,
   createAuthRoutes,
@@ -51,6 +57,7 @@ export interface ModuleDeps {
   db: Db;
   events: EventBus;
   activity: ActivityService;
+  timeline: ActivityTimeline;
   sessions: SessionsService;
   login: LoginService;
   firstAccess: FirstAccessService;
@@ -72,6 +79,7 @@ const MODULES: readonly ModuleFactory[] = [
   createServerRoutes,
   createPlayersRoutes,
   ({ metrics }) => createMetricsRoutes({ history: metrics.history }),
+  ({ timeline }) => createActivityRoutes({ timeline }),
 ];
 
 // The only place that creates adapters and hands them to the modules, by hand and in order.
@@ -93,6 +101,7 @@ export async function createApp(config: Config) {
     hasher,
     cipher: createSecretCipher(config.totpKey),
   });
+  const timeline = createTimeline(database.db, { users: auth, logger });
   const login = createLogin(database.db, { auth, sessions, hasher, clock, activity, logger });
   const firstAccess = createFirstAccess(database.db, { auth, sessions, hasher, clock, activity });
   const controller = await createControllerAdapter(config, { logger, clock });
@@ -168,6 +177,7 @@ export async function createApp(config: Config) {
         db: database.db,
         events,
         activity,
+        timeline,
         sessions,
         login,
         firstAccess,

@@ -27,7 +27,7 @@ export interface ActivityService {
 }
 
 export interface ActivityServiceDeps {
-  repository: ActivityRepository;
+  repository: Pick<ActivityRepository, 'insert'>;
   clock: Clock;
   events: Pick<EventBus, 'publish'>;
   logger: Pick<Logger, 'error'>;
