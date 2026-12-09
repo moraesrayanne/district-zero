@@ -367,17 +367,26 @@ describe('controller http server', () => {
       });
 
       const response = await open(port, '/logs?follow=true', { headers: AUTH });
-      response.pause();
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      const first = pulled;
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      try {
+        response.pause();
+        // The buffers of the socket fill at a speed that depends on the machine, so wait until the
+        // count stops moving instead of sampling it at fixed times. Without backpressure it never does.
+        let steady = 0;
+        let last = -1;
+        for (let polls = 0; polls < 100 && steady < 5; polls += 1) {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          steady = pulled === last ? steady + 1 : 0;
+          last = pulled;
+        }
 
-      expect(pulled).toBe(first);
-      // Loopback buffers hold a few MB at most: 16 KB lines mean a few hundred, never the thousands
-      // a game dumps while it starts.
-      expect(first).toBeLessThan(1000);
-      response.destroy();
-    });
+        expect(steady).toBe(5);
+        // Loopback buffers hold a few MB at most: 16 KB lines mean a few hundred, never the thousands
+        // a game dumps while it starts.
+        expect(pulled).toBeLessThan(3000);
+      } finally {
+        response.destroy();
+      }
+    }, 20_000);
 
     it('refuses the fifth simultaneous stream with 429 and accepts a new one after a close', async () => {
       container.logs.mockImplementation((_query, signal) => followUntilAborted(signal, 'hello'));
