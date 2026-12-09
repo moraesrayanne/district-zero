@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "status": "failure",
+  "startedAt": "2026-01-03T06:00:01Z",
+  "finishedAt": "2026-01-03T06:30:02Z",
+  "reason": "db_copy_failed",
+  "exitCode": 1,
+  "lastSuccessAt": "2026-01-02T06:03:40Z"
+}

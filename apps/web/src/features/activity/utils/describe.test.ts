@@ -28,6 +28,21 @@ describe('describeActivity', () => {
     expect(describeActivity('mod.install', { name: 42 }).text).toBe('instalou um mod');
   });
 
+  it('says the backup failed, with the reason when it is known', () => {
+    expect(
+      describeActivity('backup.failed', { reason: 'restic_failed', key: 'run:x' }),
+    ).toMatchObject({
+      text: 'não conseguiu fazer o backup diário',
+      detail: 'o envio ao restic falhou',
+      kind: 'backup',
+      failed: true,
+    });
+    expect(describeActivity('backup.failed', { reason: 'missed' }).text).toBe(
+      'não fez o backup diário',
+    );
+    expect(describeActivity('backup.failed', {})).toMatchObject({ detail: undefined });
+  });
+
   it('says which mods did not load, and falls back when the list is missing', () => {
     expect(describeActivity('mod.load_failed', { modIds: ['ModA', 'ModB'] })).toMatchObject({
       text: 'não carregaram ao ligar o servidor: ModA, ModB',

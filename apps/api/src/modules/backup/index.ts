@@ -5,3 +5,13 @@ export {
   type BackupLockPurpose,
   type BackupLockStatus,
 } from './lock';
+export { createBackupService, type BackupService, type BackupServiceDeps } from './service';
+export { createResultReader, type ResultReader } from './reader';
+export { createBackupRunsRepository } from './repository';
+export {
+  computeBackupStatus,
+  type BackupReason,
+  type BackupState,
+  type BackupStatus,
+} from './status';
+export { parseResultFile } from './result-file';

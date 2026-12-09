@@ -14,7 +14,14 @@ const exampleIni = fileURLToPath(new URL(`../../../test/fixtures/${EXAMPLE_INI}`
 const exampleManifest = fileURLToPath(
   new URL(`../../../test/fixtures/${EXAMPLE_MANIFEST}`, import.meta.url),
 );
-const { createdIni } = await prepareDevData(config, { exampleIni, exampleManifest });
+const exampleBackupResult = fileURLToPath(
+  new URL('../../../test/fixtures/backup/success.json', import.meta.url),
+);
+const { createdIni } = await prepareDevData(config, {
+  exampleIni,
+  exampleManifest,
+  exampleBackupResult,
+});
 console.log(
   createdIni
     ? 'dev:prepare: pastas de exemplo prontas em apps/api/.dev-data (district.ini criado).'

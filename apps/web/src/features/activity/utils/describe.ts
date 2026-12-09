@@ -27,6 +27,17 @@ const list = (details: Details, key: string): string[] => {
   return value.filter((item): item is string => typeof item === 'string' && item !== '');
 };
 
+const BACKUP_REASONS: Readonly<Record<string, string>> = {
+  lock_timeout: 'o dashboard ficou com a trava durante toda a espera',
+  db_copy_failed: 'a cópia do banco do dashboard falhou',
+  restic_failed: 'o envio ao restic falhou',
+  restic_incomplete: 'o restic não conseguiu ler alguns arquivos',
+  interrupted: 'a execução foi interrompida no meio',
+  invalid_result: 'o arquivo de resultado não pôde ser lido',
+  unknown: 'o script parou por outro motivo',
+  missed: 'nenhum backup começou na janela das 03:00',
+};
+
 function sessionsRevoked(details: Details): ActivityDescription {
   const count = details.count;
   if (typeof count !== 'number' || !Number.isInteger(count) || count < 1) {
@@ -159,6 +170,15 @@ const DESCRIBERS: Record<ActivityAction, (details: Details) => ActivityDescripti
     text: 'liberou o bloqueio de um backup que ficou preso',
     kind: 'backup',
   }),
+  'backup.failed': (details) => {
+    const reason = text(details, 'reason');
+    return {
+      text: reason === 'missed' ? 'não fez o backup diário' : 'não conseguiu fazer o backup diário',
+      detail: reason === undefined ? undefined : BACKUP_REASONS[reason],
+      kind: 'backup',
+      failed: true,
+    };
+  },
   'user.created': () => ({ text: 'criou uma conta de acesso' }),
   'user.reset': () => ({ text: 'redefiniu o acesso de uma conta' }),
 };
