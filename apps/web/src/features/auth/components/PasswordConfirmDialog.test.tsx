@@ -14,9 +14,11 @@ const LOCKED_UNTIL = '2026-12-09T15:30:00.000Z';
 interface HarnessProps {
   onConfirm: (password: string) => Promise<void>;
   onLocked?: (lockedUntil: string) => void;
+  confirmDisabled?: boolean;
+  notice?: string;
 }
 
-function Harness({ onConfirm, onLocked = vi.fn() }: HarnessProps) {
+function Harness({ onConfirm, onLocked = vi.fn(), confirmDisabled, notice }: HarnessProps) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -36,7 +38,10 @@ function Harness({ onConfirm, onLocked = vi.fn() }: HarnessProps) {
         confirmLabel="Continuar"
         onConfirm={onConfirm}
         onLocked={onLocked}
-      />
+        confirmDisabled={confirmDisabled}
+      >
+        {notice && <p>{notice}</p>}
+      </PasswordConfirmDialog>
     </>
   );
 }
@@ -68,6 +73,24 @@ describe('PasswordConfirmDialog', () => {
     await user.keyboard('{Enter}');
 
     expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it('shows what the screen put above the field and keeps the button unavailable while it asks to', async () => {
+    const onConfirm = vi.fn(() => Promise.resolve());
+    const { user, dialog } = await open({
+      onConfirm,
+      confirmDisabled: true,
+      notice: 'Isto apaga coisas.',
+    });
+
+    expect(within(dialog).getByText('Isto apaga coisas.')).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText('Sua senha'), 'my-passphrase{Enter}');
+
+    expect(within(dialog).getByRole('button', { name: 'Continuar' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(onConfirm).not.toHaveBeenCalled();
   });
 

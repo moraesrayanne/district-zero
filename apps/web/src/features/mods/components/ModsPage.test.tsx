@@ -1,156 +1,486 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import type { RemovalCheckResponse } from '@dz/shared';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { handleServerEvent } from '@/app/server-events';
 import { axe } from '@/test/axe';
-import { renderWithProviders } from '@/test/render';
+import {
+  BAD_PASSWORD_SUFFIX,
+  http,
+  HttpResponse,
+  INSTALLED_MODS,
+  makeErrorResponse,
+  modsState,
+  server,
+} from '@/test/msw';
+import { renderApp } from '@/test/render-app';
 
-import { MockModsRepository } from '../mock/repository';
-import { getModsRepository } from '../repository';
+const PASSWORD = 'synthetic-password';
 
-import { ModsPage } from './ModsPage';
+type User = ReturnType<typeof userEvent.setup>;
 
-function sampleServer(): MockModsRepository {
-  const repository = getModsRepository();
-  if (!(repository instanceof MockModsRepository)) throw new Error('Expected the sample server');
-  return repository;
+async function openInstalled(path = '/mods?tab=installed') {
+  const view = await renderApp(path);
+  const list = await screen.findByRole('list', { name: 'Mods instalados' });
+  return { ...view, list };
 }
 
-async function renderPage() {
-  const view = await renderWithProviders(<ModsPage />);
-  await screen.findByRole('list', { name: 'Mods da Workshop' });
-  return view;
+function row(name: string) {
+  const item = screen.getByText(name).closest('li');
+  if (!item) throw new Error(`No row for ${name}`);
+  return within(item);
 }
 
-async function openInstalled(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('tab', { name: /Instalados/ }));
-  return screen.findByRole('table', { name: 'Mods instalados' });
+async function openRemoval(user: User, name: string) {
+  await user.click(screen.getByRole('button', { name: `Remover ${name}` }));
+  return screen.findByRole('dialog');
+}
+
+async function confirmRemoval(user: User, dialog: HTMLElement, password = PASSWORD) {
+  await user.click(within(dialog).getByRole('checkbox', { name: 'Li o aviso' }));
+  await user.type(within(dialog).getByLabelText('Sua senha'), password);
+  await user.click(within(dialog).getByRole('button', { name: 'Remover mod' }));
+}
+
+function free(overrides: Partial<RemovalCheckResponse> = {}) {
+  modsState.setRemovalCheck(overrides);
 }
 
 beforeEach(() => {
-  sampleServer().reset();
+  modsState.reset();
 });
 
-describe('ModsPage', () => {
-  it('shows the Workshop first, with the count of installed mods on the other tab', async () => {
-    await renderPage();
+describe('Mods screen, Instalados tab', () => {
+  it('opens on the tab named in the address and writes the tab it changes to', async () => {
+    const user = userEvent.setup();
+    const { router } = await openInstalled();
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Mods' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Workshop' })).toHaveAttribute('aria-selected', 'true');
-    expect(await screen.findByRole('tab', { name: /Instalados\s*12/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Instalar por ID' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Instalados/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+
+    await user.click(screen.getByRole('tab', { name: 'Workshop' }));
+    await waitFor(() => {
+      expect(router.state.location.search).toEqual({ tab: 'workshop' });
+    });
+  });
+
+  it('opens on the Workshop for an address without a tab or with an unknown one', async () => {
+    await renderApp('/mods?tab=nonsense');
+
+    expect(await screen.findByRole('tab', { name: 'Workshop' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  });
+
+  it('shows each situation with icon and text, and the waiting mod without a Remover button', async () => {
+    await openInstalled();
+
+    expect(row('Example Library').getByText('Carregado')).toBeInTheDocument();
+    expect(row('Example Vehicles').getByText('Não carregou')).toBeInTheDocument();
+    expect(row('Example Radio').getByText('Não conferido')).toBeInTheDocument();
+    const waiting = row('Example Town');
+    expect(waiting.getByText('Será baixado ao ligar')).toBeInTheDocument();
+    expect(waiting.getByText('Instalação pendente')).toBeInTheDocument();
+    expect(waiting.queryByRole('button')).not.toBeInTheDocument();
+    expect(waiting.getByRole('link', { name: 'Mudanças pendentes' })).toHaveAttribute('href', '/');
+    expect(
+      row('Example Library').getByRole('button', { name: 'Remover Example Library' }),
+    ).toBeVisible();
+    expect(screen.getByRole('tab', { name: /Instalados\s*4/ })).toBeInTheDocument();
+  });
+
+  it('links the Workshop ID to the Steam page in a new tab, and the image has the name as text', async () => {
+    modsState.setInstalled({
+      items: [
+        {
+          ...INSTALLED_MODS.items[0]!,
+          previewUrl: 'https://images.steamusercontent.com/synthetic.png',
+        },
+      ],
+      withoutItem: [],
+      warnings: [],
+    });
+    await openInstalled();
+
+    const link = screen.getByRole('link', { name: /1000000001/ });
+    expect(link).toHaveAttribute(
+      'href',
+      'https://steamcommunity.com/sharedfiles/filedetails/?id=1000000001',
+    );
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+
+    const image = screen.getByRole('img', { name: 'Example Library' });
+    expect(image).toHaveAttribute('src', 'https://images.steamusercontent.com/synthetic.png');
+    fireEvent.error(image);
+    expect(screen.queryByRole('img', { name: 'Example Library' })).not.toBeInTheDocument();
+  });
+
+  it('lists the Mod IDs, the maps and the warnings of each mod', async () => {
+    const [first] = INSTALLED_MODS.items;
+    modsState.setInstalled({
+      items: [{ ...first!, maps: ['example_map'], modIds: ['ExampleLibrary', 'ExampleExtra'] }],
+      withoutItem: [],
+      warnings: [
+        { code: 'missing_dependency', workshopId: '1000000001', modId: 'ExampleBase' },
+        { code: 'mod_id_not_in_item', workshopId: '1000000001', modId: 'ExampleGone' },
+        { code: 'duplicated_mod_id', workshopId: '1000000001', modId: 'ExampleExtra' },
+        { code: 'missing_dependency', workshopId: '9999999999', modId: 'OtherMod' },
+      ],
+    });
+    await openInstalled();
+
+    const card = row('Example Library');
+    expect(card.getByText('ExampleExtra', { selector: 'span' })).toBeInTheDocument();
+    expect(card.getByText('example_map')).toBeInTheDocument();
+    expect(
+      card.getByText('Precisa do Mod ID ExampleBase, que não está instalado.'),
+    ).toBeInTheDocument();
+    expect(card.getByText(/ExampleGone está na lista do servidor/)).toBeInTheDocument();
+    expect(card.getByText(/ExampleExtra aparece mais de uma vez/)).toBeInTheDocument();
+    expect(screen.queryByText(/OtherMod/)).not.toBeInTheDocument();
+  });
+
+  it('puts the Mod IDs without an item apart, with no Remover and the way out by SSH', async () => {
+    modsState.setInstalled({ ...INSTALLED_MODS, withoutItem: ['ExampleOrphan'] });
+    await openInstalled();
+
+    const group = screen.getByRole('region', { name: 'Sem item da Workshop' });
+    expect(within(group).getByText('ExampleOrphan')).toBeInTheDocument();
+    expect(within(group).getByText(/SSH/)).toBeInTheDocument();
+    expect(within(group).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('says so when no mod is installed, and the action leads to the Workshop tab', async () => {
+    const user = userEvent.setup();
+    modsState.setInstalled({ items: [], withoutItem: [], warnings: [] });
+    const { router } = await renderApp('/mods?tab=installed');
+
+    expect(await screen.findByText('Nenhum mod instalado')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Procurar na Workshop' }));
+
+    await waitFor(() => {
+      expect(router.state.location.search).toEqual({ tab: 'workshop' });
+    });
+  });
+
+  it('says what went wrong when the list does not load, and tries again', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get('/api/mods', () =>
+        HttpResponse.json(makeErrorResponse({ code: 'INTERNAL_ERROR' }), { status: 503 }),
+      ),
+    );
+    await renderApp('/mods?tab=installed');
+
+    expect(
+      await screen.findByText('Não foi possível carregar os mods instalados'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Algo deu errado do nosso lado. Tente de novo em instantes.'),
+    ).toBeInTheDocument();
+
+    server.resetHandlers();
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+
+    expect(await screen.findByRole('list', { name: 'Mods instalados' })).toBeInTheDocument();
+  });
+
+  it('tells which mods just stopped loading and reads the list again when a start was checked', async () => {
+    const { queryClient } = await openInstalled();
+    expect(row('Example Radio').getByText('Não conferido')).toBeInTheDocument();
+
+    modsState.setInstalled({
+      ...INSTALLED_MODS,
+      items: INSTALLED_MODS.items.map((mod) =>
+        mod.workshopId === '1000000004' ? { ...mod, status: 'not_loaded' as const } : mod,
+      ),
+    });
+    act(() => {
+      handleServerEvent(
+        {
+          type: 'mods.status',
+          data: { checkedAt: '2026-12-08T10:00:00.000Z', newlyFailed: ['ExampleRadio'] },
+        },
+        queryClient,
+      );
+    });
+
+    const banner = await screen.findByRole('alert');
+    expect(within(banner).getByText('Um mod novo não carregou')).toBeInTheDocument();
+    expect(within(banner).getByText(/ExampleRadio/)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(row('Example Radio').getByText('Não carregou')).toBeInTheDocument();
+    });
+  });
+
+  it('reads the list again when the pending changes move', async () => {
+    const { queryClient } = await openInstalled();
+    expect(
+      row('Example Library').getByRole('button', { name: 'Remover Example Library' }),
+    ).toBeVisible();
+
+    modsState.setInstalled({
+      ...INSTALLED_MODS,
+      items: INSTALLED_MODS.items.map((mod) =>
+        mod.workshopId === '1000000001' ? { ...mod, pending: 'remove' as const } : mod,
+      ),
+    });
+    act(() => {
+      handleServerEvent({ type: 'changes', data: { pendingCount: 1 } }, queryClient);
+    });
+
+    const pending = await screen.findByText('Remoção pendente');
+    expect(
+      within(pending.closest('li')!).getByRole('link', { name: 'Mudanças pendentes' }),
+    ).toBeInTheDocument();
   });
 
   it('has no accessibility violations', async () => {
-    const { container } = await renderPage();
+    const { container } = await openInstalled();
 
     expect(await axe(container)).toHaveNoViolations();
   });
+});
 
-  it('filters the Workshop by name and says when nothing matches', async () => {
+describe('removing a mod', () => {
+  it('explains that a mod whose map is in use cannot be removed, with no password field', async () => {
     const user = userEvent.setup();
-    await renderPage();
+    free({ blocked: { reason: 'map_in_use', maps: ['example_town'] } });
+    modsState.setInstalled({
+      ...INSTALLED_MODS,
+      items: INSTALLED_MODS.items.map((mod) => ({ ...mod, pending: null })),
+    });
+    await openInstalled();
 
-    await user.type(screen.getByRole('searchbox', { name: 'Buscar mods por nome' }), 'fast');
-    const list = await screen.findByRole('list', { name: 'Mods da Workshop' });
-    await waitFor(() => {
-      expect(within(list).getAllByRole('listitem')).toHaveLength(1);
+    await user.click(
+      screen.getByRole('button', { name: 'Mapa em uso: Example Town não pode ser removido' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Example Town não pode ser removido',
     });
 
-    await user.clear(screen.getByRole('searchbox', { name: 'Buscar mods por nome' }));
-    await user.type(screen.getByRole('searchbox', { name: 'Buscar mods por nome' }), 'zzzz');
-    expect(await screen.findByText('Nenhum mod encontrado para "zzzz"')).toBeInTheDocument();
+    expect(within(dialog).getAllByText('example_town').length).toBeGreaterThan(0);
+    expect(within(dialog).getByRole('button', { name: 'Entendi' })).toHaveFocus();
+    expect(within(dialog).queryByLabelText('Sua senha')).not.toBeInTheDocument();
+    expect(modsState.removeBodies()).toEqual([]);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Entendi' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('installs a mod with its missing dependency and lists it as waiting for the next start', async () => {
+  it('says the same when the map could not be told, and when there is no recent backup', async () => {
     const user = userEvent.setup();
-    await renderPage();
+    free({ blocked: { reason: 'map_unknown' } });
+    await openInstalled();
 
-    await user.click(screen.getByRole('button', { name: 'Instalar Autotsar Trailers' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Instalar Autotsar Trailers' });
-    expect(within(dialog).getByLabelText("Instalar Tsar's Common Library junto")).toBeChecked();
+    let dialog = await openRemoval(user, 'Example Library');
+    expect(within(dialog).getByText(/Não deu para saber se algum mapa/)).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText('Sua senha')).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Entendi' }));
 
-    await user.click(within(dialog).getByRole('button', { name: 'Instalar' }));
+    free({ backup: { recent: false, lastSuccessAt: '2026-12-01T09:30:00.000Z' } });
+    dialog = await openRemoval(user, 'Example Library');
+    expect(within(dialog).getByText(/exige um backup recente/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/01\/12\/2026 06:30/)).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText('Sua senha')).not.toBeInTheDocument();
+  });
 
-    expect(await screen.findByText('Autotsar Trailers instalado')).toBeInTheDocument();
+  it('warns, lists the dependents and the backup, and only removes after "Li o aviso" and the password', async () => {
+    const user = userEvent.setup();
+    free({
+      dependents: [{ workshopId: '1000000002', title: 'Example Vehicles' }],
+      outcome: 'pending',
+    });
+    await openInstalled();
+
+    const dialog = await openRemoval(user, 'Example Library');
+
     expect(
-      await screen.findByText(/Você instalou Autotsar Trailers e Tsar's Common Library\./),
+      within(dialog).getByText(
+        /Itens, veículos e construções deste mod podem sumir do mundo salvo/,
+      ),
     ).toBeInTheDocument();
+    expect(within(dialog).getByText('1 mod depende dele')).toBeInTheDocument();
+    expect(
+      within(within(dialog).getByRole('list', { name: 'Mods que dependem dele' })).getByText(
+        'Example Vehicles',
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText(/08\/12\/2026 06:30/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/a remoção fica pendente/)).toBeInTheDocument();
+    const remove = within(dialog).getByRole('button', { name: 'Remover mod' });
+    expect(remove).toHaveAttribute('aria-disabled', 'true');
+
+    await user.type(within(dialog).getByLabelText('Sua senha'), PASSWORD);
+    expect(remove).toHaveAttribute('aria-disabled', 'true');
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Li o aviso' }));
+    expect(remove).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('sends the password and the acknowledgement in the body, says what happened and reads the list again', async () => {
+    const user = userEvent.setup();
+    await openInstalled();
+
+    const dialog = await openRemoval(user, 'Example Library');
+    expect(within(dialog).getByText(/o mod sai da lista agora/)).toBeInTheDocument();
+    await confirmRemoval(user, dialog);
+
+    expect(
+      await screen.findByText('As mudanças valem na próxima vez que o servidor ligar.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Mod removido.')).toBeInTheDocument();
+    expect(modsState.removeBodies()).toEqual([{ password: PASSWORD, acknowledgeDataLoss: true }]);
     await waitFor(() => {
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.queryByText('Example Library')).not.toBeInTheDocument();
     });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('refuses to install without a Mod ID', async () => {
+  it('says the removal is pending when the server is on', async () => {
     const user = userEvent.setup();
-    await renderPage();
+    modsState.setRemoval({ result: 'pending', changeId: 2, warnings: [], dependents: [] });
+    await openInstalled();
 
-    await user.click(screen.getByRole('button', { name: 'Instalar Autotsar Trailers' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Instalar Autotsar Trailers' });
-    await user.click(within(dialog).getByRole('button', { name: 'Remover autotsartrailers' }));
+    await confirmRemoval(user, await openRemoval(user, 'Example Library'));
 
-    expect(within(dialog).getByRole('button', { name: 'Instalar' })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
+    expect(
+      await screen.findByText('será aplicada quando o servidor desligar ou reiniciar.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Remoção pendente:')).toBeInTheDocument();
   });
 
-  it('shows the mods that depend on the one being removed and asks for the password', async () => {
+  it('keeps the dialog open with the error when the password is wrong, and clears the field', async () => {
     const user = userEvent.setup();
-    await renderPage();
-    await openInstalled(user);
+    await openInstalled();
 
-    await user.click(screen.getByRole('button', { name: 'Remover that DAMN Library' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Remover that DAMN Library?' });
+    const dialog = await openRemoval(user, 'Example Library');
+    await confirmRemoval(user, dialog, `${PASSWORD}${BAD_PASSWORD_SUFFIX}`);
 
-    expect(within(dialog).getByText('2 mods dependem dele')).toBeInTheDocument();
-    expect(within(dialog).getByText("'86 Oshkosh P19A")).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Cancelar' })).toHaveFocus();
-    expect(within(dialog).getByRole('button', { name: 'Remover mod' })).toHaveAttribute(
-      'aria-disabled',
-      'true',
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Senha incorreta');
+    expect(dialog).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Sua senha')).toHaveValue('');
+    expect(screen.getByText('Example Library')).toBeInTheDocument();
+  });
+
+  it('closes the dialog and shows the block when too many wrong passwords locked the account', async () => {
+    const user = userEvent.setup();
+    const lockedUntil = new Date(Date.now() + 15 * 60_000).toISOString();
+    server.use(
+      http.post('/api/mods/:workshopId/remove', () =>
+        HttpResponse.json(makeErrorResponse({ code: 'ACCOUNT_LOCKED', details: { lockedUntil } }), {
+          status: 423,
+        }),
+      ),
     );
+    await openInstalled();
 
-    await user.type(within(dialog).getByLabelText('Confirme com sua senha'), 'sample-password');
-    await user.click(within(dialog).getByRole('button', { name: 'Remover mod' }));
+    await confirmRemoval(user, await openRemoval(user, 'Example Library'));
 
-    expect(await screen.findByText('that DAMN Library removido')).toBeInTheDocument();
+    expect(await screen.findByText('Conta bloqueada por enquanto')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('turns into the explanation when the removal finds the map in use after the check passed', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.post('/api/mods/:workshopId/remove', () =>
+        HttpResponse.json(
+          makeErrorResponse({
+            code: 'MOD_PROVIDES_MAP_IN_USE',
+            details: { reason: 'map_in_use', maps: ['example_map'] },
+          }),
+          { status: 409 },
+        ),
+      ),
+    );
+    await openInstalled();
+
+    await confirmRemoval(user, await openRemoval(user, 'Example Library'));
+
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Example Library não pode ser removido',
+    });
+    expect(within(dialog).getAllByText('example_map').length).toBeGreaterThan(0);
+    expect(within(dialog).queryByLabelText('Sua senha')).not.toBeInTheDocument();
+  });
+
+  it('turns into the backup explanation when the backup is gone by the time of the removal', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.post('/api/mods/:workshopId/remove', () =>
+        HttpResponse.json(
+          makeErrorResponse({ code: 'NO_RECENT_BACKUP', details: { lastBackupAt: null } }),
+          { status: 409 },
+        ),
+      ),
+    );
+    await openInstalled();
+
+    await confirmRemoval(user, await openRemoval(user, 'Example Library'));
+
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Example Library não pode ser removido',
+    });
+    expect(within(dialog).getByText(/nenhum até agora/)).toBeInTheDocument();
+  });
+
+  it('shows that the mod is no longer installed and reads the list again', async () => {
+    const user = userEvent.setup();
+    await openInstalled();
+    const dialog = await openRemoval(user, 'Example Library');
+
+    server.use(
+      http.post('/api/mods/:workshopId/remove', () => {
+        modsState.setInstalled({ ...INSTALLED_MODS, items: INSTALLED_MODS.items.slice(1) });
+        return HttpResponse.json(makeErrorResponse({ code: 'MOD_NOT_INSTALLED' }), { status: 404 });
+      }),
+    );
+    await confirmRemoval(user, dialog);
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Esse mod não está instalado no servidor.',
+    );
     await waitFor(() => {
       expect(
-        screen.queryByRole('button', { name: 'Remover that DAMN Library' }),
+        screen.queryByRole('button', { name: 'Remover Example Library' }),
       ).not.toBeInTheDocument();
     });
   });
 
-  it('does not let a mod whose map is in use be removed', async () => {
+  it('says so when the check fails, and tries again', async () => {
     const user = userEvent.setup();
-    await renderPage();
-    await openInstalled(user);
-
-    await user.click(
-      screen.getByRole('button', {
-        name: 'Mapa em uso: Project RV Interior não pode ser removido',
-      }),
+    server.use(
+      http.get('/api/mods/:workshopId/removal-check', () =>
+        HttpResponse.json(makeErrorResponse({ code: 'INTERNAL_ERROR' }), { status: 503 }),
+      ),
     );
-    const dialog = await screen.findByRole('dialog', {
-      name: 'Project RV Interior não pode ser removido',
-    });
+    await openInstalled();
 
-    expect(within(dialog).getAllByText('map_distanciado').length).toBeGreaterThan(0);
-    expect(within(dialog).getByRole('button', { name: 'Entendi' })).toHaveFocus();
-    expect(within(dialog).queryByLabelText('Confirme com sua senha')).not.toBeInTheDocument();
+    const dialog = await openRemoval(user, 'Example Library');
+    expect(await within(dialog).findByText(/Algo deu errado/)).toBeInTheDocument();
+
+    server.resetHandlers();
+    await user.click(within(dialog).getByRole('button', { name: 'Tentar de novo' }));
+
+    expect(await screen.findByRole('checkbox', { name: 'Li o aviso' })).toBeInTheDocument();
   });
 
-  it('says so when the Steam Workshop is not answering, and tries again', async () => {
+  it('clears the password when the dialog closes', async () => {
     const user = userEvent.setup();
-    sampleServer().setSteamDown(true);
-    await renderWithProviders(<ModsPage />);
+    await openInstalled();
 
-    expect(await screen.findByText('A Steam Workshop não está respondendo')).toBeInTheDocument();
+    let dialog = await openRemoval(user, 'Example Library');
+    await user.type(within(dialog).getByLabelText('Sua senha'), PASSWORD);
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
-    sampleServer().setSteamDown(false);
-    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
-
-    expect(await screen.findByRole('list', { name: 'Mods da Workshop' })).toBeInTheDocument();
+    dialog = await openRemoval(user, 'Example Library');
+    expect(within(dialog).getByLabelText('Sua senha')).toHaveValue('');
+    expect(within(dialog).getByRole('checkbox', { name: 'Li o aviso' })).not.toBeChecked();
   });
 });

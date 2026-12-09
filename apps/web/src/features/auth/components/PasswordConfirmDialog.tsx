@@ -1,5 +1,5 @@
 import { AccountLockedDetails } from '@dz/shared';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 
 import { ApiError } from '@/shared/api/errors';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
@@ -17,6 +17,11 @@ interface PasswordConfirmDialogProps {
   onConfirm: (password: string) => Promise<void>;
   // Too many wrong passwords: the dialog closes and the screen tells until when (ISO time).
   onLocked: (lockedUntil: string) => void;
+  // What the person must see before typing the password (the warning of a removal, say); it sits
+  // above the field, inside the same form.
+  children?: ReactNode;
+  // Keeps the confirm button unavailable besides the empty password (a warning not yet read).
+  confirmDisabled?: boolean;
 }
 
 // The password again before a sensitive action (AUT-07): the dialog every screen with one uses.
@@ -26,6 +31,8 @@ export function PasswordConfirmDialog({
   onOpenChange,
   onConfirm,
   onLocked,
+  children,
+  confirmDisabled = false,
   ...dialog
 }: PasswordConfirmDialogProps) {
   const [password, setPassword] = useState('');
@@ -60,9 +67,10 @@ export function PasswordConfirmDialog({
       onOpenChange={handleOpenChange}
       onConfirm={confirm}
       initialFocusRef={fieldRef}
-      confirmDisabled={password === ''}
+      confirmDisabled={password === '' || confirmDisabled}
       submitOnEnter
     >
+      {children}
       <TextField
         ref={fieldRef}
         label="Sua senha"

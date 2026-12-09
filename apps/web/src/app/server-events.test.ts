@@ -17,13 +17,15 @@ describe('handleServerEvent', () => {
     expect(heartbeat).toHaveBeenCalledExactlyOnceWith(event.data, queryClient);
   });
 
-  it('reads the list of pending changes again when they change', () => {
+  it('reads the pending changes and the installed list again when they change', () => {
     const queryClient = new QueryClient();
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
 
     handleServerEvent({ type: 'changes', data: { pendingCount: 2 } }, queryClient);
 
-    expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: ['changes'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['changes'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['mods', 'installed'] });
+    expect(invalidate).toHaveBeenCalledTimes(2);
   });
 
   it('reads the installed list again when a start was checked', () => {
@@ -39,6 +41,20 @@ describe('handleServerEvent', () => {
     );
 
     expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: ['mods', 'installed'] });
+    expect(queryClient.getQueryData(['mods', 'newly-failed'])).toEqual(['SampleMod']);
+  });
+
+  it('forgets the mods that failed before when a later check has no new failure', () => {
+    const queryClient = new QueryClient();
+    const checkedAt = '2026-12-09T12:05:00.000Z';
+
+    handleServerEvent(
+      { type: 'mods.status', data: { checkedAt, newlyFailed: ['A'] } },
+      queryClient,
+    );
+    handleServerEvent({ type: 'mods.status', data: { checkedAt, newlyFailed: [] } }, queryClient);
+
+    expect(queryClient.getQueryData(['mods', 'newly-failed'])).toEqual([]);
   });
 
   it('needs an entry for every event type of the contract', () => {
