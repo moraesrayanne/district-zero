@@ -6,7 +6,7 @@ import { createCollector, SAMPLE_INTERVAL_MS } from './collector';
 import { createMetricsRepository, MINUTE_MS } from './repository';
 import { createRollup, ROLLUP_DELAY_MS } from './rollup';
 import { metricRollups, metricSamples } from './schema';
-import { fakeDisk, logger } from './test-support';
+import { events, fakeDisk, logger } from './test-support';
 
 let database: TestDatabase;
 
@@ -28,6 +28,7 @@ describe('the metrics with the simulator', () => {
       disk: fakeDisk().disk,
       repository,
       clock,
+      events,
       logger,
     });
     const rollup = createRollup({ repository, clock, logger });
@@ -58,6 +59,7 @@ describe('the metrics with the simulator', () => {
       disk: fakeDisk().disk,
       repository,
       clock,
+      events,
       logger,
     });
 

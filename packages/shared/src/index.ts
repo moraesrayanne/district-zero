@@ -1,6 +1,7 @@
 export * from './api/account';
 export * from './api/auth';
 export * from './api/health';
+export * from './api/metrics';
 export * from './api/players';
 export * from './api/server';
 export * from './csrf';

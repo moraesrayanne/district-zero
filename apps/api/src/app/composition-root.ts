@@ -13,7 +13,7 @@ import {
 } from '../modules/auth';
 import { createBackupLock } from '../modules/backup';
 import { createEventsRoutes } from '../modules/events/routes';
-import { createMetrics } from '../modules/metrics';
+import { createMetrics, createMetricsRoutes, type Metrics } from '../modules/metrics';
 import {
   createExecutor,
   createGameVersionReader,
@@ -60,6 +60,7 @@ export interface ModuleDeps {
   executor: Executor;
   players: PlayersService;
   startFailure: StartFailureService;
+  metrics: Metrics;
 }
 
 type ModuleFactory = (deps: ModuleDeps) => RoutePlugin;
@@ -70,6 +71,7 @@ const MODULES: readonly ModuleFactory[] = [
   createEventsRoutes,
   createServerRoutes,
   createPlayersRoutes,
+  ({ metrics }) => createMetricsRoutes({ history: metrics.history }),
 ];
 
 // The only place that creates adapters and hands them to the modules, by hand and in order.
@@ -146,6 +148,7 @@ export async function createApp(config: Config) {
     controller: controller.port,
     disk: createStatfsDiskUsage(config.dirs.steamapps),
     clock,
+    events,
     logger,
   });
 
@@ -174,6 +177,7 @@ export async function createApp(config: Config) {
         executor,
         players,
         startFailure,
+        metrics,
       }),
     ),
   ];

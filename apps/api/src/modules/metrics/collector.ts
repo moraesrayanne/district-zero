@@ -1,9 +1,11 @@
 import { type ContainerStats } from '@dz/shared/controller';
 import { type Clock } from '../../platform/clock';
+import { type EventBus } from '../../platform/events';
 import { type Logger } from '../../platform/logger';
 import { repeatWithTimer, type Repeater } from '../../platform/scheduler';
 import { cpuShare, networkRates, type NetworkCounters } from './calc';
 import { type DiskReading, type DiskUsage } from './ports';
+import { toMetricSample } from './public-sample';
 import { type MetricsRepository, type NewSample } from './repository';
 
 export const SAMPLE_INTERVAL_MS = 5_000;
@@ -15,6 +17,7 @@ export interface CollectorDeps {
   disk: DiskUsage;
   repository: Pick<MetricsRepository, 'insertSample'>;
   clock: Clock;
+  events: Pick<EventBus, 'publish'>;
   logger: Pick<Logger, 'warn' | 'info' | 'error'>;
   repeat?: Repeater;
 }
@@ -28,7 +31,7 @@ export interface Collector {
 }
 
 export function createCollector(deps: CollectorDeps): Collector {
-  const { controller, disk, repository, clock, logger } = deps;
+  const { controller, disk, repository, clock, events, logger } = deps;
   const repeat = deps.repeat ?? repeatWithTimer;
 
   let stopRepeating: (() => void) | null = null;
@@ -106,11 +109,15 @@ export function createCollector(deps: CollectorDeps): Collector {
     if (working) return;
     working = true;
     try {
-      const stats = await readStats();
-      // The date is the API's, not the `observedAt` of the controller: the clocks can differ.
+      // The date is the API's, not the `observedAt` of the controller (the clocks can differ), and
+      // it is taken before the read: the answer of Docker takes a second or two, and that time
+      // varies, which would shake the samples between the 5 s steps of the chart.
       const at = clock.now();
+      const stats = await readStats();
       const diskReading = await readDisk(at.getTime());
-      await repository.insertSample(sampleOf(at, stats, diskReading));
+      const sample = sampleOf(at, stats, diskReading);
+      await repository.insertSample(sample);
+      events.publish({ type: 'metrics.sample', data: toMetricSample(sample) });
     } catch (error) {
       logger.error({ err: error }, 'could not store a metrics sample');
     } finally {

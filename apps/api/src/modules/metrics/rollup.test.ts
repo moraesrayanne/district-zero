@@ -62,6 +62,7 @@ describe('the aggregate of a minute', () => {
         bucketStart: new Date(MINUTE),
         samples: 3,
         runningSamples: 3,
+        stoppedSamples: 0,
         cpuAvg: 20,
         cpuMax: 30,
         memAvg: 2_000,
@@ -99,7 +100,9 @@ describe('the aggregate of a minute', () => {
     clock.set(afterTheMinute());
     await rollup.tick();
 
-    expect(await rows()).toMatchObject([{ samples: 3, runningSamples: 1, cpuAvg: 40, cpuMax: 40 }]);
+    expect(await rows()).toMatchObject([
+      { samples: 3, runningSamples: 1, stoppedSamples: 1, cpuAvg: 40, cpuMax: 40 },
+    ]);
   });
 
   it('has no average when nothing ran, and still has the disk', async () => {

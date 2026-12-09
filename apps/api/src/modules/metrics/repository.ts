@@ -35,13 +35,14 @@ const running = (column: string) => `CASE WHEN state = 'running' THEN ${column} 
 
 const ROLLUP_SQL = `
 INSERT INTO metric_rollups (
-  bucket_start, samples, running_samples, cpu_avg, cpu_max, mem_avg, mem_max, mem_limit,
+  bucket_start, samples, running_samples, stopped_samples, cpu_avg, cpu_max, mem_avg, mem_max, mem_limit,
   net_rx_avg, net_tx_avg, disk_used, disk_total
 )
 SELECT
   ${bucketOf('s.at')},
   COUNT(*),
   SUM(s.state = 'running'),
+  SUM(s.state = 'stopped'),
   AVG(${running('s.cpu_percent')}),
   MAX(${running('s.cpu_percent')}),
   AVG(${running('s.mem_used_bytes')}),
@@ -63,6 +64,7 @@ GROUP BY ${bucketOf('s.at')}
 ON CONFLICT (bucket_start) DO UPDATE SET
   samples = excluded.samples,
   running_samples = excluded.running_samples,
+  stopped_samples = excluded.stopped_samples,
   cpu_avg = excluded.cpu_avg,
   cpu_max = excluded.cpu_max,
   mem_avg = excluded.mem_avg,
