@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { serverApi } from '../api';
 import { DASHBOARD_MOCK } from '../config';
@@ -73,28 +73,27 @@ export function useStartFailure(enabled: boolean) {
   });
 }
 
-const MINUTE_MS = 60_000;
+const CLOCK_MS = 15_000;
 
-// The state arrives only when it changes, so "tempo ligado" would stand still: while the server is
-// on the clock of the snapshot moves forward once a minute, from the moment it was received (and
-// not from the clock of this computer, which may differ from the server's).
+// The state arrives only when it changes, and its `now` is the instant of the last change, not the
+// present: every duration drawn from it ("tempo ligado", "há 5 min", the time of a player) would
+// stop at that instant. In the real mode the Painel counts from the clock of this computer, ticking
+// on its own timer: a new snapshot (metrics, players) never restarts it. The start and the join
+// times are real instants of the server, so only a clock that is badly off would show.
 export function useLiveSnapshot(snapshot: DashboardSnapshot | undefined) {
-  const [ticked, setTicked] = useState<{ source: DashboardSnapshot; elapsedMs: number } | null>(
-    null,
-  );
-  const ticking = !DASHBOARD_MOCK && snapshot?.status === 'on';
+  const real = !DASHBOARD_MOCK;
+  const [tick, setTick] = useState(0);
 
   useEffect(() => {
-    if (!ticking || !snapshot) return;
-    const started = Date.now();
-    const timer = setInterval(
-      () => setTicked({ source: snapshot, elapsedMs: Date.now() - started }),
-      MINUTE_MS,
-    );
+    if (!real) return;
+    const timer = setInterval(() => setTick((count) => count + 1), CLOCK_MS);
     return () => clearInterval(timer);
-  }, [ticking, snapshot]);
+  }, [real]);
 
-  // The elapsed time counts only for the snapshot it was measured from.
-  if (!snapshot || !ticking || ticked?.source !== snapshot) return snapshot;
-  return { ...snapshot, now: new Date(Date.parse(snapshot.now) + ticked.elapsedMs).toISOString() };
+  return useMemo(() => {
+    if (!snapshot || !real) return snapshot;
+    // `tick` is read only to renew the instant.
+    void tick;
+    return { ...snapshot, now: new Date().toISOString() };
+  }, [snapshot, real, tick]);
 }
