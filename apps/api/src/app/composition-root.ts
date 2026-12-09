@@ -32,7 +32,13 @@ import {
   type SessionsService,
 } from '../modules/auth';
 import { createBackupLock } from '../modules/backup';
-import { createModsRoutes, createModsService, type ModsService } from '../modules/mods';
+import {
+  createModLoadChecks,
+  createModLoadRepository,
+  createModsRoutes,
+  createModsService,
+  type ModsService,
+} from '../modules/mods';
 import { createEventsRoutes } from '../modules/events/routes';
 import { createMetrics, createMetricsRoutes, type Metrics } from '../modules/metrics';
 import {
@@ -202,10 +208,22 @@ export async function createApp(config: Config) {
     logger,
   });
 
+  const modIni = { read: async () => (await files.readConfigFile('serverIni')).text };
+  const modLoadChecks = createModLoadChecks({
+    watch: supervisor,
+    events,
+    ini: modIni,
+    changes,
+    repository: createModLoadRepository(database.db),
+    activity,
+    clock,
+    logger,
+  });
   const mods = createModsService({
     steam: createWorkshop(config),
     clock,
-    ini: { read: async () => (await files.readConfigFile('serverIni')).text },
+    ini: modIni,
+    loadResults: modLoadChecks.results,
     workshopFiles: createWorkshopFiles({ dir: config.dirs.workshop, logger }),
     changes: {
       pending: () => changes.list(),
@@ -280,6 +298,7 @@ export async function createApp(config: Config) {
     // After the operations are settled: an application cut off by a restart is closed or reopened.
     await changes.resume();
     await supervisor.start();
+    await modLoadChecks.start();
     await players.start();
     await metrics.start();
     await ipRetention.start();
@@ -287,6 +306,7 @@ export async function createApp(config: Config) {
   app.addHook('onClose', () => {
     ipRetention.stop();
     metrics.stop();
+    modLoadChecks.stop();
     players.stop();
     executor.stop();
     supervisor.stop();

@@ -28,6 +28,17 @@ describe('describeActivity', () => {
     expect(describeActivity('mod.install', { name: 42 }).text).toBe('instalou um mod');
   });
 
+  it('says which mods did not load, and falls back when the list is missing', () => {
+    expect(describeActivity('mod.load_failed', { modIds: ['ModA', 'ModB'] })).toMatchObject({
+      text: 'não carregaram ao ligar o servidor: ModA, ModB',
+      kind: 'mod',
+      failed: true,
+    });
+    expect(describeActivity('mod.load_failed', {}).text).toBe(
+      'um mod novo não carregou ao ligar o servidor',
+    );
+  });
+
   it('describes the pending changes that were left and the ones that were applied', () => {
     expect(describeActivity('changes.created', { title: 'Example Mod' })).toEqual({
       text: 'deixou uma mudança pendente: Example Mod',

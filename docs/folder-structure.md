@@ -122,7 +122,7 @@ apps/api/src/
 │   │   └── service.test.ts         testes ao lado do código
 │   ├── server/                     supervisor, energia
 │   │   └── players/                jogadores online: serviço, rota e portas (leitura do `*_user.txt`)
-│   ├── mods/                       instalados, Workshop, instalar e remover
+│   ├── mods/                       instalados, Workshop, instalar, remover e a situação depois de ligar
 │   ├── changes/                    pendências, aplicar, descartar, desfazer
 │   ├── activity/                   registro de atividade
 │   ├── metrics/                    coleta e histórico

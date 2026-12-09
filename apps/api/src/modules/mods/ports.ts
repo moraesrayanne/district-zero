@@ -1,3 +1,4 @@
+import { type LogMarker } from '../../core/log-markers';
 import {
   type Author,
   type ModInstallIntent,
@@ -77,3 +78,15 @@ export interface ModLoadResults {
 }
 
 export const unknownLoadResults: ModLoadResults = { statusOf: () => 'unchecked' };
+
+// What the module needs from the supervisor to check a start: where the container is and which
+// markers the log shows. Its own shape, so the module does not import the server one (ADR-0002).
+export type GameRunView =
+  | { kind: 'unknown' }
+  | { kind: 'stopped' }
+  | { kind: 'running'; startedAt: Date; loading: boolean; ready: boolean };
+
+export interface StartupWatch {
+  gameRun(): GameRunView;
+  onMarker(listener: (marker: LogMarker) => void): () => void;
+}
