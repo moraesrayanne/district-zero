@@ -10,13 +10,13 @@ import { type Clock } from '../../clock';
 import { type SimulatorScenario } from '../../config';
 import { game } from './scripts/builder';
 import { SCRIPTS, type Script } from './scripts';
+import { simulatedStats } from './stats-curve';
 
 // Saving the world takes a few seconds in the real game; this is what the stop waits for.
 export const STOP_DURATION_MS = 3_000;
 export const FOLLOW_POLL_MS = 250;
 
 const KILLED_EXIT_CODE = 137;
-const GIB = 1024 ** 3;
 
 export interface SimulatorOptions {
   clock: Clock;
@@ -119,16 +119,8 @@ export class ControllerSimulator implements ControllerPort {
     const run = this.runningRun();
     if (!run) return Promise.resolve(null);
 
-    const uptimeSeconds = Math.floor((this.nowMs() - run.startedAtMs) / 1000);
-    return Promise.resolve({
-      observedAt: iso(this.nowMs()),
-      cpuPercent: 42.5,
-      onlineCpus: 4,
-      memoryBytes: 3 * GIB,
-      memoryLimitBytes: 8 * GIB,
-      networkRxBytes: uptimeSeconds * 1_500,
-      networkTxBytes: uptimeSeconds * 6_000,
-    });
+    const nowMs = this.nowMs();
+    return Promise.resolve(simulatedStats((nowMs - run.startedAtMs) / 1000, nowMs));
   }
 
   start(): Promise<PowerResult> {

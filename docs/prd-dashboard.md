@@ -463,7 +463,7 @@ Mudanças no servidor que a implementação exige. Cada uma é feita na hora da 
 | 6   | Fase da ação "Verificar atualizações" dos mods.                                   | Decidido: F2, como aviso automático (sem botão). O SteamCMD já atualiza os mods a cada inicialização; o MVP não precisa dele.       |
 | 7   | Biblioteca de componentes da interface.                                           | Decidido: shadcn/ui + Tailwind (ADR-0011).                                                                                          |
 | 8   | Biblioteca de acesso ao SQLite.                                                   | A definir.                                                                                                                          |
-| 9   | Prazos de retenção: IP na Atividade, cópias de arquivo e amostras de métricas.    | 90 dias, 20 cópias e 30 dias, respectivamente.                                                                                      |
+| 9   | Prazos de retenção: IP na Atividade, cópias de arquivo e amostras de métricas.    | 90 dias, 20 cópias e 30 dias (agregados por minuto; as amostras brutas ficam 24 h), respectivamente.                                |
 | 10  | Manter a política `unless-stopped` no contêiner do jogo.                          | Manter.                                                                                                                             |
 | 11  | Domínio do dashboard.                                                             | Definir antes da publicação.                                                                                                        |
 

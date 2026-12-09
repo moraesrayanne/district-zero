@@ -13,4 +13,5 @@
 // - A migration is never edited once it reaches develop; a fix is always a new migration.
 export * from '../../modules/activity/schema';
 export * from '../../modules/auth/schema';
+export * from '../../modules/metrics/schema';
 export * from '../../modules/server/schema';
