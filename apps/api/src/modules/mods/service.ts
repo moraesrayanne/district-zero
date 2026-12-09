@@ -5,6 +5,10 @@ import {
   type InstallModRequest,
   type InstallModResponse,
   type InstalledMod,
+  type ModRemoveIntent,
+  type RemovalBlock,
+  type RemovalCheckResponse,
+  type RemoveModResponse,
   type InstalledModsResponse,
   type ModInstallIntent,
   type ModWarning,
@@ -17,8 +21,11 @@ import { IniError, readModLines, type ModLines } from '../../core/ini';
 import { type Clock } from '../../platform/clock';
 import { readDescription } from './description';
 import { readModInfo, type ModInfo } from './mod-info';
+import { type Logger } from '../../platform/logger';
 import {
   unknownLoadResults,
+  type ModActivity,
+  type ModBackup,
   type ModChanges,
   type ModLoadResults,
   type ServerIni,
@@ -75,6 +82,17 @@ export interface ModsService {
     ip?: string;
     request: ParsedInstallRequest;
   }): Promise<InstallModResponse>;
+  // What the window of the removal tells before asking for the password; creates nothing.
+  // MOD_HAS_PENDING_CHANGE and MOD_NOT_INSTALLED stop it.
+  checkRemoval(workshopId: string): Promise<RemovalCheckResponse>;
+  // The same check again, then MOD_PROVIDES_MAP_IN_USE or NO_RECENT_BACKUP stop it; otherwise the
+  // removal goes to the changes (written now with the server off, pending otherwise). The password
+  // was confirmed by the route.
+  removeMod(input: {
+    actor: Extract<Author, { kind: 'user' }>;
+    ip?: string;
+    workshopId: string;
+  }): Promise<RemoveModResponse>;
 }
 
 export interface ModsServiceDeps {
@@ -83,6 +101,9 @@ export interface ModsServiceDeps {
   ini: ServerIni;
   workshopFiles: WorkshopFiles;
   changes: ModChanges;
+  backup: ModBackup;
+  activity: ModActivity;
+  logger?: Pick<Logger, 'error'>;
   loadResults?: ModLoadResults;
   // Per kind of answer; the oldest goes first.
   maxEntries?: number;
@@ -127,6 +148,10 @@ const unique = (items: readonly string[]) => [...new Set(items)];
 
 const MAX_TITLE = 200;
 const MAX_REQUIRES = 100;
+const MAX_INTENT_ITEMS = 100;
+// What the Atividade keeps of the items that depended on the removed mod (it has 4 KB).
+const ACTIVITY_DEPENDENTS = 5;
+const ACTIVITY_TITLE = 60;
 
 export type ParsedInstallRequest = Omit<InstallModRequest, 'acknowledgeMissingDependencies'> & {
   acknowledgeMissingDependencies: boolean;
@@ -148,6 +173,9 @@ export function createModsService({
   ini,
   workshopFiles,
   changes,
+  backup,
+  activity,
+  logger,
   loadResults = unknownLoadResults,
   maxEntries = MAX_CACHE_ENTRIES,
 }: ModsServiceDeps): ModsService {
@@ -325,6 +353,87 @@ export function createModsService({
       .slice(0, MAX_REQUIRES);
   }
 
+  interface RemovalPlan {
+    item: InstalledMod;
+    // What leaves Mods=: the item's active Mod IDs that no other item offers.
+    modIds: string[];
+    maps: string[];
+    blocked: RemovalBlock | null;
+    dependents: { workshopId: string; title: string }[];
+  }
+
+  // The folders of maps of the item: the disk, else what the install recorded, else the page of
+  // the Steam; null when none of them can say.
+  async function mapsOf(workshopId: string): Promise<string[] | null> {
+    try {
+      const files = await workshopFiles.readItem(workshopId);
+      if (files) return unique(files.mods.flatMap((folder) => folder.maps)).sort();
+    } catch {
+      // Not readable: the other sources still may say.
+    }
+    const intent = (await changes.installsOf([workshopId])).get(workshopId);
+    if (intent) return intent.maps;
+    try {
+      return (await details(workshopId)).mapFolders;
+    } catch {
+      return null;
+    }
+  }
+
+  async function planRemoval(workshopId: string): Promise<RemovalPlan> {
+    const waiting = (await changes.pending()).find(
+      (change) => change.intent.workshopId === workshopId,
+    );
+    if (waiting) {
+      throw new AppError('MOD_HAS_PENDING_CHANGE', 'The mod already has a change waiting', {
+        details: { changeId: waiting.id, type: waiting.intent.type },
+      });
+    }
+
+    const installed = await buildInstalled(true);
+    const item = installed.items.find((entry) => entry.workshopId === workshopId);
+    if (!item) throw new AppError('MOD_NOT_INSTALLED', 'The mod is not installed');
+
+    const inUse = (await readLines(ini)).map;
+    const maps = await mapsOf(workshopId);
+    let blocked: RemovalBlock | null = null;
+    if (maps === null) blocked = { reason: 'map_unknown' };
+    else if (maps.some((map) => inUse.includes(map))) {
+      blocked = { reason: 'map_in_use', maps: maps.filter((map) => inUse.includes(map)) };
+    }
+
+    // A Mod ID that a later item also offers stays: the other still needs it.
+    const shared = new Set(
+      installed.warnings
+        .filter(
+          (warning) => warning.code === 'duplicated_mod_id' && warning.workshopId !== workshopId,
+        )
+        .map((warning) => warning.modId),
+    );
+    const modIds = item.modIds.filter((modId) => !shared.has(modId));
+
+    const mine = new Set([...item.modIds, ...item.availableModIds]);
+    const others = installed.items.filter((entry) => entry.workshopId !== workshopId);
+    const steamInfo = await fromSteam(others.map((entry) => entry.workshopId));
+    const dependents = others
+      .filter(
+        (entry) =>
+          entry.requires.some((modId) => mine.has(modId)) ||
+          steamInfo
+            .get(entry.workshopId)
+            ?.requiredItems.some((required) => required.workshopId === workshopId) === true,
+      )
+      .map((entry) => ({ workshopId: entry.workshopId, title: entry.title }));
+
+    return { item, modIds, maps: maps ?? [], blocked, dependents };
+  }
+
+  async function removalCheck(workshopId: string) {
+    const plan = await planRemoval(workshopId);
+    const recent = await backup.hasRecentBackup();
+    return { plan, recent };
+  }
+
   return {
     async search(query) {
       const key = JSON.stringify([query.q, query.sort, query.page, query.perPage]);
@@ -351,6 +460,71 @@ export function createModsService({
         outcome: changes.serverIsOff() ? 'apply_now' : 'pending',
         otherUsersPending: uniqueAuthors(others),
       };
+    },
+
+    async checkRemoval(workshopId) {
+      const { plan, recent } = await removalCheck(workshopId);
+      return {
+        workshopId,
+        title: plan.item.title,
+        modIds: plan.modIds,
+        blocked: plan.blocked,
+        dependents: plan.dependents,
+        backup: {
+          recent: recent.recent,
+          lastSuccessAt: recent.lastSuccessAt?.toISOString() ?? null,
+        },
+        outcome: changes.serverIsOff() ? 'apply_now' : 'pending',
+      };
+    },
+
+    async removeMod({ actor, ip, workshopId }) {
+      const { plan, recent } = await removalCheck(workshopId);
+      if (plan.blocked) {
+        throw new AppError('MOD_PROVIDES_MAP_IN_USE', 'The mod provides a map that is in use', {
+          details: {
+            reason: plan.blocked.reason,
+            maps: plan.blocked.reason === 'map_in_use' ? plan.blocked.maps : [],
+          },
+        });
+      }
+      if (!recent.recent) {
+        throw new AppError('NO_RECENT_BACKUP', 'There is no recent backup with success', {
+          details: { lastBackupAt: recent.lastSuccessAt?.toISOString() ?? null },
+        });
+      }
+
+      const title = plan.item.title.trim().slice(0, MAX_TITLE) || workshopId;
+      const intent: ModRemoveIntent = {
+        type: 'mod.remove',
+        workshopId,
+        title,
+        modIds: plan.modIds.slice(0, MAX_INTENT_ITEMS),
+        maps: plan.maps.slice(0, MAX_INTENT_ITEMS),
+      };
+      const result = await changes.submit(intent, actor, ip, {});
+
+      try {
+        await activity.record({
+          actor: actor.id,
+          action: 'mod.remove',
+          ...(ip === undefined ? {} : { ip }),
+          details: {
+            workshopId,
+            title: title.slice(0, ACTIVITY_TITLE),
+            result: result.result,
+            dependents: plan.dependents.slice(0, ACTIVITY_DEPENDENTS).map((dependent) => ({
+              workshopId: dependent.workshopId,
+              title: dependent.title.slice(0, ACTIVITY_TITLE),
+            })),
+            ...(result.copyCreatedAt ? { copyCreatedAt: result.copyCreatedAt } : {}),
+          },
+        });
+      } catch (error) {
+        // The removal was made; a line of the Atividade that could not be written is not worth an error.
+        logger?.error({ err: error }, 'could not record the removal of a mod');
+      }
+      return { ...result, dependents: plan.dependents };
     },
 
     async installMod({ actor, ip, request }) {

@@ -22,7 +22,7 @@ import {
 } from '../server';
 import { type EventBus } from '../../platform/events';
 import { type AppliedSet, type ChangeRecord, type ChangesRepository } from './repository';
-import { type ServerCycle, type ServerFiles, type UserNames } from './ports';
+import { type FileCopy, type ServerCycle, type ServerFiles, type UserNames } from './ports';
 
 const FILE = 'serverIni';
 // What goes into the Atividade is a summary: the list of a big set does not fit its 4 KB.
@@ -87,7 +87,7 @@ export interface ChangesService {
   applyPending(
     context: OperationContext,
     options?: ApplyOptions,
-  ): Promise<{ warnings: ChangeWarning[] }>;
+  ): Promise<{ warnings: ChangeWarning[]; copyCreatedAt?: Date }>;
   // At the start of the API: a set left `applying` becomes applied if the file already has what
   // was going to be written, and goes back to pending if not.
   resume(): Promise<void>;
@@ -332,7 +332,7 @@ export function createChangesService({
     }
   }
 
-  type Attempt = { done: Plan & { wrote: boolean } } | { fileChanged: true };
+  type Attempt = { done: Plan & { wrote: boolean; copyCreatedAt?: Date } } | { fileChanged: true };
 
   async function attemptApply(
     context: OperationContext,
@@ -350,20 +350,24 @@ export function createChangesService({
     }
     if (result.keys.length === 0) return { done: { ...result, wrote: false } };
 
+    let copy: FileCopy;
     try {
-      await files.replaceConfigFile(FILE, { expectedSha256: file.sha256, text: result.text });
+      copy = await files.replaceConfigFile(FILE, {
+        expectedSha256: file.sha256,
+        text: result.text,
+      });
     } catch (error) {
       await reopen(setId);
       if (error instanceof AppError && error.code === 'FILE_CHANGED') return { fileChanged: true };
       throw error;
     }
-    return { done: { ...result, wrote: true } };
+    return { done: { ...result, wrote: true, copyCreatedAt: copy.createdAt } };
   }
 
   async function applyPending(
     context: OperationContext,
     options: ApplyOptions = {},
-  ): Promise<{ warnings: ChangeWarning[] }> {
+  ): Promise<{ warnings: ChangeWarning[]; copyCreatedAt?: Date }> {
     const pending = await repository.listPending();
     const snapshot = options.snapshot === true;
     if (pending.length === 0 && !snapshot) return { warnings: [] };
@@ -381,7 +385,7 @@ export function createChangesService({
     if ('fileChanged' in attempt) {
       throw new AppError('FILE_CHANGED', 'The file changed again while it was being written');
     }
-    const { wrote, keys, warnings } = attempt.done;
+    const { wrote, keys, warnings, copyCreatedAt } = attempt.done;
 
     const setId = (pending[0] as ChangeRecord).changeSetId;
     if (!(await repository.markApplied(setId, context.operationId))) {
@@ -408,7 +412,7 @@ export function createChangesService({
       },
     });
     await publishCount();
-    return { warnings };
+    return { warnings, ...(copyCreatedAt ? { copyCreatedAt } : {}) };
   }
 
   function place(intent: ChangeIntent, actor: UserAuthor, replace: boolean): Promise<Placed> {
@@ -501,6 +505,7 @@ export function createChangesService({
       cancelledId?: number;
       failure?: unknown;
       warnings: ChangeWarning[];
+      copyCreatedAt?: Date;
     } = { warnings: [] };
     const handle = await executor.runExclusive(
       'write',
@@ -518,6 +523,7 @@ export function createChangesService({
               state.changeId = placed.changeId;
               const applied = await applyPending(context);
               state.warnings = [...placed.warnings, ...applied.warnings];
+              state.copyCreatedAt = applied.copyCreatedAt;
             } catch (error) {
               state.failure = error;
               throw error;
@@ -532,7 +538,12 @@ export function createChangesService({
       return { result: 'discarded', changeId: state.cancelledId, warnings: [] };
     }
     if (outcome.status === 'succeeded' && state.changeId !== undefined) {
-      return { result: 'applied', changeId: state.changeId, warnings: state.warnings };
+      return {
+        result: 'applied',
+        changeId: state.changeId,
+        warnings: state.warnings,
+        ...(state.copyCreatedAt ? { copyCreatedAt: state.copyCreatedAt.toISOString() } : {}),
+      };
     }
     // A request that fails saves nothing: the change does not stay behind as a pending one.
     if (state.changeId !== undefined) {

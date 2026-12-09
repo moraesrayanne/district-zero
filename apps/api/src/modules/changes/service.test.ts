@@ -280,7 +280,13 @@ describe('submit with the server off', () => {
     const result = await rig.changes.submit(installB(), ANA, '203.0.113.9');
     const elapsed = performance.now() - began;
 
-    expect(result).toEqual({ result: 'applied', changeId: 1, warnings: [] });
+    expect(result).toEqual({
+      result: 'applied',
+      changeId: 1,
+      warnings: [],
+      copyCreatedAt: expect.any(String) as string,
+    });
+    expect(Number.isNaN(Date.parse(result.copyCreatedAt ?? ''))).toBe(false);
     expect(elapsed).toBeLessThan(2_000);
     expect(rig.iniText()).toBe(WITH_B);
     expect(rig.copies()).toBe(1);

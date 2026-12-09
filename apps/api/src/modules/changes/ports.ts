@@ -25,6 +25,8 @@ export interface ConfigFileContent {
 export interface FileCopy {
   // Short id of the copy; it is part of the name of the copy and orders the copies by time.
   copyId: string;
+  // When the copy was made (the clock of the dashboard).
+  createdAt: Date;
 }
 
 // Reads and writes the files of the game (ADR-0004: nothing else touches them). The errors are

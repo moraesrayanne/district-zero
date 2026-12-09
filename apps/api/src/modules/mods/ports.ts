@@ -1,6 +1,8 @@
 import { type LogMarker } from '../../core/log-markers';
 import {
+  type ActivityDetails,
   type Author,
+  type ChangeIntent,
   type ModInstallIntent,
   type PendingChange,
   type SubmitResult,
@@ -62,7 +64,7 @@ export interface ModChanges {
   // Writes now with the server off, or leaves the change pending (the service of the changes
   // decides, records the activity and refuses what cannot be done).
   submit(
-    intent: ModInstallIntent,
+    intent: ChangeIntent,
     actor: Author,
     ip: string | undefined,
     options: { replace?: boolean },
@@ -89,4 +91,20 @@ export type GameRunView =
 export interface StartupWatch {
   gameRun(): GameRunView;
   onMarker(listener: (marker: LogMarker) => void): () => void;
+}
+
+// What the removal asks of the backup module: the last backup with success and whether it is
+// recent (the rule is the backup module's, not repeated here).
+export interface ModBackup {
+  hasRecentBackup(): Promise<{ recent: boolean; lastSuccessAt: Date | null }>;
+}
+
+// Where the removal is recorded for the Atividade (with the items that depended on the mod).
+export interface ModActivity {
+  record(input: {
+    actor: number;
+    action: 'mod.remove';
+    details: ActivityDetails;
+    ip?: string;
+  }): Promise<void>;
 }

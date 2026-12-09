@@ -123,7 +123,7 @@ describe('replaceConfigFile', () => {
   it('writes the new content, keeps the mode, leaves no temporary and keeps a copy of the old one', async () => {
     chmodSync(serverIni, 0o640);
     const modeBefore = statSync(serverIni).mode & 0o7777;
-    const { files } = build();
+    const { files, clock } = build();
 
     const result = await files.replaceConfigFile('serverIni', {
       expectedSha256: sha(ORIGINAL),
@@ -138,6 +138,7 @@ describe('replaceConfigFile', () => {
     expect(copies()).toHaveLength(1);
     expect(copy).toMatch(/^\d{8}T\d{9}Z-[0-9a-f]{8}\.bak$/);
     expect(copy).toContain(result.copyId);
+    expect(result.createdAt).toEqual(clock.now());
     expect(readFileSync(path.join(copiesFolder(), copy as string), 'utf8')).toBe(ORIGINAL);
   });
 

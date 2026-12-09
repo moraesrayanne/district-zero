@@ -73,7 +73,8 @@ describe('ChangeIntent', () => {
 
   it('wants at least one Mod ID, and a title', () => {
     expect(ChangeIntent.safeParse({ ...install, modIds: [] }).success).toBe(false);
-    expect(ChangeIntent.safeParse({ ...remove, modIds: [] }).success).toBe(false);
+    // A removal may have no Mod ID of its own (all shared with another item).
+    expect(ChangeIntent.safeParse({ ...remove, modIds: [] }).success).toBe(true);
     expect(ChangeIntent.safeParse({ ...install, title: '   ' }).success).toBe(false);
     expect(ChangeIntent.safeParse({ ...install, title: 'x'.repeat(201) }).success).toBe(false);
   });

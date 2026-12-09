@@ -9,6 +9,7 @@ import { createSteamWorkshop, STEAM_API_URL } from '../../platform/steam/worksho
 import { createWorkshopFiles } from '../../platform/workshop-files';
 import { type ModLoadResults } from './ports';
 import { createModsService } from './service';
+import { noInstalledSources } from './test-support';
 
 const { server, calls } = useSteamServer();
 
@@ -65,6 +66,8 @@ function setup(world: World = {}) {
   return createModsService({
     steam: createSteamWorkshop({ apiKey }),
     clock: createFakeClock(),
+    backup: noInstalledSources.backup,
+    activity: noInstalledSources.activity,
     ini: {
       read: () => (ini instanceof Error ? Promise.reject(ini) : Promise.resolve(ini)),
     },

@@ -115,7 +115,7 @@ const MODULES: readonly ModuleFactory[] = [
   ({ metrics }) => createMetricsRoutes({ history: metrics.history }),
   ({ timeline }) => createActivityRoutes({ timeline }),
   ({ changes, passwordConfirmation }) => createChangesRoutes({ changes, passwordConfirmation }),
-  ({ mods }) => createModsRoutes({ mods }),
+  ({ mods, passwordConfirmation }) => createModsRoutes({ mods, passwordConfirmation }),
 ];
 
 // The only place that creates adapters and hands them to the modules, by hand and in order.
@@ -237,6 +237,9 @@ export async function createApp(config: Config) {
     clock,
     ini: modIni,
     loadResults: modLoadChecks.results,
+    backup,
+    activity,
+    logger,
     workshopFiles: createWorkshopFiles({ dir: config.dirs.workshop, logger }),
     changes: {
       pending: () => changes.list(),

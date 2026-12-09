@@ -3,6 +3,9 @@ import {
   InstallModRequest,
   InstallModResponse,
   InstalledModsResponse,
+  RemovalCheckResponse,
+  RemoveModRequest,
+  RemoveModResponse,
   WorkshopItemDetails,
   WorkshopParams,
   WorkshopSearchQuery,
@@ -12,6 +15,7 @@ import { type FastifyRequest } from 'fastify';
 import { type FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { AppError } from '../../core/errors/app-error';
+import { type PasswordConfirmation } from '../auth';
 import { type ModsService } from './service';
 
 function userOf(request: FastifyRequest) {
@@ -25,8 +29,19 @@ function userOf(request: FastifyRequest) {
 // is not stored by the browser: it has a cache of its own in the service.
 export function createModsRoutes({
   mods,
+  passwordConfirmation,
 }: {
-  mods: Pick<ModsService, 'search' | 'details' | 'listInstalled' | 'checkInstall' | 'installMod'>;
+  mods: Pick<
+    ModsService,
+    | 'search'
+    | 'details'
+    | 'listInstalled'
+    | 'checkInstall'
+    | 'installMod'
+    | 'checkRemoval'
+    | 'removeMod'
+  >;
+  passwordConfirmation: Pick<PasswordConfirmation, 'requirePasswordConfirmation'>;
 }): FastifyPluginCallbackZod {
   return (app, _options, done) => {
     app.get(
@@ -73,6 +88,39 @@ export function createModsRoutes({
       async (request, reply) => {
         void reply.header('cache-control', 'no-store');
         return mods.checkInstall(request.params.workshopId, userOf(request).id);
+      },
+    );
+
+    // What the window of the removal tells before the password is asked: nothing here is an
+    // authorization, the removal checks everything again.
+    app.get(
+      '/api/mods/:workshopId/removal-check',
+      { schema: { params: WorkshopParams, response: { 200: RemovalCheckResponse } } },
+      async (request, reply) => {
+        void reply.header('cache-control', 'no-store');
+        return mods.checkRemoval(request.params.workshopId);
+      },
+    );
+
+    // The password is checked (and taken out of the body) before the handler: a wrong one is
+    // INVALID_PASSWORD, never UNAUTHORIZED.
+    app.post(
+      '/api/mods/:workshopId/remove',
+      {
+        schema: {
+          params: WorkshopParams,
+          body: RemoveModRequest,
+          response: { 200: RemoveModResponse },
+        },
+        preHandler: passwordConfirmation.requirePasswordConfirmation(),
+      },
+      async (request, reply) => {
+        void reply.header('cache-control', 'no-store');
+        return mods.removeMod({
+          actor: userOf(request),
+          ip: request.ip,
+          workshopId: request.params.workshopId,
+        });
       },
     );
 

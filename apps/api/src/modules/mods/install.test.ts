@@ -14,6 +14,7 @@ import { createFakeClock } from '../../platform/clock';
 import { createSteamWorkshop, STEAM_API_URL } from '../../platform/steam/workshop';
 import { createWorkshopFiles } from '../../platform/workshop-files';
 import { createModsService, type ParsedInstallRequest } from './service';
+import { noInstalledSources } from './test-support';
 
 const { server, calls } = useSteamServer();
 
@@ -43,7 +44,7 @@ interface World {
   ini?: string;
   pending?: PendingChange[];
   off?: boolean;
-  submit?: (intent: ModInstallIntent) => Promise<SubmitResult>;
+  submit?: (intent: ChangeIntent) => Promise<SubmitResult>;
 }
 
 function setup({ ini = iniWith([], []), pending = [], off = true, submit }: World = {}) {
@@ -59,6 +60,8 @@ function setup({ ini = iniWith([], []), pending = [], off = true, submit }: Worl
   const mods = createModsService({
     steam: createSteamWorkshop({ apiKey: FAKE_STEAM_KEY }),
     clock: createFakeClock(),
+    backup: noInstalledSources.backup,
+    activity: noInstalledSources.activity,
     ini: { read: () => Promise.resolve(ini) },
     workshopFiles: createWorkshopFiles({
       dir: WORKSHOP_FIXTURES,

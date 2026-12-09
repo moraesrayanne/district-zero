@@ -12,6 +12,7 @@ import { WORKSHOP_FIXTURES } from '../../../test/workshop';
 import { buildApp } from '../../app/http';
 import { createSecurityFixture, type SecurityFixture } from '../../app/test-support';
 import { AppError } from '../../core/errors/app-error';
+import { createFakePasswordConfirmation } from '../auth';
 import { createFakeClock } from '../../platform/clock';
 import { createSteamWorkshop } from '../../platform/steam/workshop';
 import { createWorkshopFiles } from '../../platform/workshop-files';
@@ -32,7 +33,10 @@ function open(apiKey: string | null, installed: Partial<typeof noInstalledSource
     steam: createSteamWorkshop({ apiKey }),
     clock: createFakeClock(),
   });
-  app = buildApp({ routes: [createModsRoutes({ mods })], protection: fixture.protection });
+  app = buildApp({
+    routes: [createModsRoutes({ mods, passwordConfirmation: createFakePasswordConfirmation() })],
+    protection: fixture.protection,
+  });
 }
 
 beforeEach(async () => {

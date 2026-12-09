@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Author } from '../domain/author';
 import { MapFolder, ModId, WorkshopId } from '../domain/changes';
+import { withPasswordConfirmation } from './account';
 import { SubmitResult } from './changes';
 
 // The Workshop of the game as the panel sees it. Nothing here is the JSON of the Steam: the API
@@ -196,3 +197,52 @@ export const ModAlreadyInstalledDetails = z.strictObject({
 export type ModAlreadyInstalledDetails = z.infer<typeof ModAlreadyInstalledDetails>;
 export const MissingDependenciesDetails = z.strictObject({ items: z.array(RequiredItem) });
 export type MissingDependenciesDetails = z.infer<typeof MissingDependenciesDetails>;
+
+// Removing: GET /api/mods/:workshopId/removal-check and POST /api/mods/:workshopId/remove
+
+export const REMOVAL_BLOCK_REASONS = ['map_in_use', 'map_unknown'] as const;
+
+// Why the item cannot be removed at all. `map_unknown`: it could not be checked whether the item
+// provides a map that is in use, and when in doubt the protection wins.
+export const RemovalBlock = z.discriminatedUnion('reason', [
+  z.strictObject({ reason: z.literal('map_in_use'), maps: z.array(z.string()) }),
+  z.strictObject({ reason: z.literal('map_unknown') }),
+]);
+export type RemovalBlock = z.infer<typeof RemovalBlock>;
+
+// An installed item that asks for a Mod ID of the one being removed. It does not block.
+export const Dependent = z.strictObject({ workshopId: WorkshopId, title: z.string() });
+export type Dependent = z.infer<typeof Dependent>;
+
+export const RemovalCheckResponse = z.strictObject({
+  workshopId: WorkshopId,
+  title: z.string(),
+  // The Mod IDs that leave Mods= (the ones another item also offers stay).
+  modIds: z.array(z.string()),
+  blocked: RemovalBlock.nullable(),
+  dependents: z.array(Dependent),
+  // The last backup with success, in the window the backup module calls recent.
+  backup: z.strictObject({ recent: z.boolean(), lastSuccessAt: z.iso.datetime().nullable() }),
+  // `apply_now`: the server is off, the copy is made and the file is written in the same request.
+  outcome: z.enum(INSTALL_OUTCOMES),
+});
+export type RemovalCheckResponse = z.infer<typeof RemovalCheckResponse>;
+
+// `acknowledgeDataLoss`: the person read that items, vehicles and buildings of the mod may vanish
+// from the saved world.
+export const RemoveModRequest = withPasswordConfirmation(
+  z.strictObject({ acknowledgeDataLoss: z.literal(true) }),
+);
+export type RemoveModRequest = z.infer<typeof RemoveModRequest>;
+
+export const RemoveModResponse = SubmitResult.extend({ dependents: z.array(Dependent) });
+export type RemoveModResponse = z.infer<typeof RemoveModResponse>;
+
+// The `details` of the errors of the removal.
+export const ModProvidesMapDetails = z.strictObject({
+  reason: z.enum(REMOVAL_BLOCK_REASONS),
+  maps: z.array(z.string()),
+});
+export type ModProvidesMapDetails = z.infer<typeof ModProvidesMapDetails>;
+export const NoRecentBackupDetails = z.strictObject({ lastBackupAt: z.iso.datetime().nullable() });
+export type NoRecentBackupDetails = z.infer<typeof NoRecentBackupDetails>;

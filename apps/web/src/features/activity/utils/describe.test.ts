@@ -28,6 +28,21 @@ describe('describeActivity', () => {
     expect(describeActivity('mod.install', { name: 42 }).text).toBe('instalou um mod');
   });
 
+  it('says which mod was removed and how many others depended on it', () => {
+    expect(describeActivity('mod.remove', { title: 'Example Library', dependents: [] })).toEqual({
+      text: 'removeu o mod Example Library',
+      detail: undefined,
+      kind: 'mod',
+    });
+    expect(describeActivity('mod.remove', { title: 'X', dependents: [{}] }).detail).toBe(
+      'outro mod dependia dele',
+    );
+    expect(describeActivity('mod.remove', { title: 'X', dependents: [{}, {}] }).detail).toBe(
+      '2 outros mods dependiam dele',
+    );
+    expect(describeActivity('mod.remove', {}).text).toBe('removeu um mod');
+  });
+
   it('says the backup failed, with the reason when it is known', () => {
     expect(
       describeActivity('backup.failed', { reason: 'restic_failed', key: 'run:x' }),
