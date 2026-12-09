@@ -38,4 +38,6 @@ COPY --from=build /app/apps/controller/dist/main.js /app/apps/controller/dist/ma
 # The node user is UID/GID 1000, the same as the game's pz user (architecture risk 2). The
 # group that owns the Docker socket comes from the compose file (group_add).
 USER node
-CMD ["node", "--enable-source-maps", "dist/main.js"]
+# The heap limit sits well under mem_limit (128m), so a burst of log lines makes the garbage
+# collector work harder instead of the kernel killing the container.
+CMD ["node", "--max-old-space-size=64", "--enable-source-maps", "dist/main.js"]

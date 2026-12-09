@@ -355,6 +355,30 @@ describe('controller http server', () => {
       await vi.waitFor(() => expect(received?.aborted).toBe(true));
     });
 
+    it('stops reading the game log while the client does not read, so the burst stays out of memory', async () => {
+      let pulled = 0;
+      container.logs.mockImplementation(async function* (_query, signal) {
+        const text = 'x'.repeat(16_000);
+        while (!signal.aborted) {
+          pulled += 1;
+          yield logLine(text);
+          await new Promise((resolve) => setImmediate(resolve));
+        }
+      });
+
+      const response = await open(port, '/logs?follow=true', { headers: AUTH });
+      response.pause();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const first = pulled;
+      await new Promise((resolve) => setTimeout(resolve, 300));
+
+      expect(pulled).toBe(first);
+      // Loopback buffers hold a few MB at most: 16 KB lines mean a few hundred, never the thousands
+      // a game dumps while it starts.
+      expect(first).toBeLessThan(1000);
+      response.destroy();
+    });
+
     it('refuses the fifth simultaneous stream with 429 and accepts a new one after a close', async () => {
       container.logs.mockImplementation((_query, signal) => followUntilAborted(signal, 'hello'));
 
