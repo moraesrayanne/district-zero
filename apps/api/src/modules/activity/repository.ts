@@ -1,5 +1,5 @@
 import { type ActivityDetails } from '@dz/shared';
-import { and, desc, eq, lt, or } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, lt, or } from 'drizzle-orm';
 import { type Db } from '../../platform/db';
 import { type ActivityCursor } from './cursor';
 import { activity } from './schema';
@@ -26,6 +26,9 @@ export interface ActivityRepository {
   // Newest first, `limit` rows after `after` (the last row of the previous page). Keyset: the
   // position is (at, id), so a row recorded meanwhile never repeats or skips one.
   page(after: ActivityCursor | undefined, limit: number): Promise<TimelineRow[]>;
+  // Wipes the IP of the actions before `cutoff`; the rest of the row stays. Returns how many rows
+  // lost an IP.
+  purgeIpsBefore(cutoff: Date): Promise<number>;
 }
 
 export function createActivityRepository(db: Db): ActivityRepository {
@@ -34,6 +37,15 @@ export function createActivityRepository(db: Db): ActivityRepository {
       const [row] = await db.insert(activity).values(record).returning({ id: activity.id });
       if (!row) throw new Error('the activity insert returned no row');
       return row.id;
+    },
+
+    async purgeIpsBefore(cutoff) {
+      const rows = await db
+        .update(activity)
+        .set({ ip: null })
+        .where(and(isNotNull(activity.ip), lt(activity.at, cutoff)))
+        .returning({ id: activity.id });
+      return rows.length;
     },
 
     page(after, limit) {

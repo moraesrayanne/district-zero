@@ -67,6 +67,9 @@ export interface SessionsService {
   filterValid(ids: readonly number[]): Promise<Set<number>>;
   // Removes what ended or expired more than a day ago. Returns how many rows it removed.
   deleteStale(): Promise<number>;
+  // Wipes the IP of the sessions created before `cutoff` (one that is kept alive by use keeps the
+  // IP of its login otherwise). Returns how many sessions lost an IP.
+  clearIpsCreatedBefore(cutoff: Date): Promise<number>;
   // Where a first-access session stands, for the answer of GET /api/auth/session.
   firstAccessStep(userId: number): Promise<FirstAccessStep>;
 }
@@ -168,6 +171,8 @@ export function createSessionsService({
         firstAccessCreatedBefore: before(SESSION_TTL_MS.first_access),
       });
     },
+
+    clearIpsCreatedBefore: (cutoff) => repository.clearIpsCreatedBefore(cutoff),
 
     // The password step comes first; once the password is changed, only the 2FA is missing.
     async firstAccessStep(userId) {

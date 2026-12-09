@@ -25,6 +25,10 @@ export const ACTIVITY_ACTIONS = [
 export const ActivityAction = z.enum(ACTIVITY_ACTIONS);
 export type ActivityAction = z.infer<typeof ActivityAction>;
 
+// How long the IP of an action is kept. The API wipes it after this and the interface says it, so
+// the promise and the cleanup read the same number.
+export const IP_RETENTION_DAYS = 90;
+
 export const ACTIVITY_DETAILS_MAX_BYTES = 4096;
 
 const encoder = new TextEncoder();
