@@ -32,6 +32,7 @@ import {
   type SessionsService,
 } from '../modules/auth';
 import { createBackupLock } from '../modules/backup';
+import { createModsRoutes, createModsService, type ModsService } from '../modules/mods';
 import { createEventsRoutes } from '../modules/events/routes';
 import { createMetrics, createMetricsRoutes, type Metrics } from '../modules/metrics';
 import {
@@ -53,6 +54,7 @@ import {
 } from '../modules/server';
 import { createControllerAdapter } from '../platform/controller-client';
 import { createStatfsDiskUsage } from '../platform/disk';
+import { createWorkshop } from '../platform/steam';
 import { createUserLogSource } from '../platform/game-logs';
 import { type Config } from '../platform/config';
 import { createSystemClock, type Clock } from '../platform/clock';
@@ -81,6 +83,7 @@ export interface ModuleDeps {
   writeGuard: WriteGuard;
   files: ServerFiles;
   changes: ChangesService;
+  mods: ModsService;
   supervisor: Supervisor;
   executor: Executor;
   players: PlayersService;
@@ -100,6 +103,7 @@ const MODULES: readonly ModuleFactory[] = [
   ({ metrics }) => createMetricsRoutes({ history: metrics.history }),
   ({ timeline }) => createActivityRoutes({ timeline }),
   ({ changes, passwordConfirmation }) => createChangesRoutes({ changes, passwordConfirmation }),
+  ({ mods }) => createModsRoutes({ mods }),
 ];
 
 // The only place that creates adapters and hands them to the modules, by hand and in order.
@@ -197,6 +201,8 @@ export async function createApp(config: Config) {
     logger,
   });
 
+  const mods = createModsService({ steam: createWorkshop(config), clock });
+
   const players = createPlayersService({
     source: createUserLogSource({ dir: config.dirs.logs }),
     run: { current: () => supervisor.gameRun() },
@@ -239,6 +245,7 @@ export async function createApp(config: Config) {
         writeGuard,
         files,
         changes,
+        mods,
         supervisor,
         executor,
         players,

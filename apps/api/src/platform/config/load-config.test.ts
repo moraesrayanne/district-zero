@@ -112,6 +112,47 @@ describe('loadConfig in production', () => {
   });
 });
 
+describe('loadConfig of the Steam', () => {
+  const STEAM_KEY = 'KEY-FALSA-0000000000000000';
+
+  it('reads the real mode with no key, and the key when there is one', () => {
+    expect(configOf(productionEnv).config.steam).toEqual({ mode: 'real', apiKey: null });
+    expect(configOf({ ...productionEnv, DZ_STEAM_API_KEY: STEAM_KEY }).config.steam).toEqual({
+      mode: 'real',
+      apiKey: STEAM_KEY,
+    });
+  });
+
+  it('accepts the recorded mode outside production', () => {
+    const { config } = configOf({ ...productionEnv, NODE_ENV: 'test', DZ_STEAM_MODE: 'recorded' });
+
+    expect(config.steam.mode).toBe('recorded');
+  });
+
+  it('refuses the recorded mode in production', () => {
+    expect(problemsOf({ ...productionEnv, DZ_STEAM_MODE: 'recorded' })).toEqual([
+      'DZ_STEAM_MODE: a Steam gravada não pode rodar em produção',
+    ]);
+  });
+
+  it('refuses a mode it does not know, without printing the key', () => {
+    const problems = problemsOf({
+      ...productionEnv,
+      DZ_STEAM_MODE: 'fake',
+      DZ_STEAM_API_KEY: STEAM_KEY,
+    });
+
+    expect(problems).toEqual(['DZ_STEAM_MODE: valor inválido; use um de: real, recorded']);
+    expect(problems.join()).not.toContain(STEAM_KEY);
+  });
+
+  it('does not warn about the two variables as unknown ones', () => {
+    expect(
+      configOf({ ...productionEnv, DZ_STEAM_API_KEY: STEAM_KEY, DZ_STEAM_MODE: 'real' }).warnings,
+    ).toEqual([]);
+  });
+});
+
 describe('loadConfig validation', () => {
   it.each(['abc', '70000', '0', '-1', '3000.5', '1e3'])('refuses PORT=%s', (port) => {
     expect(problemsOf({ ...productionEnv, PORT: port })).toEqual([

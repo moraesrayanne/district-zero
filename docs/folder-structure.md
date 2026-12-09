@@ -143,7 +143,7 @@ apps/api/src/
 ├── platform/                       adaptadores para o mundo de fora
 │   ├── db/                         SQLite + Drizzle: schema.ts, migrations/
 │   ├── controller-client/          cliente HTTP do controller + simulador (só fora de produção)
-│   ├── steam/                      cliente da Steam Web API
+│   ├── steam/                      cliente da Steam Web API, o modo gravado e os hosts das imagens
 │   ├── files/                      gravação atômica, cópias, restrição de caminhos
 │   ├── events/                     barramento de eventos interno
 │   ├── game-logs/                  leitura incremental do `*_user.txt` atual (só leitura)
@@ -152,7 +152,7 @@ apps/api/src/
 └── test/
     ├── fixtures/                   arquivos de exemplo sintéticos (ini, logs, respostas da Steam)
     ├── integration/                testes que atravessam vários módulos: rotas, simulador e pastas reais
-    └── msw/                        handlers da Steam para os testes
+    └── msw/                        a Steam dos testes: handlers sobre as respostas gravadas (`steam.ts`)
 ```
 
 **A regra de dependência (Clean Architecture enxuta, ADR-0002):**

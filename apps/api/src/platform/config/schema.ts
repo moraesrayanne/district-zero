@@ -15,6 +15,8 @@ export const SIMULATOR_SCENARIOS = [
   'crash',
 ] as const;
 export type SimulatorScenario = (typeof SIMULATOR_SCENARIOS)[number];
+// `recorded` answers from the recorded files, with no network and no key (ADR-0010).
+export const STEAM_MODES = ['real', 'recorded'] as const;
 
 export const KNOWN_KEYS = [
   'NODE_ENV',
@@ -34,6 +36,8 @@ export const KNOWN_KEYS = [
   'DZ_SIMULATOR_SCENARIO',
   'DZ_TOTP_KEY',
   'DZ_PUBLIC_ORIGIN',
+  'DZ_STEAM_API_KEY',
+  'DZ_STEAM_MODE',
 ] as const;
 
 export const MIN_SECRET_LENGTH = 32;
@@ -84,6 +88,12 @@ const common = {
   ),
   DZ_TOTP_KEY: totpKey,
   DZ_PUBLIC_ORIGIN: publicOrigin,
+  // Without a key the Workshop answers STEAM_UNAVAILABLE and the rest of the panel works. The
+  // message never carries the value: it is a key.
+  DZ_STEAM_API_KEY: text('deve ser uma chave da Steam (veja o .env.example)')
+    .min(1, 'não pode ser vazia')
+    .optional(),
+  DZ_STEAM_MODE: oneOf(STEAM_MODES).default('real'),
 };
 
 const realController = z.object({
@@ -119,6 +129,13 @@ export const envSchema = z
       when: () => true,
     }),
   )
+  .check(
+    z.refine((env) => env.NODE_ENV !== 'production' || env.DZ_STEAM_MODE !== 'recorded', {
+      path: ['DZ_STEAM_MODE'],
+      error: 'a Steam gravada não pode rodar em produção',
+      when: () => true,
+    }),
+  )
   .transform((env) => ({
     env: env.NODE_ENV,
     host: env.HOST,
@@ -136,6 +153,8 @@ export const envSchema = z
     // Base64 text; createSecretCipher decodes it. Never printed: the logger hides `totpKey`.
     totpKey: env.DZ_TOTP_KEY,
     publicOrigin: env.DZ_PUBLIC_ORIGIN,
+    // Never printed: the logger hides `apiKey`.
+    steam: { mode: env.DZ_STEAM_MODE, apiKey: env.DZ_STEAM_API_KEY ?? null },
     controller:
       env.DZ_CONTROLLER_MODE === 'real'
         ? {

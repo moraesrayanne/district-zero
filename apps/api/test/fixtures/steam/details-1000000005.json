@@ -1,0 +1,30 @@
+{
+  "response": {
+    "result": 1,
+    "resultcount": 1,
+    "publishedfiledetails": [
+      {
+        "publishedfileid": "1000000005",
+        "result": 1,
+        "title": "Example Other Game Item",
+        "file_description": "Mod ID: NotOurs",
+        "short_description": "Synthetic example item.",
+        "preview_url": "https://images.steamusercontent.com/ugc/0000000000000000000/0000000000000000000000000000000000000000/",
+        "subscriptions": 1234,
+        "time_updated": 1765000000,
+        "tags": [
+          {
+            "tag": "Build 42"
+          },
+          {
+            "tag": "Vehicles"
+          }
+        ],
+        "consumer_appid": 440,
+        "file_type": 0,
+        "visibility": 0,
+        "banned": false
+      }
+    ]
+  }
+}

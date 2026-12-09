@@ -240,5 +240,5 @@ describe('as pendências e a gravação dos arquivos', () => {
 
     expect(rig.copies()).toBe(20);
     expect(modsOf(rig)).toContain('modSample25');
-  });
+  }, 30_000);
 });

@@ -1,0 +1,30 @@
+{
+  "response": {
+    "result": 1,
+    "resultcount": 1,
+    "publishedfiledetails": [
+      {
+        "publishedfileid": "1000000002",
+        "result": 1,
+        "title": "Example Library",
+        "file_description": "Shared code for other examples.\r\nMod ID: examplelib\r\n",
+        "short_description": "Synthetic library.",
+        "preview_url": "https://images.steamusercontent.com/ugc/0000000000000000000/0000000000000000000000000000000000000000/",
+        "subscriptions": 5678,
+        "time_updated": 1765000000,
+        "tags": [
+          {
+            "tag": "Build 42"
+          },
+          {
+            "tag": "Vehicles"
+          }
+        ],
+        "consumer_appid": 108600,
+        "file_type": 0,
+        "visibility": 0,
+        "banned": false
+      }
+    ]
+  }
+}
