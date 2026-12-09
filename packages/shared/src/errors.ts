@@ -40,6 +40,8 @@ export const ERROR_CODES = [
   'PENDING_CHANGES_INVALID',
   'SERVER_INI_INVALID',
   'SERVER_NOT_STOPPED',
+  'STEAM_UNAVAILABLE',
+  'WORKSHOP_ITEM_NOT_FOUND',
 ] as const;
 
 export const ErrorCode = z.enum(ERROR_CODES);

@@ -4,6 +4,7 @@ export * from './api/auth';
 export * from './api/changes';
 export * from './api/health';
 export * from './api/metrics';
+export * from './api/mods';
 export * from './api/players';
 export * from './api/server';
 export * from './csrf';

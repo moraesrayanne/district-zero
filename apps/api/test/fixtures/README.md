@@ -137,3 +137,38 @@ Não existia no histórico do servidor na hora da coleta, e não foi provocado n
 | (c) download de mod **no stdout do contêiner** | só existe no `DebugLog-server.txt`: o contêiner que fez o download foi recriado e o `docker logs` dele se perdeu                                                          | na próxima atualização natural de um mod, na mesma issue de continuação                |
 | (d) uma falha                                  | não houve queda nem falha de inicialização. Há só erros não fatais (`ERROR:`, `NoSuchFileException`, `PZXmlParserException` de mods), que já estão nas amostras (a) e (c) | no ambiente local com jogo real (ADR-0010), quando a E5-08 precisar; nunca na produção |
 | (e) desligamento **no stdout do contêiner**    | o mesmo motivo do item (c): só existe no `DebugLog-server.txt`                                                                                                            | na próxima parada da produção, na mesma issue de continuação                           |
+
+## `steam/`: a Workshop da Steam
+
+Respostas no formato da Steam Web API (`IPublishedFileService`), usadas pelos testes da API (MSW) e
+pelo modo gravado (`DZ_STEAM_MODE=recorded`). Cada arquivo é o JSON de uma chamada.
+
+> [!WARNING]
+> Estes arquivos são **sintéticos**, escritos à mão no formato da Steam, com IDs `10000000xx` e
+> textos de exemplo. **Nenhuma resposta real da Steam entrou no repositório** (nem item, nem
+> autor, nem imagem). A validação com itens reais (KI5 e `damnlib`, risco 8 da arquitetura) é um
+> passo manual da mantenedora: `yarn workspace @dz/api record:steam` grava respostas reais
+> reduzidas com a chave dela, que ela revisa antes de trocar estes arquivos.
+
+| Arquivo                   | Chamada      | Para quê                                                                                    |
+| ------------------------- | ------------ | ------------------------------------------------------------------------------------------- |
+| `search.json`             | `QueryFiles` | busca com três itens                                                                        |
+| `search-empty.json`       | `QueryFiles` | busca sem resultado (texto `empty` no modo gravado)                                         |
+| `details-1000000001.json` | `GetDetails` | item com BBCode, dois Mod IDs, um item obrigatório que existe e outro que sumiu da Workshop |
+| `details-1000000002.json` | `GetDetails` | a biblioteca exigida pelo item anterior                                                     |
+| `details-1000000003.json` | `GetDetails` | item com mapa: `Mod ID :`, `ModID:`, duas pastas de mapa                                    |
+| `details-1000000004.json` | `GetDetails` | uma coleção (recusada: `collection`)                                                        |
+| `details-1000000005.json` | `GetDetails` | item de outro jogo (recusado: `other_app`)                                                  |
+| `details-1000000006.json` | `GetDetails` | descrição sem `Mod ID:`                                                                     |
+
+Um ID sem arquivo responde como a Steam responde a um item que não existe (`result: 9`).
+
+### Hosts das imagens
+
+As prévias só valem em `https` e nestes hosts (a constante `PREVIEW_HOSTS` do adaptador e a fonte do
+`img-src` da CSP do Caddy, #112); qualquer outro vira `null`:
+
+`images.steamusercontent.com`, `steamuserimages-a.akamaihd.net`, `cdn.akamai.steamstatic.com`,
+`shared.akamai.steamstatic.com`, `cdn.cloudflare.steamstatic.com`.
+
+A lista veio da documentação e do que a Steam costuma usar; **confira com as gravações reais**.

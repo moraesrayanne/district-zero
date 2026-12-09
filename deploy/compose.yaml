@@ -89,6 +89,9 @@ services:
       # The address people type in the browser; the CSRF check compares the Origin header with it.
       # Built from the domain, which stays the single source of it.
       DZ_PUBLIC_ORIGIN: https://${DZ_DOMAIN:?Set DZ_DOMAIN in deploy/.env (see deploy/.env.example)}
+      # The key of the Steam Web API, for the search on the Workshop. Optional: without it the
+      # search answers "Steam unavailable" and the rest of the panel works.
+      DZ_STEAM_API_KEY: ${DZ_STEAM_API_KEY:-}
     networks: [edge, control]
     # Folders of the host, in the long syntax with create_host_path off: a wrong path in the .env
     # makes `up` fail naming the folder, instead of Docker creating an empty one owned by root.

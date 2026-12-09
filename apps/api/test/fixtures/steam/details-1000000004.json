@@ -1,0 +1,30 @@
+{
+  "response": {
+    "result": 1,
+    "resultcount": 1,
+    "publishedfiledetails": [
+      {
+        "publishedfileid": "1000000004",
+        "result": 1,
+        "title": "Example Collection",
+        "file_description": "A collection, not a mod.",
+        "short_description": "Synthetic example item.",
+        "preview_url": "https://images.steamusercontent.com/ugc/0000000000000000000/0000000000000000000000000000000000000000/",
+        "subscriptions": 1234,
+        "time_updated": 1765000000,
+        "tags": [
+          {
+            "tag": "Build 42"
+          },
+          {
+            "tag": "Vehicles"
+          }
+        ],
+        "consumer_appid": 108600,
+        "file_type": 2,
+        "visibility": 0,
+        "banned": false
+      }
+    ]
+  }
+}

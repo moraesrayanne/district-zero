@@ -1,0 +1,42 @@
+{
+  "response": {
+    "result": 1,
+    "resultcount": 1,
+    "publishedfiledetails": [
+      {
+        "publishedfileid": "1000000001",
+        "result": 1,
+        "title": "Example Vehicle Pack",
+        "file_description": "[h1]Example Vehicle Pack[/h1]\r\n[b]Needs[/b] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=1000000002]Example Library[/url]\r\n\r\nMod ID: ExampleVehicles\r\nMod ID: ExampleVehiclesTrailers\r\nWorkshop ID: 1000000002\r\n[list][*]Synthetic text only[/list]",
+        "short_description": "Synthetic example item.",
+        "preview_url": "https://images.steamusercontent.com/ugc/0000000000000000000/0000000000000000000000000000000000000000/",
+        "subscriptions": 1234,
+        "time_updated": 1765000000,
+        "tags": [
+          {
+            "tag": "Build 42"
+          },
+          {
+            "tag": "Vehicles"
+          }
+        ],
+        "consumer_appid": 108600,
+        "file_type": 0,
+        "visibility": 0,
+        "banned": false,
+        "children": [
+          {
+            "publishedfileid": "1000000002",
+            "sortorder": 1,
+            "file_type": 0
+          },
+          {
+            "publishedfileid": "1000000009",
+            "sortorder": 2,
+            "file_type": 0
+          }
+        ]
+      }
+    ]
+  }
+}

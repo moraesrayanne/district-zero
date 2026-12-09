@@ -39,7 +39,7 @@ Não existe ambiente na VPS além da produção.
 | Fronteira                          | Ferramenta                                                                                                                                                                                                                                                                                  |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | API ↔ controller (o "jogo")        | **Simulador**: uma classe que implementa a `ControllerPort`, com estado, linhas de log de exemplo e relógio injetável. Cenários de falha por configuração (falhar ao ligar, travar, mod que não carrega, atualização longa). Usado no ambiente local, nos testes de serviço e no E2E do CI. |
-| API ↔ Steam                        | **MSW** com respostas reais da Steam gravadas como exemplo.                                                                                                                                                                                                                                 |
+| API ↔ Steam                        | **MSW** nos testes da API, com as respostas gravadas (`apps/api/test/fixtures/steam`). No ambiente local sem chave e no E2E do CI, o **modo gravado** (`DZ_STEAM_MODE=recorded`): o mesmo adaptador lendo essas respostas, sem rede e sem chave.                                            |
 | Front ↔ API, testes de componentes | **MSW** simulando `/api/*` e o SSE, para forçar estados difíceis de alcançar. No dia a dia, o front fala com a API real rodando localmente.                                                                                                                                                 |
 | Controller ↔ Docker                | **Docker real no CI**, com um contêiner descartável (`busybox` que imprime linhas e trata o SIGTERM) criado pelo próprio teste (Testcontainers).                                                                                                                                            |
 | Gravação de arquivos               | **Pastas temporárias reais** nos testes.                                                                                                                                                                                                                                                    |
@@ -80,6 +80,8 @@ um mod como primeiro teste.
 - O simulador só pode ser ativado fora de produção: a configuração recusa
   `DZ_CONTROLLER_MODE=simulated` quando `NODE_ENV=production`, e o Painel mostra uma faixa
   "Simulação" sempre que ele estiver ativo.
+- O modo gravado da Steam (`DZ_STEAM_MODE=recorded`) também é recusado em produção pela
+  configuração.
 - O MSW é só dependência de desenvolvimento e é carregado por import condicional; nunca entra no
   build de produção.
 - O ambiente local com jogo real usa só arquivos de exemplo, nunca configurações ou saves reais.

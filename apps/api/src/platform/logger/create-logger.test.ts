@@ -56,6 +56,9 @@ describe('redaction', () => {
     'DZ_TOTP_KEY',
     'totpKey',
     'otpauthUri',
+    'key',
+    'apiKey',
+    'DZ_STEAM_API_KEY',
   ])('hides %s at the top level and at every nesting depth', (key) => {
     const { logger, text } = capture();
 

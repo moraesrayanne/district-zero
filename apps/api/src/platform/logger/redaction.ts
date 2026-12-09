@@ -17,6 +17,9 @@ const SENSITIVE_KEYS = [
   'DZ_TOTP_KEY',
   'totpKey',
   'otpauthUri',
+  'key',
+  'apiKey',
+  'DZ_STEAM_API_KEY',
 ] as const;
 
 // A wildcard stands for exactly one level, so each key is listed at the top level and up to
