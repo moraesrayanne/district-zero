@@ -1,4 +1,5 @@
 export * from './api/account';
+export * from './api/activity';
 export * from './api/auth';
 export * from './api/health';
 export * from './api/metrics';

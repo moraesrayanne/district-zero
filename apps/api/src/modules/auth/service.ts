@@ -41,6 +41,8 @@ export interface AuthService {
   // The account a typed name points to (read as the login reads it); undefined when there is none
   // or the name could not belong to one.
   findUser(username: string): Promise<{ id: number; username: string } | undefined>;
+  // The names of the accounts that exist among `ids`; an id with no account is not in the map.
+  usernamesOf(ids: readonly number[]): Promise<Map<number, string>>;
   // The recovery path (AUT-04, AUT-05): the account goes back to the state of a new one, with a
   // new temporary password, no 2FA, no lock and no sessions, so the next login is a first access.
   // Safe to repeat: the newest temporary password replaces the one before.
@@ -134,6 +136,8 @@ export function createAuthService({
       const user = await repository.findByUsername(parsed.data);
       return user && { id: user.id, username: user.username };
     },
+
+    usernamesOf: (ids) => repository.findUsernames([...new Set(ids)]),
 
     async resetUser(userId) {
       const user = await repository.findById(userId);

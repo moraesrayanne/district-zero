@@ -1,4 +1,4 @@
-import { and, eq, gt, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import { type Db } from '../../platform/db';
 import { UsernameTakenError } from './errors';
 import { sessions, users } from './schema';
@@ -18,6 +18,8 @@ export interface UserRepository {
   create(user: NewUser): Promise<User>;
   findByUsername(username: string): Promise<User | undefined>;
   findById(id: number): Promise<User | undefined>;
+  // The names of the users that exist among `ids`, in one query.
+  findUsernames(ids: readonly number[]): Promise<Map<number, string>>;
   // Stores a secret (already encrypted) that waits for its first valid code. False if no such user.
   setPendingTotpSecret(
     userId: number,
@@ -127,6 +129,15 @@ export function createUserRepository(db: Db): UserRepository {
     async findById(id) {
       const [row] = await db.select().from(users).where(eq(users.id, id));
       return row;
+    },
+
+    async findUsernames(ids) {
+      if (ids.length === 0) return new Map();
+      const rows = await db
+        .select({ id: users.id, username: users.username })
+        .from(users)
+        .where(inArray(users.id, [...ids]));
+      return new Map(rows.map((row) => [row.id, row.username]));
     },
 
     async setPendingTotpSecret(userId, encryptedSecret, expiresAt, now) {
