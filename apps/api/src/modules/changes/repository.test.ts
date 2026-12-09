@@ -469,3 +469,68 @@ describe('the tables', () => {
     ]);
   });
 });
+
+describe('listAppliedSets', () => {
+  it('gives the sets applied after the time, oldest first, with their applied changes', async () => {
+    const first = await repository.addChange(install('1'), ANA);
+    await apply(first.setId, 1);
+    clock.set(new Date(NOW.getTime() + 60_000));
+    const second = await repository.addChange(install('2'), BIA);
+    await apply(second.setId, 2);
+    await repository.addChange(install('3'), ANA);
+
+    const all = await repository.listAppliedSets(null);
+    const later = await repository.listAppliedSets(NOW);
+
+    expect(all.map((set) => [set.id, set.kind, set.changes.map((change) => change.id)])).toEqual([
+      [first.setId, 'normal', [first.changeId]],
+      [second.setId, 'normal', [second.changeId]],
+    ]);
+    expect(all[0]?.appliedKeys).toEqual(keys);
+    expect(later.map((set) => set.id)).toEqual([second.setId]);
+    expect(await repository.listAppliedSets(new Date(NOW.getTime() + 60_000))).toEqual([]);
+  });
+});
+
+describe('createUndoSet', () => {
+  it('rolls the sets and their changes back, and creates the undo set already applied', async () => {
+    const a = await repository.addChange(install('1'), ANA);
+    await apply(a.setId, 1);
+    const b = await repository.addChange(install('2'), BIA);
+    await apply(b.setId, 2);
+
+    const undoId = await repository.createUndoSet({
+      undoOf: [a.setId, b.setId],
+      appliedKeys: keys,
+      operationId: 5,
+    });
+
+    const rows = await setRows();
+    expect(rows.map((row) => [row.id, row.status, row.kind])).toEqual([
+      [a.setId, 'rolled_back', 'normal'],
+      [b.setId, 'rolled_back', 'normal'],
+      [undoId, 'applied', 'undo'],
+    ]);
+    expect(rows[2]).toMatchObject({ undoOf: [a.setId, b.setId], operationId: 5, appliedAt: NOW });
+    expect((await changeRow(a.changeId))?.status).toBe('rolled_back');
+    expect((await repository.listAppliedSets(null)).map((set) => set.kind)).toEqual(['undo']);
+    expect(await repository.getOpenSet()).toBeNull();
+  });
+
+  it('changes nothing when one of the sets is not applied any more', async () => {
+    const a = await repository.addChange(install('1'), ANA);
+    await apply(a.setId, 1);
+    const open = await repository.addChange(install('2'), BIA);
+
+    await expect(
+      repository.createUndoSet({
+        undoOf: [a.setId, open.setId],
+        appliedKeys: keys,
+        operationId: 5,
+      }),
+    ).rejects.toMatchObject({ code: 'NOTHING_TO_UNDO' });
+
+    expect((await setRows()).map((row) => row.status)).toEqual(['applied', 'pending']);
+    expect((await changeRow(a.changeId))?.status).toBe('applied');
+  });
+});

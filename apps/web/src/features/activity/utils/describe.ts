@@ -123,6 +123,20 @@ const DESCRIBERS: Record<ActivityAction, (details: Details) => ActivityDescripti
     text: 'substituiu uma mudança pendente de outra pessoa',
     kind: 'mod',
   }),
+  'changes.undone': (details) => {
+    const keys = Array.isArray(details.keys)
+      ? details.keys.filter((key): key is string => typeof key === 'string')
+      : [];
+    const parts = [
+      keys.length > 0 ? `Linhas restauradas: ${keys.join(', ')}.` : undefined,
+      details.externalEdit === true ? 'O arquivo tinha sido editado fora do painel.' : undefined,
+    ].filter((part): part is string => part !== undefined);
+    return {
+      text: 'desfez as últimas mudanças do servidor',
+      kind: 'mod',
+      ...(parts.length > 0 && { detail: parts.join(' ') }),
+    };
+  },
   'changes.applied': () => ({ text: 'aplicou as mudanças pendentes', kind: 'mod' }),
   'backup.lock_recovered': () => ({
     text: 'liberou o bloqueio de um backup que ficou preso',

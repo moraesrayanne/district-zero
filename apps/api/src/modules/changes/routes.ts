@@ -1,8 +1,15 @@
-import { DiscardAllResponse, PendingChangesResponse } from '@dz/shared';
+import {
+  DiscardAllResponse,
+  PendingChangesResponse,
+  UndoBody,
+  UndoPreviewResponse,
+  UndoResponse,
+} from '@dz/shared';
 import { type FastifyRequest } from 'fastify';
 import { type FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { AppError } from '../../core/errors/app-error';
+import { type PasswordConfirmation } from '../auth';
 import { type ChangesService } from './service';
 
 const ChangeParams = z.object({ id: z.coerce.number().int().positive() });
@@ -18,8 +25,10 @@ function userOf(request: FastifyRequest) {
 // The ones that change state go through the CSRF protection of the app, like every other.
 export function createChangesRoutes({
   changes,
+  passwordConfirmation,
 }: {
-  changes: Pick<ChangesService, 'list' | 'discard' | 'discardAll'>;
+  changes: Pick<ChangesService, 'list' | 'discard' | 'discardAll' | 'undoPreview' | 'undo'>;
+  passwordConfirmation: Pick<PasswordConfirmation, 'requirePasswordConfirmation'>;
 }): FastifyPluginCallbackZod {
   return (app, _options, done) => {
     app.get(
@@ -40,6 +49,30 @@ export function createChangesRoutes({
       '/api/changes/discard-all',
       { schema: { response: { 200: DiscardAllResponse } } },
       async (request) => ({ discarded: await changes.discardAll(userOf(request)) }),
+    );
+
+    // What the screen of the failure shows before asking for the password: no password here.
+    app.get(
+      '/api/changes/undo',
+      { schema: { response: { 200: UndoPreviewResponse } } },
+      async (_request, reply) => {
+        void reply.header('cache-control', 'no-store');
+        return changes.undoPreview();
+      },
+    );
+
+    // The password is checked (and taken out of the body) before the handler, before anything else
+    // is looked at: a wrong one is INVALID_PASSWORD, never UNAUTHORIZED.
+    app.post(
+      '/api/changes/undo',
+      {
+        schema: { body: UndoBody, response: { 202: UndoResponse } },
+        preHandler: passwordConfirmation.requirePasswordConfirmation(),
+      },
+      async (request, reply) => {
+        const result = await changes.undo(userOf(request), request.ip);
+        return reply.code(202).send(result);
+      },
     );
     done();
   };

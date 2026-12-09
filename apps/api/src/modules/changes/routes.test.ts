@@ -1,13 +1,21 @@
-import { DiscardAllResponse, ErrorResponse, PendingChangesResponse } from '@dz/shared';
+import {
+  DiscardAllResponse,
+  ErrorResponse,
+  PendingChangesResponse,
+  UndoPreviewResponse,
+  UndoResponse,
+} from '@dz/shared';
 import { type ChangeIntent } from '@dz/shared';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../../app/http';
+import { createFakePasswordConfirmation } from '../auth';
 import { createSecurityFixture, type SecurityFixture } from '../../app/test-support';
 import { EventBus } from '../../platform/events';
 import { createCapturedLogger } from '../../platform/logger/capture';
 import { createChangesRepository, type ChangesRepository } from './repository';
 import { createChangesRoutes } from './routes';
-import { createChangesService } from './service';
+import { AppError } from '../../core/errors/app-error';
+import { createChangesService, type ChangesService } from './service';
 
 const install = (workshopId: string): ChangeIntent => ({
   type: 'mod.install',
@@ -39,13 +47,14 @@ beforeEach(async () => {
   const changes = createChangesService({
     repository,
     files: { readConfigFile: unused, snapshot: unused, replaceConfigFile: unused },
+    cycle: { lastReachedOn: () => Promise.resolve(null) },
     users: {
       usernamesOf: (ids) =>
         Promise.resolve(new Map(ids.map((id) => [id, id === ana ? 'ana' : 'bia']))),
     },
     controller: { getState: unused },
     supervisor: { state: () => ({}) as never },
-    executor: { runExclusive: unused },
+    executor: { runExclusive: unused, recover: unused },
     activity: {
       record: (input) => {
         recorded.push(input);
@@ -56,7 +65,9 @@ beforeEach(async () => {
     logger,
   });
   app = buildApp({
-    routes: [createChangesRoutes({ changes })],
+    routes: [
+      createChangesRoutes({ changes, passwordConfirmation: createFakePasswordConfirmation() }),
+    ],
     protection: fixture.protection,
   });
   cleanups.push(() => app.close());
@@ -193,5 +204,121 @@ describe('POST /api/changes/discard-all', () => {
     expect(
       (await send('POST', '/api/changes/discard-all', fixture.browserHeaders())).statusCode,
     ).toBe(401);
+  });
+});
+
+describe('undo', () => {
+  const PREVIEW = {
+    available: true,
+    keys: [{ file: 'serverIni', key: 'Mods' }],
+    changes: [
+      {
+        id: 1,
+        intent: install('100'),
+        author: { kind: 'user', id: 2, name: 'bia' },
+        appliedAt: '2026-12-09T12:00:00.000Z',
+      },
+    ],
+    pendingCount: 1,
+  };
+
+  function buildUndoApp() {
+    const undo = vi.fn<ChangesService['undo']>(() => Promise.resolve({ operationId: 9 }));
+    const undoPreview = vi.fn<ChangesService['undoPreview']>(() =>
+      Promise.resolve(PREVIEW as never),
+    );
+    const passwordConfirmation = createFakePasswordConfirmation('right-password');
+    const undoApp = buildApp({
+      routes: [
+        createChangesRoutes({
+          changes: { list: vi.fn(), discard: vi.fn(), discardAll: vi.fn(), undo, undoPreview },
+          passwordConfirmation,
+        }),
+      ],
+      protection: fixture.protection,
+    });
+    cleanups.push(() => undoApp.close());
+    const post = (payload: unknown, headers = fixture.browserHeaders(cookie)) =>
+      undoApp.inject({
+        method: 'POST',
+        url: '/api/changes/undo',
+        payload: payload as object,
+        headers,
+      });
+    return { undo, undoPreview, passwordConfirmation, post, undoApp };
+  }
+
+  it('answers 202 with the operation when the password is right, and the service never sees it', async () => {
+    const rig = buildUndoApp();
+
+    const response = await rig.post({ password: 'right-password' });
+
+    expect(response.statusCode).toBe(202);
+    expect(UndoResponse.parse(response.json())).toEqual({ operationId: 9 });
+    expect(rig.undo).toHaveBeenCalledExactlyOnceWith(
+      { kind: 'user', id: ana, name: 'ana' },
+      expect.any(String),
+    );
+    expect(JSON.stringify(rig.undo.mock.calls)).not.toContain('right-password');
+    expect(rig.passwordConfirmation.calls).toHaveLength(1);
+  });
+
+  it('answers 403 INVALID_PASSWORD, never 401, and does nothing', async () => {
+    const rig = buildUndoApp();
+
+    const response = await rig.post({ password: 'wrong' });
+
+    expect(response.statusCode).toBe(403);
+    expect(ErrorResponse.parse(response.json()).code).toBe('INVALID_PASSWORD');
+    expect(rig.undo).not.toHaveBeenCalled();
+  });
+
+  it('answers 400 without a password, and 401 without a session', async () => {
+    const rig = buildUndoApp();
+
+    expect((await rig.post({})).statusCode).toBe(400);
+    expect(
+      (await rig.post({ password: 'right-password' }, fixture.browserHeaders())).statusCode,
+    ).toBe(401);
+    expect(rig.undo).not.toHaveBeenCalled();
+  });
+
+  it('answers 403 without the CSRF headers', async () => {
+    const rig = buildUndoApp();
+
+    const response = await rig.post({ password: 'right-password' }, { cookie });
+
+    expect(response.statusCode).toBe(403);
+    expect(rig.undo).not.toHaveBeenCalled();
+  });
+
+  it.each(['INVALID_SERVER_STATE', 'NOTHING_TO_UNDO', 'SERVER_BUSY', 'BACKUP_RUNNING'] as const)(
+    'answers 409 %s',
+    async (code) => {
+      const rig = buildUndoApp();
+      rig.undo.mockRejectedValueOnce(new AppError(code));
+
+      const response = await rig.post({ password: 'right-password' });
+
+      expect(response.statusCode).toBe(409);
+      expect(ErrorResponse.parse(response.json()).code).toBe(code);
+    },
+  );
+
+  it('answers the preview of GET without a password, and 401 without a session', async () => {
+    const rig = buildUndoApp();
+
+    const response = await rig.undoApp.inject({
+      method: 'GET',
+      url: '/api/changes/undo',
+      headers: { cookie },
+    });
+    const anonymous = await rig.undoApp.inject({ method: 'GET', url: '/api/changes/undo' });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(UndoPreviewResponse.parse(response.json())).toEqual(PREVIEW);
+    expect(rig.passwordConfirmation.calls).toEqual([]);
+    expect(anonymous.statusCode).toBe(401);
   });
 });

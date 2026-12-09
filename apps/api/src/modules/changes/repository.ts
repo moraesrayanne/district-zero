@@ -2,10 +2,11 @@ import {
   ChangeIntent,
   targetOf,
   type AppliedKey,
+  type ChangeSetKind,
   type ChangeSetStatus,
   type ChangeStatus,
 } from '@dz/shared';
-import { and, asc, eq, gte, inArray } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, inArray } from 'drizzle-orm';
 import { AppError } from '../../core/errors/app-error';
 import { type Clock } from '../../platform/clock';
 import { type Db } from '../../platform/db';
@@ -21,6 +22,15 @@ export interface OpenSet {
   appliedKeys: AppliedKey[] | null;
   // The operation that is applying it (or applied it).
   operationId: number | null;
+}
+
+// A set that was applied, with its changes, to tell what an undo would take back.
+export interface AppliedSet {
+  id: number;
+  kind: ChangeSetKind;
+  appliedAt: Date;
+  appliedKeys: AppliedKey[];
+  changes: ChangeRecord[];
 }
 
 export interface ChangeRecord {
@@ -68,6 +78,16 @@ export interface ChangesRepository {
   markDiscarded(changeIds: readonly number[], userId: number): Promise<number>;
   // The changes applied from `time` on, oldest first.
   listAppliedSince(time: Date): Promise<ChangeRecord[]>;
+  // The sets still `applied` after `since` (all of them when null), oldest first.
+  listAppliedSets(since: Date | null): Promise<AppliedSet[]>;
+  // One transaction: the sets in `undoOf` become `rolled_back` (and their changes), and an `undo`
+  // set is born `applied` with the keys it restored. NOTHING_TO_UNDO if one of them is not
+  // `applied` any more, and then nothing changes. Returns the id of the undo set.
+  createUndoSet(input: {
+    undoOf: readonly number[];
+    appliedKeys: AppliedKey[];
+    operationId: number;
+  }): Promise<number>;
 }
 
 export interface ChangesRepositoryDeps {
@@ -287,6 +307,76 @@ export function createChangesRepository(
               .run();
           }
           return discarded.length;
+        }),
+      );
+    },
+
+    async listAppliedSets(since) {
+      const sets = await db
+        .select()
+        .from(changeSets)
+        .where(
+          and(
+            eq(changeSets.status, 'applied'),
+            since === null ? undefined : gt(changeSets.appliedAt, since),
+          ),
+        )
+        .orderBy(asc(changeSets.id));
+      if (sets.length === 0) return [];
+      const rows = await db
+        .select()
+        .from(changes)
+        .where(
+          and(
+            inArray(
+              changes.changeSetId,
+              sets.map((set) => set.id),
+            ),
+            eq(changes.status, 'applied'),
+          ),
+        )
+        .orderBy(asc(changes.id));
+      return sets.map((set) => ({
+        id: set.id,
+        kind: set.kind,
+        appliedAt: set.appliedAt ?? set.createdAt,
+        appliedKeys: set.appliedKeys ?? [],
+        changes: rows.filter((row) => row.changeSetId === set.id).map(toRecord),
+      }));
+    },
+
+    createUndoSet({ undoOf, appliedKeys, operationId }) {
+      return attempt(() =>
+        db.transaction((tx) => {
+          const now = clock.now();
+          const rolledBack = tx
+            .update(changeSets)
+            .set({ status: 'rolled_back' })
+            .where(and(inArray(changeSets.id, [...undoOf]), eq(changeSets.status, 'applied')))
+            .returning({ id: changeSets.id })
+            .all();
+          if (rolledBack.length !== new Set(undoOf).size) {
+            throw new AppError('NOTHING_TO_UNDO', 'The changes were already taken back');
+          }
+          tx.update(changes)
+            .set({ status: 'rolled_back' })
+            .where(and(inArray(changes.changeSetId, [...undoOf]), eq(changes.status, 'applied')))
+            .run();
+          const row = tx
+            .insert(changeSets)
+            .values({
+              status: 'applied',
+              kind: 'undo',
+              undoOf: [...undoOf],
+              operationId,
+              appliedKeys,
+              createdAt: now,
+              appliedAt: now,
+            })
+            .returning({ id: changeSets.id })
+            .all()[0];
+          if (!row) throw new Error('the undo set was not saved');
+          return row.id;
         }),
       );
     },

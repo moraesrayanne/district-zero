@@ -25,6 +25,7 @@ export const ACTIVITY_ACTIONS = [
   'changes.applied',
   'changes.discarded',
   'changes.replaced',
+  'changes.undone',
   'backup.lock_recovered',
   'user.created',
   'user.reset',
