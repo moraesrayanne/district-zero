@@ -1,4 +1,5 @@
 export { createChangesHooks } from './hooks';
+export { createChangesRoutes } from './routes';
 export {
   createChangesService,
   type ApplyOptions,

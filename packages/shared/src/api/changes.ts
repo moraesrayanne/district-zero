@@ -56,8 +56,10 @@ export const UndoResponse = z.strictObject({ operationId: z.number().int().posit
 export type UndoResponse = z.infer<typeof UndoResponse>;
 
 // What the endpoints of the mods answer: written now (the server was off) or waiting.
+// `discarded`: it took back a pending change of the same person instead of adding one (a removal
+// of what an install of theirs was still waiting to put there); `changeId` is the discarded one.
 export const SubmitResult = z.strictObject({
-  result: z.enum(['applied', 'pending']),
+  result: z.enum(['applied', 'pending', 'discarded']),
   changeId: z.number().int().positive(),
   warnings: z.array(ChangeWarning),
 });

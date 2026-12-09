@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Author } from './author';
 
 // The state of a change set. At most one set is open (`pending` or `applying`) at a time.
 export const CHANGE_SET_STATUSES = [
@@ -108,5 +109,7 @@ export const ChangeWarning = z.discriminatedUnion('code', [
     dependsOn: z.string(),
   }),
   z.strictObject({ code: z.literal('BASE_MAP_MISSING') }),
+  // Someone else already has pending changes: they go with this one at the next cycle.
+  z.strictObject({ code: z.literal('OTHER_USER_PENDING'), authors: z.array(Author).min(1) }),
 ]);
 export type ChangeWarning = z.infer<typeof ChangeWarning>;

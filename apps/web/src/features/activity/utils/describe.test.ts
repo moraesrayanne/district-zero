@@ -36,6 +36,16 @@ describe('describeActivity', () => {
     expect(describeActivity('changes.created', { title: 7 }).text).toBe(
       'deixou uma mudança pendente',
     );
+    expect(describeActivity('changes.discarded', { count: 1 }).text).toBe(
+      'descartou uma mudança pendente',
+    );
+    expect(describeActivity('changes.discarded', { count: 3 }).text).toBe(
+      'descartou 3 mudanças pendentes',
+    );
+    expect(describeActivity('changes.replaced', {})).toEqual({
+      text: 'substituiu uma mudança pendente de outra pessoa',
+      kind: 'mod',
+    });
     expect(describeActivity('changes.applied', {})).toEqual({
       text: 'aplicou as mudanças pendentes',
       kind: 'mod',
