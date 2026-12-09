@@ -11,6 +11,8 @@ import {
 import {
   createAuth,
   createAuthRoutes,
+  createPasswordConfirmation,
+  type PasswordConfirmation,
   createFirstAccess,
   createLogin,
   createSessions,
@@ -62,6 +64,7 @@ export interface ModuleDeps {
   sessions: SessionsService;
   login: LoginService;
   firstAccess: FirstAccessService;
+  passwordConfirmation: PasswordConfirmation;
   controller: ControllerPort;
   writeGuard: WriteGuard;
   supervisor: Supervisor;
@@ -106,6 +109,12 @@ export async function createApp(config: Config) {
   const ipRetention = createIpRetention(database.db, { sessions, clock, logger });
   const login = createLogin(database.db, { auth, sessions, hasher, clock, activity, logger });
   const firstAccess = createFirstAccess(database.db, { auth, sessions, hasher, clock, activity });
+  const passwordConfirmation = createPasswordConfirmation(database.db, {
+    hasher,
+    sessions,
+    clock,
+    activity,
+  });
   const controller = await createControllerAdapter(config, { logger, clock });
   // A failure does not stop the start (the panel must open to show the problem): it only blocks
   // the writes, until the API restarts.
@@ -183,6 +192,7 @@ export async function createApp(config: Config) {
         sessions,
         login,
         firstAccess,
+        passwordConfirmation,
         controller: controller.port,
         writeGuard,
         supervisor,

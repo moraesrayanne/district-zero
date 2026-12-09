@@ -6,6 +6,11 @@ import {
   type FirstAccessServiceDeps,
 } from './first-access-service';
 import { createLoginService, type LoginService, type LoginServiceDeps } from './login-service';
+import {
+  createPasswordConfirmation as buildPasswordConfirmation,
+  type PasswordConfirmation,
+  type PasswordConfirmationDeps,
+} from './password-confirmation';
 import { createAuthService, type AuthService, type AuthServiceDeps } from './service';
 import { createSessionRepository } from './session-repository';
 import { createSessionsService, type SessionsDeps, type SessionsService } from './sessions';
@@ -20,6 +25,11 @@ export {
 } from './errors';
 export type { FirstAccessService } from './first-access-service';
 export type { LoginService } from './login-service';
+export {
+  createFakePasswordConfirmation,
+  type FakePasswordConfirmation,
+  type PasswordConfirmation,
+} from './password-confirmation';
 export type { PasswordHasher, SecretCipher } from './ports';
 export { createAuthRoutes } from './routes';
 export type {
@@ -62,4 +72,12 @@ export function createFirstAccess(
   deps: Omit<FirstAccessServiceDeps, 'repository'>,
 ): FirstAccessService {
   return createFirstAccessService({ ...deps, repository: createUserRepository(db) });
+}
+
+// The password asked again on a sensitive action (AUT-07), for the modules that have one.
+export function createPasswordConfirmation(
+  db: Db,
+  deps: Omit<PasswordConfirmationDeps, 'repository'>,
+): PasswordConfirmation {
+  return buildPasswordConfirmation({ ...deps, repository: createUserRepository(db) });
 }
