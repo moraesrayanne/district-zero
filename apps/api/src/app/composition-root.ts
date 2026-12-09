@@ -3,6 +3,7 @@ import { createWriteGuard, type WriteGuard } from '../core/write-guard';
 import {
   createActivity,
   createActivityRoutes,
+  createIpRetention,
   createTimeline,
   type ActivityService,
   type ActivityTimeline,
@@ -102,6 +103,7 @@ export async function createApp(config: Config) {
     cipher: createSecretCipher(config.totpKey),
   });
   const timeline = createTimeline(database.db, { users: auth, logger });
+  const ipRetention = createIpRetention(database.db, { sessions, clock, logger });
   const login = createLogin(database.db, { auth, sessions, hasher, clock, activity, logger });
   const firstAccess = createFirstAccess(database.db, { auth, sessions, hasher, clock, activity });
   const controller = await createControllerAdapter(config, { logger, clock });
@@ -203,8 +205,10 @@ export async function createApp(config: Config) {
     await supervisor.start();
     await players.start();
     await metrics.start();
+    await ipRetention.start();
   });
   app.addHook('onClose', () => {
+    ipRetention.stop();
     metrics.stop();
     players.stop();
     executor.stop();

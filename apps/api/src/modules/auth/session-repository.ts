@@ -53,6 +53,8 @@ export interface SessionRepository {
   // The rows with these ids that are not revoked, in one query.
   findOpenByIds(ids: readonly number[]): Promise<SessionRow[]>;
   deleteStale(cutoffs: StaleCutoffs): Promise<number>;
+  // Wipes the IP of the sessions created before `cutoff`. Returns how many rows lost an IP.
+  clearIpsCreatedBefore(cutoff: Date): Promise<number>;
   mustChangePassword(userId: number): Promise<boolean>;
 }
 
@@ -163,6 +165,15 @@ export function createSessionRepository(db: Db): SessionRepository {
         ),
       );
       const rows = await db.delete(sessions).where(stale).returning({ id: sessions.id });
+      return rows.length;
+    },
+
+    async clearIpsCreatedBefore(cutoff) {
+      const rows = await db
+        .update(sessions)
+        .set({ ip: null })
+        .where(and(isNotNull(sessions.ip), lt(sessions.createdAt, cutoff)))
+        .returning({ id: sessions.id });
       return rows.length;
     },
 
