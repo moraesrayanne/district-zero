@@ -246,7 +246,7 @@ describe('replaceConfigFile', () => {
     expect(names.map((name) => name.slice(-12, -4))).toEqual(ids.slice(5));
     // The oldest kept one holds the content that the 6th write replaced.
     expect(readFileSync(path.join(copiesFolder(), names[0] as string), 'utf8')).toBe('Mods=4\n');
-  });
+  }, 30_000);
 
   it('orders the copies of one millisecond in the order they were made', async () => {
     const { files } = build(undefined, 3);

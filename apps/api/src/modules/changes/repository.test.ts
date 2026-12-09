@@ -1,0 +1,397 @@
+import type { AppliedKey, ChangeIntent } from '@dz/shared';
+import { eq } from 'drizzle-orm';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppError } from '../../core/errors/app-error';
+import { createFakeClock } from '../../platform/clock';
+import { createTestDatabase, type TestDatabase } from '../../platform/db/test-database';
+import { createChangesRepository, type ChangesRepository } from './index';
+import { changes, changeSets } from './schema';
+
+const NOW = new Date('2026-12-09T12:00:00.000Z');
+const ANA = 2;
+const BIA = 3;
+
+const install = (workshopId = '1111111111'): ChangeIntent => ({
+  type: 'mod.install',
+  workshopId,
+  title: 'Example mod',
+  modIds: [`mod${workshopId}`],
+  maps: [],
+  requires: [],
+});
+
+const keys: AppliedKey[] = [
+  { file: 'serverIni', key: 'Mods', previous: 'a', applied: 'a;b' },
+  { file: 'serverIni', key: 'WorkshopItems', previous: '1', applied: '1;2' },
+];
+
+let database: TestDatabase;
+let repository: ChangesRepository;
+const clock = createFakeClock(NOW);
+const logger = { error: vi.fn() };
+
+beforeEach(() => {
+  database = createTestDatabase();
+  clock.set(NOW);
+  logger.error.mockClear();
+  repository = createChangesRepository(database.db, { clock, logger });
+});
+
+afterEach(() => {
+  database.cleanup();
+});
+
+const setRows = () => database.db.select().from(changeSets);
+const changeRow = (id: number) =>
+  database.db
+    .select()
+    .from(changes)
+    .where(eq(changes.id, id))
+    .then((rows) => rows[0]);
+
+async function apply(setId: number, operationId = 9) {
+  await repository.markApplying(setId, keys);
+  return repository.markApplied(setId, operationId);
+}
+
+describe('addChange', () => {
+  it('creates the open set when there is none, and puts the change in it', async () => {
+    expect(await repository.getOpenSet()).toBeNull();
+
+    const { changeId, setId } = await repository.addChange(install(), ANA);
+
+    const open = await repository.getOpenSet();
+    expect(open).toEqual({ id: setId, status: 'pending', createdAt: NOW, appliedKeys: null });
+    expect(await changeRow(changeId)).toMatchObject({
+      changeSetId: setId,
+      intent: 'mod.install',
+      target: 'mod:1111111111',
+      authorUserId: ANA,
+      status: 'pending',
+      createdAt: NOW,
+      resolvedAt: null,
+      resolvedByUserId: null,
+      replacedBy: null,
+    });
+    expect(await setRows()).toHaveLength(1);
+  });
+
+  it('uses the same set for the next changes, whoever makes them', async () => {
+    const first = await repository.addChange(install('1'), ANA);
+    const second = await repository.addChange(install('2'), BIA);
+
+    expect(second.setId).toBe(first.setId);
+    expect(second.changeId).not.toBe(first.changeId);
+    expect(await setRows()).toHaveLength(1);
+  });
+
+  it('keeps the intent as the schema reads it back', async () => {
+    const intent = { ...install(), maps: ['Muldraugh, KY'], requires: ['baseMod'] };
+    await repository.addChange(intent, ANA);
+
+    const [pending] = await repository.listPending();
+
+    expect(pending?.intent).toEqual(intent);
+  });
+
+  it('refuses an intent that would break the file, and saves nothing', async () => {
+    const bad: ChangeIntent = { ...install(), modIds: ['bad;Password=x'] };
+
+    await expect(repository.addChange(bad, ANA)).rejects.toThrow();
+
+    expect(await setRows()).toEqual([]);
+    expect(await database.db.select().from(changes)).toEqual([]);
+  });
+
+  it('does not take changes while the set is being applied', async () => {
+    const { setId } = await repository.addChange(install(), ANA);
+    await repository.markApplying(setId, keys);
+
+    const error = await repository.addChange(install('2'), BIA).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(AppError);
+    expect((error as AppError).code).toBe('CONFLICT');
+    expect(await database.db.select().from(changes)).toHaveLength(1);
+  });
+
+  it('creates a new set once the last one is applied', async () => {
+    const first = await repository.addChange(install(), ANA);
+    await apply(first.setId);
+
+    const second = await repository.addChange(install('2'), ANA);
+
+    expect(second.setId).not.toBe(first.setId);
+    expect(await setRows()).toHaveLength(2);
+  });
+});
+
+describe('only one open set', () => {
+  const insertSet = (status: 'pending' | 'applying' | 'applied') =>
+    database.db.insert(changeSets).values({ status, kind: 'normal', createdAt: NOW });
+
+  it('refuses a second pending set', async () => {
+    await insertSet('pending');
+
+    await expect(insertSet('pending')).rejects.toThrow();
+    expect(await setRows()).toHaveLength(1);
+  });
+
+  it('refuses a pending set next to an applying one', async () => {
+    await insertSet('applying');
+
+    await expect(insertSet('pending')).rejects.toThrow();
+    await expect(insertSet('applying')).rejects.toThrow();
+  });
+
+  it('takes as many closed sets as there are', async () => {
+    await insertSet('pending');
+    await insertSet('applied');
+    await insertSet('applied');
+
+    expect(await setRows()).toHaveLength(3);
+  });
+});
+
+describe('listPending', () => {
+  it('lists the pending changes of the open set, oldest first', async () => {
+    const a = await repository.addChange(install('1'), ANA);
+    const b = await repository.addChange(install('2'), BIA);
+
+    expect((await repository.listPending()).map((change) => change.id)).toEqual([
+      a.changeId,
+      b.changeId,
+    ]);
+  });
+
+  it('leaves out what was discarded or applied', async () => {
+    const a = await repository.addChange(install('1'), ANA);
+    await repository.addChange(install('2'), BIA);
+    await repository.markDiscarded([a.changeId], ANA);
+
+    expect((await repository.listPending()).map((change) => change.intent.workshopId)).toEqual([
+      '2',
+    ]);
+
+    const open = await repository.getOpenSet();
+    await apply(open?.id ?? 0);
+    expect(await repository.listPending()).toEqual([]);
+  });
+
+  it('still lists them while the set is being applied', async () => {
+    const { setId } = await repository.addChange(install(), ANA);
+    await repository.markApplying(setId, keys);
+
+    expect(await repository.listPending()).toHaveLength(1);
+  });
+
+  it('logs the id, never the content, and fails when a stored change does not match the schema', async () => {
+    const { changeId } = await repository.addChange(install(), ANA);
+    database.db
+      .update(changes)
+      .set({ data: { type: 'mod.install', workshopId: 'not-a-number' } as never })
+      .where(eq(changes.id, changeId))
+      .run();
+
+    await expect(repository.listPending()).rejects.toThrow(/does not match/);
+
+    expect(logger.error).toHaveBeenCalledWith(
+      { changeId },
+      'a stored change does not match its schema',
+    );
+    expect(JSON.stringify(logger.error.mock.calls)).not.toContain('not-a-number');
+  });
+});
+
+describe('markApplying', () => {
+  it('moves a pending set to applying, with the keys it will change', async () => {
+    const { setId } = await repository.addChange(install(), ANA);
+
+    expect(await repository.markApplying(setId, keys)).toBe(true);
+
+    expect(await repository.getOpenSet()).toMatchObject({
+      id: setId,
+      status: 'applying',
+      appliedKeys: keys,
+    });
+  });
+
+  it('does not do it twice, nor for a set that is not pending', async () => {
+    const { setId } = await repository.addChange(install(), ANA);
+    await repository.markApplying(setId, keys);
+
+    expect(await repository.markApplying(setId, [])).toBe(false);
+    expect((await repository.getOpenSet())?.appliedKeys).toEqual(keys);
+    expect(await repository.markApplying(999, keys)).toBe(false);
+  });
+});
+
+describe('markApplied', () => {
+  it('closes the set with the operation and the time, and applies its pending changes', async () => {
+    const a = await repository.addChange(install('1'), ANA);
+    const b = await repository.addChange(install('2'), BIA);
+    await repository.markApplying(a.setId, keys);
+    clock.advance(60_000);
+
+    expect(await repository.markApplied(a.setId, 7)).toBe(true);
+
+    const [set] = await setRows();
+    expect(set).toMatchObject({
+      status: 'applied',
+      operationId: 7,
+      appliedAt: new Date(NOW.getTime() + 60_000),
+      appliedKeys: keys,
+    });
+    for (const id of [a.changeId, b.changeId]) {
+      expect(await changeRow(id)).toMatchObject({
+        status: 'applied',
+        resolvedAt: new Date(NOW.getTime() + 60_000),
+        resolvedByUserId: null,
+      });
+    }
+    expect(await repository.getOpenSet()).toBeNull();
+  });
+
+  it('only closes a set that is being applied', async () => {
+    const { setId, changeId } = await repository.addChange(install(), ANA);
+
+    expect(await repository.markApplied(setId, 7)).toBe(false);
+
+    expect((await repository.getOpenSet())?.status).toBe('pending');
+    expect((await changeRow(changeId))?.status).toBe('pending');
+    await apply(setId);
+    expect(await repository.markApplied(setId, 8)).toBe(false);
+    expect((await setRows())[0]?.operationId).toBe(9);
+  });
+
+  it('leaves a discarded change as it was', async () => {
+    const a = await repository.addChange(install('1'), ANA);
+    const b = await repository.addChange(install('2'), ANA);
+    await repository.markDiscarded([a.changeId], BIA);
+
+    await apply(a.setId);
+
+    expect((await changeRow(a.changeId))?.status).toBe('discarded');
+    expect((await changeRow(b.changeId))?.status).toBe('applied');
+  });
+});
+
+describe('markDiscarded', () => {
+  it('discards a pending change, with who and when', async () => {
+    const a = await repository.addChange(install('1'), ANA);
+    await repository.addChange(install('2'), ANA);
+    clock.advance(5000);
+
+    expect(await repository.markDiscarded([a.changeId], BIA)).toBe(1);
+
+    expect(await changeRow(a.changeId)).toMatchObject({
+      status: 'discarded',
+      resolvedAt: new Date(NOW.getTime() + 5000),
+      resolvedByUserId: BIA,
+    });
+    expect((await repository.getOpenSet())?.status).toBe('pending');
+  });
+
+  it('discards nothing, and says 0, for one that was already applied', async () => {
+    const { setId, changeId } = await repository.addChange(install(), ANA);
+    await apply(setId);
+    const before = await changeRow(changeId);
+
+    expect(await repository.markDiscarded([changeId], BIA)).toBe(0);
+
+    expect(await changeRow(changeId)).toEqual(before);
+  });
+
+  it('discards nothing while the set is being applied', async () => {
+    const { setId, changeId } = await repository.addChange(install(), ANA);
+    await repository.markApplying(setId, keys);
+
+    expect(await repository.markDiscarded([changeId], BIA)).toBe(0);
+
+    expect((await changeRow(changeId))?.status).toBe('pending');
+  });
+
+  it('does it once: the second call finds nothing pending', async () => {
+    const { changeId } = await repository.addChange(install(), ANA);
+
+    expect(await repository.markDiscarded([changeId], ANA)).toBe(1);
+    expect(await repository.markDiscarded([changeId], BIA)).toBe(0);
+    expect((await changeRow(changeId))?.resolvedByUserId).toBe(ANA);
+  });
+
+  it('counts only the ones it discarded among the ids it was given', async () => {
+    const a = await repository.addChange(install('1'), ANA);
+    const b = await repository.addChange(install('2'), ANA);
+    await repository.markDiscarded([a.changeId], ANA);
+
+    expect(await repository.markDiscarded([a.changeId, b.changeId, 999], BIA)).toBe(1);
+  });
+
+  it('does nothing for an empty list', async () => {
+    await repository.addChange(install(), ANA);
+
+    expect(await repository.markDiscarded([], ANA)).toBe(0);
+    expect(await repository.listPending()).toHaveLength(1);
+  });
+
+  it('discards the set when none of its changes is left, so the next change starts a new one', async () => {
+    const a = await repository.addChange(install('1'), ANA);
+    const b = await repository.addChange(install('2'), ANA);
+
+    expect(await repository.markDiscarded([a.changeId, b.changeId], ANA)).toBe(2);
+
+    expect(await repository.getOpenSet()).toBeNull();
+    expect((await setRows())[0]?.status).toBe('discarded');
+    const next = await repository.addChange(install('3'), ANA);
+    expect(next.setId).not.toBe(a.setId);
+  });
+});
+
+describe('listAppliedSince', () => {
+  it('lists what was applied from that moment on, oldest first', async () => {
+    const first = await repository.addChange(install('1'), ANA);
+    await apply(first.setId);
+    clock.advance(3_600_000);
+    const second = await repository.addChange(install('2'), BIA);
+    const third = await repository.addChange(install('3'), BIA);
+    await apply(second.setId);
+
+    const since = await repository.listAppliedSince(new Date(NOW.getTime() + 1000));
+
+    expect(since.map((change) => change.id)).toEqual([second.changeId, third.changeId]);
+    expect(since[0]).toMatchObject({ authorUserId: BIA, status: 'applied' });
+    expect((await repository.listAppliedSince(NOW)).map((change) => change.id)).toEqual([
+      first.changeId,
+      second.changeId,
+      third.changeId,
+    ]);
+  });
+
+  it('leaves out what is pending or discarded', async () => {
+    const a = await repository.addChange(install('1'), ANA);
+    const b = await repository.addChange(install('2'), ANA);
+    await repository.markDiscarded([b.changeId], ANA);
+
+    expect(await repository.listAppliedSince(NOW)).toEqual([]);
+
+    await apply(a.setId);
+    expect((await repository.listAppliedSince(NOW)).map((change) => change.id)).toEqual([
+      a.changeId,
+    ]);
+  });
+});
+
+describe('the tables', () => {
+  it('keep nothing but the three lists of the file in applied_keys', async () => {
+    const { setId } = await repository.addChange(install(), ANA);
+    await repository.markApplying(setId, keys);
+
+    const [set] = await setRows();
+
+    expect(Object.keys(set?.appliedKeys?.[0] ?? {}).sort()).toEqual([
+      'applied',
+      'file',
+      'key',
+      'previous',
+    ]);
+  });
+});

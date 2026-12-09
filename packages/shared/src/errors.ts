@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ServerOperation } from './api/server';
+import { Author } from './domain/author';
 import { OnlinePlayers } from './domain/players';
 import { SERVER_STATUSES } from './domain/server-status';
 
@@ -33,6 +34,11 @@ export const ERROR_CODES = [
   'FILE_CHANGED',
   'FILE_WRITE_FAILED',
   'INI_UNREADABLE',
+  'CHANGE_CONFLICT',
+  'CHANGE_NOT_PENDING',
+  'NOTHING_TO_UNDO',
+  'PENDING_CHANGES_INVALID',
+  'SERVER_INI_INVALID',
 ] as const;
 
 export const ErrorCode = z.enum(ERROR_CODES);
@@ -67,6 +73,14 @@ export type InvalidServerStateDetails = z.infer<typeof InvalidServerStateDetails
 // it in the confirmation and sends the request again with `confirmPlayersOnline: true`.
 export const PlayersOnlineDetails = z.strictObject({ players: OnlinePlayers });
 export type PlayersOnlineDetails = z.infer<typeof PlayersOnlineDetails>;
+
+// The `details` of CHANGE_CONFLICT: who already has a pending change on the same target, and
+// which one it is.
+export const ChangeConflictDetails = z.strictObject({
+  author: Author,
+  changeId: z.number().int().positive(),
+});
+export type ChangeConflictDetails = z.infer<typeof ChangeConflictDetails>;
 
 export const ErrorResponse = z.object({
   code: ErrorCode,
