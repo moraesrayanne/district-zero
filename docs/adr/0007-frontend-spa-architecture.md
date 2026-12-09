@@ -31,8 +31,9 @@ especificação de design.
   Workshop ficam na URL). O React Router é uma alternativa aceitável.
 - **Formulários**: React Hook Form + `zodResolver` com os esquemas de `@dz/shared`.
 - **Desempenho**: divisão de código por rota (Mundo, Mods, Atividade e os gráficos carregam sob
-  demanda); orçamento de tamanho do bundle da rota do Painel verificado no CI; uma biblioteca leve
-  de séries temporais (por exemplo, uPlot) em vez de uma biblioteca de gráficos genérica e pesada.
+  demanda); orçamento de tamanho do bundle da rota do Painel verificado no CI; uPlot, uma biblioteca
+  leve de séries temporais, em vez de uma biblioteca de gráficos genérica e pesada (confirmado no
+  spike da #79, seção "Gráficos" do [ADR-0011](0011-shadcn-ui-tailwind.md)).
 - **Componentes**: uma biblioteca sem estilo próprio e acessível, encapsulada em `shared/ui`.
   Decidido no [ADR-0011](0011-shadcn-ui-tailwind.md): shadcn/ui (Radix) + Tailwind, com os tokens
   do design.
