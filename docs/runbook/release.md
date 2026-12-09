@@ -6,7 +6,8 @@ conduzir a janela de validação. Quem segue este texto não precisa de outra fo
 Decisões de origem: [ADR-0010](../adr/0010-environments-and-simulation.md) (janela de validação),
 [ADR-0012](../adr/0012-branches-and-releases.md) (tags, candidato a release, volta atrás) e
 [ADR-0006](../adr/0006-minimal-docker-controller.md) (controller). A trava do backup tem o próprio
-documento: [backup-lock.md](backup-lock.md). A restauração do backup (issue #20, F0-17) fica num
+documento: [backup-lock.md](backup-lock.md), e o contrato com o `backup.sh` está em
+[backup-integration.md](backup-integration.md). A restauração do backup (issue #20, F0-17) fica num
 documento à parte.
 
 > [!WARNING]
@@ -256,9 +257,8 @@ sudo -u '#1000' sqlite3 <pasta-de-dados>/backups/dashboard-<tag>-<data>.db 'PRAG
   "sim").
 
 > [!NOTE]
-> A issue #102 (E9-01) pode decidir por um comando da CLI da API no lugar do `sqlite3` (o
-> `db-backup`). Esse comando ainda não existe. Se a #102 o criar, troque os comandos acima por ele
-> neste documento e no modelo do PR de release.
+> A issue #102 (E9-01) escolheu o `sqlite3` no host, como acima, também para a cópia do `backup.sh`
+> (veja [backup-integration.md](backup-integration.md)). O comando `db-backup` da CLI não foi criado.
 
 **Plano B** (a API não está no ar ou o comando falhou): pare a API e copie os três arquivos
 **juntos**. Copiar só o `dashboard.db` com a API rodando pode gerar uma cópia corrompida.
