@@ -6,6 +6,7 @@ import {
   MetricSample,
   MetricsHistoryResponse,
   OnlinePlayers,
+  PendingChange,
   PowerOperationResponse,
   ServerState,
   SessionInfo,
@@ -193,3 +194,23 @@ export function makeActivityPage(
 ) {
   return ActivityPage.parse({ items, nextCursor });
 }
+
+let nextChangeId = 1;
+
+// A pending install of an invented mod, by a person, saved now; `id` counts up by itself.
+export const makePendingChange = defineFactory(PendingChange, (): z.input<typeof PendingChange> => {
+  const id = nextChangeId++;
+  return {
+    id,
+    intent: {
+      type: 'mod.install',
+      workshopId: String(1000000000 + id),
+      title: 'Mod de exemplo',
+      modIds: [`SampleMod${id}`],
+      maps: [],
+      requires: [],
+    },
+    author: { kind: 'user', id: 1, name: 'ana' },
+    createdAt: new Date().toISOString(),
+  };
+});

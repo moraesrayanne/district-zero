@@ -2,6 +2,7 @@ import type { DzEvent, DzEventType } from '@dz/shared/events';
 import type { QueryClient } from '@tanstack/react-query';
 
 import { invalidateActivity } from '@/features/activity';
+import { invalidateChanges } from '@/features/changes';
 import {
   applyMetricsSample,
   applyPlayers,
@@ -30,7 +31,7 @@ export const serverEventHandlers: ServerEventHandlers = {
   'metrics.sample': applyMetricsSample,
   // Only the count changed: the list of pending changes is read again.
   changes: (_data, queryClient) => {
-    void queryClient.invalidateQueries({ queryKey: ['changes'] });
+    void invalidateChanges(queryClient);
   },
 };
 
