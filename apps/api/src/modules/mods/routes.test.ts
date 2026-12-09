@@ -1,5 +1,7 @@
 import {
   ErrorResponse,
+  InstallCheckResponse,
+  InstallModResponse,
   InstalledModsResponse,
   WorkshopItemDetails,
   WorkshopSearchResult,
@@ -97,6 +99,111 @@ describe('GET /api/mods', () => {
 
   it('refuses a query it does not know', async () => {
     expect((await get('/api/mods?path=/etc')).statusCode).toBe(400);
+  });
+});
+
+describe('POST /api/mods', () => {
+  const submitted: unknown[] = [];
+  const install = (body: unknown, headers = fixture.browserHeaders(cookie)) =>
+    app.inject({ method: 'POST', url: '/api/mods', headers, payload: body as object });
+  const valid = { workshopId: '1000000002', modIds: ['ExampleLib'], mapFolders: [] };
+
+  beforeEach(async () => {
+    submitted.length = 0;
+    await app.close();
+    open(FAKE_STEAM_KEY, {
+      changes: {
+        ...noInstalledSources.changes,
+        submit: (intent) => {
+          submitted.push(intent);
+          return Promise.resolve({ result: 'pending', changeId: 5, warnings: [] });
+        },
+      },
+    });
+  });
+
+  it('creates the intent and answers what the changes answered, plus the missing items', async () => {
+    const response = await install(valid);
+
+    expect(response.statusCode).toBe(200);
+    expect(InstallModResponse.parse(response.json())).toEqual({
+      result: 'pending',
+      changeId: 5,
+      warnings: [],
+      missingDependencies: [],
+    });
+    expect(submitted).toEqual([
+      {
+        type: 'mod.install',
+        workshopId: '1000000002',
+        title: 'Example Library',
+        modIds: ['ExampleLib'],
+        maps: [],
+        requires: [],
+      },
+    ]);
+  });
+
+  it.each([
+    ['a Mod ID with a semicolon', { ...valid, modIds: ['a;b'] }],
+    ['a Mod ID with a line break', { ...valid, modIds: ['a\nb'] }],
+    ['no Mod ID', { ...valid, modIds: [] }],
+    ['a Workshop ID that is not digits', { ...valid, workshopId: '12ab' }],
+    ['a field it does not know', { ...valid, path: '/etc' }],
+  ])('refuses %s with VALIDATION_ERROR, creating nothing', async (_name, body) => {
+    const response = await install(body);
+
+    expect(response.statusCode).toBe(400);
+    expect(ErrorResponse.parse(response.json()).code).toBe('VALIDATION_ERROR');
+    expect(submitted).toEqual([]);
+    expect(calls).toEqual([]);
+  });
+
+  it('answers 409 MISSING_DEPENDENCIES with the list in the details', async () => {
+    const response = await install({
+      ...valid,
+      workshopId: '1000000001',
+      modIds: ['ExampleVehicles'],
+    });
+
+    expect(response.statusCode).toBe(409);
+    expect(ErrorResponse.parse(response.json())).toMatchObject({
+      code: 'MISSING_DEPENDENCIES',
+      details: { items: [{ workshopId: '1000000002' }, { workshopId: '1000000009' }] },
+    });
+  });
+
+  it('answers 401 without a session and 403 without the CSRF headers', async () => {
+    expect((await install(valid, fixture.browserHeaders())).statusCode).toBe(401);
+    expect((await install(valid, { cookie })).statusCode).toBe(403);
+    expect(submitted).toEqual([]);
+  });
+});
+
+describe('GET /api/mods/workshop/:workshopId/install-check', () => {
+  it('answers what would happen, in the contract, and creates nothing', async () => {
+    const response = await get('/api/mods/workshop/1000000001/install-check');
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(InstallCheckResponse.parse(response.json())).toMatchObject({
+      alreadyInstalled: false,
+      outcome: 'apply_now',
+      otherUsersPending: [],
+      missingDependencies: [{ workshopId: '1000000002' }, { workshopId: '1000000009' }],
+    });
+  });
+
+  it('answers 404 with the reason for a collection, and 400 for a bad id', async () => {
+    const collection = await get('/api/mods/workshop/1000000004/install-check');
+    const bad = await get('/api/mods/workshop/12ab/install-check');
+
+    expect(collection.statusCode).toBe(404);
+    expect(bad.statusCode).toBe(400);
+  });
+
+  it('answers 401 without a session', async () => {
+    expect((await get('/api/mods/workshop/1000000002/install-check', {})).statusCode).toBe(401);
   });
 });
 

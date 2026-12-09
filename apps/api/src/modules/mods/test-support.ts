@@ -8,5 +8,10 @@ export const noInstalledSources: {
 } = {
   ini: { read: () => Promise.resolve('Mods=\nWorkshopItems=\nMap=\n') },
   workshopFiles: { readItem: () => Promise.resolve(null) },
-  changes: { pending: () => Promise.resolve([]), installsOf: () => Promise.resolve(new Map()) },
+  changes: {
+    pending: () => Promise.resolve([]),
+    installsOf: () => Promise.resolve(new Map()),
+    submit: () => Promise.reject(new Error('no changes in this test')),
+    serverIsOff: () => true,
+  },
 };

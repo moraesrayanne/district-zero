@@ -1,5 +1,7 @@
 import { z } from 'zod';
-import { WorkshopId } from '../domain/changes';
+import { Author } from '../domain/author';
+import { MapFolder, ModId, WorkshopId } from '../domain/changes';
+import { SubmitResult } from './changes';
 
 // The Workshop of the game as the panel sees it. Nothing here is the JSON of the Steam: the API
 // reads it and answers in this smaller shape (the Workshop IDs stay text: they pass the safe
@@ -128,3 +130,69 @@ export const InstalledModsResponse = z.strictObject({
   warnings: z.array(ModWarning),
 });
 export type InstalledModsResponse = z.infer<typeof InstalledModsResponse>;
+
+// Installing: POST /api/mods
+
+export const MAX_INSTALL_MOD_IDS = 20;
+export const MAX_INSTALL_MAP_FOLDERS = 10;
+const MAX_ITEM_LENGTH = 100;
+
+// The same rule as the file (domain/changes), shorter, and a `,` is not accepted in a Mod ID: it is
+// the separator of `require=`. A map folder may have one ("Muldraugh, KY").
+const InstallModId = ModId.max(MAX_ITEM_LENGTH).refine(
+  (value) => !value.includes(','),
+  'contains a comma',
+);
+const InstallMapFolder = MapFolder.max(MAX_ITEM_LENGTH);
+
+const noRepeats = (items: readonly string[]) => new Set(items).size === items.length;
+
+export const InstallModRequest = z.strictObject({
+  workshopId: WorkshopId,
+  // What the person confirmed, in the order they want in Mods=.
+  modIds: z
+    .array(InstallModId)
+    .min(1)
+    .max(MAX_INSTALL_MOD_IDS)
+    .refine(noRepeats, 'repeated Mod ID'),
+  mapFolders: z
+    .array(InstallMapFolder)
+    .max(MAX_INSTALL_MAP_FOLDERS)
+    .refine(noRepeats, 'repeated map folder'),
+  // The person saw that required items are missing and wants to install anyway.
+  acknowledgeMissingDependencies: z.boolean().default(false),
+  // Takes the place of the pending change of another person on the same item.
+  replace: z.boolean().optional(),
+});
+export type InstallModRequest = z.input<typeof InstallModRequest>;
+
+// `result` says whether it was written now or waits; the required items that are not installed
+// come back too, so the screen can list them.
+export const InstallModResponse = SubmitResult.extend({
+  missingDependencies: z.array(RequiredItem),
+});
+export type InstallModResponse = z.infer<typeof InstallModResponse>;
+
+// GET /api/mods/workshop/:workshopId/install-check: what the window of installation tells before
+// asking for the confirmation. Creates nothing.
+export const INSTALL_OUTCOMES = ['apply_now', 'pending'] as const;
+export const InstallCheckResponse = z.strictObject({
+  // In the file or with an install that waits: POST would answer MOD_ALREADY_INSTALLED.
+  alreadyInstalled: z.boolean(),
+  missingDependencies: z.array(RequiredItem),
+  // `apply_now`: the server is off and the file is written in the same request.
+  outcome: z.enum(INSTALL_OUTCOMES),
+  // The people, other than you, who have changes waiting: they go with this one at the next start.
+  otherUsersPending: z.array(Author),
+});
+export type InstallCheckResponse = z.infer<typeof InstallCheckResponse>;
+
+// The `details` of MOD_ALREADY_INSTALLED and MISSING_DEPENDENCIES.
+export const ModAlreadyInstalledDetails = z.strictObject({
+  // A removal of the item waits: discarding it is how the intent is undone.
+  pendingRemoval: z.boolean(),
+  pendingInstall: z.boolean(),
+});
+export type ModAlreadyInstalledDetails = z.infer<typeof ModAlreadyInstalledDetails>;
+export const MissingDependenciesDetails = z.strictObject({ items: z.array(RequiredItem) });
+export type MissingDependenciesDetails = z.infer<typeof MissingDependenciesDetails>;

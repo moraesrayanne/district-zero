@@ -208,8 +208,10 @@ export async function createApp(config: Config) {
     ini: { read: async () => (await files.readConfigFile('serverIni')).text },
     workshopFiles: createWorkshopFiles({ dir: config.dirs.workshop, logger }),
     changes: {
-      pending: async () => (await changes.list()).map((change) => change.intent),
+      pending: () => changes.list(),
       installsOf: (workshopIds) => changes.installsOf(workshopIds),
+      submit: (intent, actor, ip, options) => changes.submit(intent, actor, ip, options),
+      serverIsOff: () => supervisor.state().status === 'off',
     },
   });
 
