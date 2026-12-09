@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 import { cn } from '@/shared/utils/cn';
 
+import { DASHBOARD_MOCK } from '../config';
 import { formatPlayTime, isLive, type PanelLayout } from '../format';
 import type { DashboardSnapshot } from '../types';
 
@@ -44,7 +45,8 @@ export function PlayersCard({ snapshot, layout, footer }: PlayersCardProps) {
   const players = isLive(snapshot.status) ? snapshot.players : [];
   const count = (
     <span className="font-mono text-text">
-      {players.length} / {snapshot.maxPlayers}
+      {players.length}
+      {DASHBOARD_MOCK && ` / ${snapshot.maxPlayers}`}
     </span>
   );
 
