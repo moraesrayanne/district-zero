@@ -13,7 +13,7 @@ afterEach(() => {
 });
 
 describe('screens outside the first version, with the production configuration', () => {
-  it.each(['/mods', '/world', '/world#time', '/activity', '/account', '/backups', '/log'])(
+  it.each(['/mods', '/world', '/world#time', '/account', '/backups', '/log'])(
     'sends %s back to the Painel without rendering it',
     async (path) => {
       const { router } = await renderApp(path);
@@ -27,7 +27,7 @@ describe('screens outside the first version, with the production configuration',
         ),
       ).toBeInTheDocument();
       expect(screen.queryByRole('heading', { level: 1, name: 'Mods' })).not.toBeInTheDocument();
-      for (const name of ['Mods', 'Mundo', 'Atividade', 'Conta', 'Backups', 'Log do servidor']) {
+      for (const name of ['Mods', 'Mundo', 'Conta', 'Backups', 'Log do servidor']) {
         expect(screen.queryByRole('heading', { level: 1, name })).not.toBeInTheDocument();
       }
     },
@@ -39,16 +39,16 @@ describe('screens outside the first version, with the production configuration',
     const nav = screen.getByRole('navigation', { name: 'Principal' });
     const links = within(nav).getAllByRole('link');
 
-    expect(links.map((link) => link.textContent)).toEqual(['Painel']);
-    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/']);
+    expect(links.map((link) => link.textContent)).toEqual(['Painel', 'Atividade']);
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/', '/activity']);
 
-    const closed = ['Mods', 'Mundo', 'Atividade', 'Backups', 'Log'].map((label) => {
+    const closed = ['Mods', 'Mundo', 'Backups', 'Log'].map((label) => {
       const item = within(nav).getByText(label).closest('[aria-disabled]');
       expect(item).toHaveAttribute('aria-disabled', 'true');
       expect(item).not.toHaveAttribute('href');
       return label;
     });
-    expect(closed).toEqual(['Mods', 'Mundo', 'Atividade', 'Backups', 'Log']);
+    expect(closed).toEqual(['Mods', 'Mundo', 'Backups', 'Log']);
   });
 
   it('does not lead to the account from the footer of the menu', async () => {
@@ -64,13 +64,17 @@ describe('screens outside the first version, with the production configuration',
     expect(within(footer as HTMLElement).getByRole('button', { name: 'Sair' })).toBeInTheDocument();
   });
 
-  it('does not lead anywhere from the shortcuts of the Painel', async () => {
+  it('leads only to the Atividade from the shortcuts of the Painel', async () => {
     await renderApp('/');
 
     const shortcuts = await screen.findByRole('navigation', { name: 'Atalhos' });
 
-    expect(within(shortcuts).queryAllByRole('link')).toHaveLength(0);
-    for (const title of ['Mods', 'Mundo', 'Atividade']) {
+    expect(
+      within(shortcuts)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(['/activity']);
+    for (const title of ['Mods', 'Mundo']) {
       expect(within(shortcuts).getByText(title).closest('[aria-disabled]')).toHaveAttribute(
         'aria-disabled',
         'true',

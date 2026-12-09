@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 
 import { isScreenOpen, type GatedScreen } from '@/app/features';
+import { summarizeActivity, useLatestActivity } from '@/features/activity';
 import { NavIcon } from '@/shared/ui/icons';
 import { formatRelative } from '@/shared/utils/datetime';
 
@@ -18,13 +19,14 @@ interface Shortcut {
 
 const NO_DATA = '—';
 
-// No screen of these three is connected to the server yet: in the real mode the line is a dash.
-function shortcutsOf(snapshot: DashboardSnapshot): Shortcut[] {
+// Mods and Mundo are not connected to the server yet: in the real mode their line is a dash. The
+// Atividade line is the newest action the server recorded (`latest`).
+function shortcutsOf(snapshot: DashboardSnapshot, latest: string): Shortcut[] {
   if (!DASHBOARD_MOCK) {
     return [
       { to: '/mods', icon: 'mods', screen: 'mods', title: 'Mods', sub: NO_DATA },
       { to: '/world', icon: 'mundo', screen: 'world', title: 'Mundo', sub: NO_DATA },
-      { to: '/activity', icon: 'atividade', screen: 'activity', title: 'Atividade', sub: NO_DATA },
+      { to: '/activity', icon: 'atividade', title: 'Atividade', sub: latest },
     ];
   }
   const { mods, world, lastActivity, now } = snapshot;
@@ -48,7 +50,6 @@ function shortcutsOf(snapshot: DashboardSnapshot): Shortcut[] {
     {
       to: '/activity',
       icon: 'atividade',
-      screen: 'activity',
       title: 'Atividade',
       sub: `${lastActivity.summary} · ${formatRelative(lastActivity.at, new Date(now))}`,
     },
@@ -59,9 +60,18 @@ const CARD = 'flex items-center gap-3 rounded-lg border border-border p-(--dz-ca
 
 // Three doors to the other areas, each with the one line that says what is new there.
 export function Shortcuts({ snapshot }: { snapshot: DashboardSnapshot }) {
+  // The sample mode draws its own line; only the real one asks the server.
+  const latest = useLatestActivity(!DASHBOARD_MOCK);
+  const latestLine =
+    latest.data === undefined
+      ? NO_DATA
+      : latest.data === null
+        ? 'Nenhuma atividade ainda'
+        : `${summarizeActivity(latest.data)} · ${formatRelative(latest.data.at)}`;
+
   return (
     <nav aria-label="Atalhos" className="grid grid-cols-3 gap-(--dz-gap)">
-      {shortcutsOf(snapshot).map(({ to, icon, screen, title, sub }) => {
+      {shortcutsOf(snapshot, latestLine).map(({ to, icon, screen, title, sub }) => {
         const content = (
           <>
             <span className="grid size-[34px] flex-none place-items-center rounded-[8px] bg-surface-3">

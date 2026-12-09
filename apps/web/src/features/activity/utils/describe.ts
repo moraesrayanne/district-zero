@@ -1,0 +1,108 @@
+import type { ActivityAction } from '@dz/shared';
+
+import { ERROR_MESSAGES, type ApiErrorCode } from '@/shared/api/errors';
+import { formatTime } from '@/shared/utils/datetime';
+
+import type { ActivityKind } from '../types';
+
+export interface ActivityDescription {
+  // What happened, to read after the name of the author: "ligou o servidor".
+  text: string;
+  detail?: string;
+  kind?: ActivityKind;
+  // The mark of the avatar turns red.
+  failed?: boolean;
+}
+
+type Details = Readonly<Record<string, unknown>>;
+
+const text = (details: Details, key: string): string | undefined => {
+  const value = details[key];
+  return typeof value === 'string' && value !== '' ? value : undefined;
+};
+
+// A power action records whether it worked; a failure carries the code of the error.
+function power(done: string, failedText: string) {
+  return (details: Details): ActivityDescription => {
+    if (text(details, 'result') !== 'failed') return { text: done, kind: 'power' };
+    const code = text(details, 'errorCode');
+    const detail =
+      code !== undefined && Object.hasOwn(ERROR_MESSAGES, code)
+        ? ERROR_MESSAGES[code as ApiErrorCode]
+        : undefined;
+    return { text: failedText, kind: 'power', failed: true, ...(detail && { detail }) };
+  };
+}
+
+function loginFailure(details: Details): string {
+  const reason = text(details, 'reason');
+  if (reason === 'password') return 'errou a senha';
+  if (reason === 'code') return 'errou o código de verificação';
+  return 'não conseguiu entrar';
+}
+
+// A new type in @dz/shared without a sentence here fails the typecheck.
+const DESCRIBERS: Record<ActivityAction, (details: Details) => ActivityDescription> = {
+  'auth.login': () => ({ text: 'entrou no painel' }),
+  'auth.login_failed': (details) => ({ text: loginFailure(details), failed: true }),
+  'auth.locked': (details) => {
+    const until = text(details, 'until');
+    const time = until === undefined ? '—' : formatTime(until);
+    return {
+      text: 'teve a conta bloqueada por tentativas erradas',
+      failed: true,
+      ...(time !== '—' && { detail: `Bloqueada até ${time}.` }),
+    };
+  },
+  'auth.logout': () => ({ text: 'saiu do painel' }),
+  'auth.first_access_completed': () => ({ text: 'concluiu o primeiro acesso' }),
+  'server.start': power('ligou o servidor', 'não conseguiu ligar o servidor'),
+  'server.stop': power('desligou o servidor', 'não conseguiu desligar o servidor'),
+  'server.restart': power('reiniciou o servidor', 'não conseguiu reiniciar o servidor'),
+  'server.unexpected_stop': () => ({
+    text: 'viu o servidor parar sem ninguém pedir',
+    kind: 'power',
+    failed: true,
+  }),
+  'server.unexpected_restart': () => ({
+    text: 'viu o servidor reiniciar sozinho',
+    kind: 'power',
+    failed: true,
+  }),
+  'server.external_start': () => ({
+    text: 'viu o servidor ser ligado fora do painel',
+    kind: 'power',
+  }),
+  'server.start_failed': () => ({
+    text: 'não conseguiu ligar o servidor',
+    kind: 'power',
+    failed: true,
+  }),
+  'server.started_late': () => ({
+    text: 'viu o servidor terminar de ligar depois do prazo',
+    kind: 'power',
+  }),
+  'mod.install': (details) => {
+    const name = text(details, 'name');
+    return { text: name === undefined ? 'instalou um mod' : `instalou o mod ${name}`, kind: 'mod' };
+  },
+  'backup.lock_recovered': () => ({
+    text: 'liberou o bloqueio de um backup que ficou preso',
+    kind: 'backup',
+  }),
+  'user.created': () => ({ text: 'criou uma conta de acesso' }),
+  'user.reset': () => ({ text: 'redefiniu o acesso de uma conta' }),
+};
+
+const GENERIC: ActivityDescription = { text: 'fez uma ação' };
+
+function isKnown(action: string): action is ActivityAction {
+  return Object.hasOwn(DESCRIBERS, action);
+}
+
+// The sentence of an action in pt-BR, from its type and details. The details come from the
+// server and are only ever shown as text. An unknown type or missing details give a plain sentence,
+// never "undefined".
+export function describeActivity(action: string, details: Details): ActivityDescription {
+  return isKnown(action) ? DESCRIBERS[action](details) : GENERIC;
+}

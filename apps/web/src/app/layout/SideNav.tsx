@@ -23,7 +23,7 @@ const NAV_ITEMS: readonly NavEntry[] = [
   { to: '/', icon: 'painel' },
   { to: '/mods', icon: 'mods', screen: 'mods' },
   { to: '/world', icon: 'mundo', screen: 'world' },
-  { to: '/activity', icon: 'atividade', screen: 'activity' },
+  { to: '/activity', icon: 'atividade' },
   { to: '/backups', icon: 'backups', screen: 'backups', later: true },
   { to: '/log', icon: 'log', screen: 'log', later: true },
 ];
