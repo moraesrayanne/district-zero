@@ -13,7 +13,7 @@ export {
   USERS,
 } from './handlers/auth';
 export { changesState, undoState } from './handlers/changes';
-export { INSTALLED_MODS, modsState } from './handlers/mods';
+export { INSTALLED_MODS, modsState, WORKSHOP_ITEMS } from './handlers/mods';
 export { spyOnLogout } from './spies';
 export { mockServerEvents, type MockServerEvents } from './sse';
 export { server } from './server';

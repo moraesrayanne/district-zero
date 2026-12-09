@@ -1,39 +1,23 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { Suspense } from 'react';
 
-import { requireScreen } from '@/app/guards/require-screen';
 import { requireSession } from '@/app/guards/require-session';
-import { ModsPage, type ModsTab } from '@/features/mods';
-
-interface ModsSearch {
-  tab?: ModsTab;
-}
+import { ModsPage, parseModsSearch } from '@/features/mods';
 
 function ModsRoute() {
-  const { tab = 'workshop' } = Route.useSearch();
-  const navigate = Route.useNavigate();
-
   return (
     <Suspense fallback={null}>
-      <ModsPage
-        tab={tab}
-        onTabChange={(next) => {
-          void navigate({ search: { tab: next }, replace: true });
-        }}
-      />
+      <ModsPage />
     </Suspense>
   );
 }
 
 export const Route = createFileRoute('/mods')({
   staticData: { title: 'Mods', desktopOnly: true, layout: 'app' },
-  // Anything but a known tab is the Workshop, so a hand-typed address never breaks the screen.
-  validateSearch: (search): ModsSearch => ({
-    tab: search.tab === 'installed' || search.tab === 'workshop' ? search.tab : undefined,
-  }),
-  // Outside the first version: while the screen is closed, the address leads back to the Painel.
+  // Anything that does not fit falls to the default (the Workshop, the first page), so an address
+  // typed by hand or kept from an older version never breaks the screen.
+  validateSearch: parseModsSearch,
   beforeLoad: async (context) => {
-    requireScreen('mods');
     await requireSession(context);
   },
   component: ModsRoute,

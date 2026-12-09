@@ -29,6 +29,11 @@ const ALLOWED_URLS: { prefix: string; reason: string; exact?: boolean }[] = [
     reason: 'tail of a regex literal that matches "https://" in zod URL checks, not an address',
   },
   {
+    prefix: 'https://steamcommunity.com/sharedfiles/filedetails/?id=',
+    reason:
+      'link to the page of a Workshop item, opened by the person in a new tab; the page never requests it',
+  },
+  {
     prefix: 'http://localhost',
     exact: true,
     reason: 'dummy base the router gives new URL() to parse relative paths, never fetched',
@@ -59,7 +64,6 @@ const SAMPLE_DATA_MARKER = "'69 Ford Mustang";
 const GATED_SCREEN_MARKERS = [
   'Item Condition Overlay',
   'Skill Recovery Journal',
-  'Sem item da Workshop',
   'Multiplicador de sorteios de loot',
   'Só alteradas do padrão',
   'Restaurar um backup e criar backups manuais',

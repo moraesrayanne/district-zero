@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 
 import { isScreenOpen, type GatedScreen } from '@/app/features';
 import { summarizeActivity, useLatestActivity } from '@/features/activity';
+import { useInstalledMods } from '@/features/mods';
 import { NavIcon } from '@/shared/ui/icons';
 import { formatRelative } from '@/shared/utils/datetime';
 
@@ -19,12 +20,19 @@ interface Shortcut {
 
 const NO_DATA = '—';
 
-// Mods and Mundo are not connected to the server yet: in the real mode their line is a dash. The
-// Atividade line is the newest action the server recorded (`latest`).
-function shortcutsOf(snapshot: DashboardSnapshot, latest: string): Shortcut[] {
+function describeMods(installed: number, downloadOnStart: number): string {
+  const count = `${installed} ${installed === 1 ? 'instalado' : 'instalados'}`;
+  if (downloadOnStart === 0) return count;
+  return `${count} · ${downloadOnStart} ${downloadOnStart === 1 ? 'será baixado' : 'serão baixados'} ao ligar`;
+}
+
+// Mundo is not connected to the server yet: in the real mode its line is a dash. The Mods line is
+// the installed list (`modsLine`) and the Atividade line is the newest action the server recorded
+// (`latest`); each is a dash only while there is nothing to say yet.
+function shortcutsOf(snapshot: DashboardSnapshot, modsLine: string, latest: string): Shortcut[] {
   if (!DASHBOARD_MOCK) {
     return [
-      { to: '/mods', icon: 'mods', screen: 'mods', title: 'Mods', sub: NO_DATA },
+      { to: '/mods', icon: 'mods', title: 'Mods', sub: modsLine },
       { to: '/world', icon: 'mundo', screen: 'world', title: 'Mundo', sub: NO_DATA },
       { to: '/activity', icon: 'atividade', title: 'Atividade', sub: latest },
     ];
@@ -36,7 +44,6 @@ function shortcutsOf(snapshot: DashboardSnapshot, latest: string): Shortcut[] {
     {
       to: '/mods',
       icon: 'mods',
-      screen: 'mods',
       title: 'Mods',
       sub: `${mods.installed} instalados${download}`,
     },
@@ -62,6 +69,13 @@ const CARD = 'flex items-center gap-3 rounded-lg border border-border p-(--dz-ca
 export function Shortcuts({ snapshot }: { snapshot: DashboardSnapshot }) {
   // The sample mode draws its own line; only the real one asks the server.
   const latest = useLatestActivity(!DASHBOARD_MOCK);
+  const installed = useInstalledMods({ enabled: !DASHBOARD_MOCK });
+  const modsLine = installed.data
+    ? describeMods(
+        installed.data.items.length,
+        installed.data.items.filter((mod) => mod.status === 'pending_download').length,
+      )
+    : NO_DATA;
   const latestLine =
     latest.data === undefined
       ? NO_DATA
@@ -71,7 +85,7 @@ export function Shortcuts({ snapshot }: { snapshot: DashboardSnapshot }) {
 
   return (
     <nav aria-label="Atalhos" className="grid grid-cols-3 gap-(--dz-gap)">
-      {shortcutsOf(snapshot, latestLine).map(({ to, icon, screen, title, sub }) => {
+      {shortcutsOf(snapshot, modsLine, latestLine).map(({ to, icon, screen, title, sub }) => {
         const content = (
           <>
             <span className="grid size-[34px] flex-none place-items-center rounded-[8px] bg-surface-3">

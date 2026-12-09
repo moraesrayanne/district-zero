@@ -6,14 +6,14 @@ import { toast } from '@/shared/ui/primitives/sonner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/primitives/tabs';
 
 import { useInstalledMods } from '../hooks/useInstalledMods';
+import { useWorkshopSearchParams } from '../hooks/useWorkshopSearchParams';
 
 import { InstalledTab } from './InstalledTab';
+import { InstallModDialog } from './InstallModDialog';
 import { NewlyFailedBanner } from './NewlyFailedBanner';
 import { RemovalLockedBanner } from './RemovalLockedBanner';
 import { RemoveModDialog } from './RemoveModDialog';
 import { WorkshopTab } from './WorkshopTab';
-
-export type ModsTab = 'workshop' | 'installed';
 
 const REMOVED_TEXT: Record<RemoveModResponse['result'], { title: string; description?: string }> = {
   applied: {
@@ -27,15 +27,14 @@ const REMOVED_TEXT: Record<RemoveModResponse['result'], { title: string; descrip
   discarded: { title: 'A mudança pendente deste mod foi descartada.' },
 };
 
-export interface ModsPageProps {
-  // The tab lives in the address (?tab=installed), so a link or a reload comes back to it.
-  tab: ModsTab;
-  onTabChange: (tab: ModsTab) => void;
-}
-
 // The Mods screen: the Workshop to find and install, and the installed list to check and remove.
-export function ModsPage({ tab, onTabChange }: ModsPageProps) {
+export function ModsPage() {
+  const { tab, setTab } = useWorkshopSearchParams();
   const installed = useInstalledMods();
+  // The window of installation, as a stack: "Instalar este primeiro" opens the item that is
+  // needed on top, and closing it with the mod installed goes back to the one underneath.
+  const [installing, setInstalling] = useState<string[]>([]);
+  const installingNow = installing.at(-1);
   const [removing, setRemoving] = useState<InstalledMod | null>(null);
   const [lockedUntil, setLockedUntil] = useState<string | null>(null);
   const unlock = useCallback(() => {
@@ -57,7 +56,7 @@ export function ModsPage({ tab, onTabChange }: ModsPageProps) {
       <Tabs
         value={tab}
         onValueChange={(value) => {
-          onTabChange(value === 'installed' ? 'installed' : 'workshop');
+          setTab(value === 'installed' ? 'installed' : 'workshop');
         }}
         className="gap-(--dz-gap)"
       >
@@ -74,8 +73,11 @@ export function ModsPage({ tab, onTabChange }: ModsPageProps) {
         </TabsList>
         <TabsContent value="workshop">
           <WorkshopTab
+            onInstall={(workshopId) => {
+              setInstalling([workshopId]);
+            }}
             onShowInstalled={() => {
-              onTabChange('installed');
+              setTab('installed');
             }}
           />
         </TabsContent>
@@ -83,11 +85,25 @@ export function ModsPage({ tab, onTabChange }: ModsPageProps) {
           <InstalledTab
             onRemove={setRemoving}
             onBrowseWorkshop={() => {
-              onTabChange('workshop');
+              setTab('workshop');
             }}
           />
         </TabsContent>
       </Tabs>
+
+      {installingNow && (
+        <InstallModDialog
+          key={installingNow}
+          workshopId={installingNow}
+          onClose={(installedNow) => {
+            // Back to the mod that asked for this one only if this one went in.
+            setInstalling((stack) => (installedNow ? stack.slice(0, -1) : []));
+          }}
+          onInstallFirst={(workshopId) => {
+            setInstalling((stack) => [...stack, workshopId]);
+          }}
+        />
+      )}
 
       {removing && (
         <RemoveModDialog

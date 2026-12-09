@@ -124,10 +124,37 @@ describe('the Painel with the real server', () => {
     }
 
     const shortcuts = screen.getByRole('navigation', { name: 'Atalhos' });
-    expect(shortcuts).not.toHaveTextContent(/instalados|opções|há \d/);
+    expect(shortcuts).not.toHaveTextContent(/opções|há \d/);
 
     // No invented capacity next to the count of players.
     expect(screen.queryByText(/\/ 32/)).toBeNull();
+  });
+
+  describe('the Mods shortcut', () => {
+    it('says how many mods are installed and how many will be downloaded at the next start', async () => {
+      serve(ON);
+      await openPainel();
+
+      const shortcuts = screen.getByRole('navigation', { name: 'Atalhos' });
+      await waitFor(() => {
+        expect(within(shortcuts).getByRole('link', { name: /Mods/ })).toHaveTextContent(
+          '4 instalados · 1 será baixado ao ligar',
+        );
+      });
+    });
+
+    it('writes a dash only while there is nothing to say', async () => {
+      server.use(
+        http.get('/api/mods', () =>
+          HttpResponse.json(makeErrorResponse({ code: 'INTERNAL_ERROR' }), { status: 500 }),
+        ),
+      );
+      serve(ON);
+      await openPainel();
+
+      const shortcuts = screen.getByRole('navigation', { name: 'Atalhos' });
+      expect(within(shortcuts).getByRole('link', { name: /Mods/ })).toHaveTextContent('—');
+    });
   });
 
   describe('the metrics', () => {
