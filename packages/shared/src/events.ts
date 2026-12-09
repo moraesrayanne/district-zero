@@ -48,6 +48,13 @@ export const MetricsSampleEvent = z.object({
 });
 export type MetricsSampleEvent = z.infer<typeof MetricsSampleEvent>;
 
+// Only the count: the screen asks again for the list (the changes carry no file content).
+export const ChangesEvent = z.object({
+  type: z.literal('changes'),
+  data: z.strictObject({ pendingCount: z.number().int().nonnegative() }),
+});
+export type ChangesEvent = z.infer<typeof ChangesEvent>;
+
 export const DzEvent = z.discriminatedUnion('type', [
   HeartbeatEvent,
   ActivityEvent,
@@ -55,6 +62,7 @@ export const DzEvent = z.discriminatedUnion('type', [
   ServerProgressEvent,
   PlayersEvent,
   MetricsSampleEvent,
+  ChangesEvent,
 ]);
 export type DzEvent = z.infer<typeof DzEvent>;
 

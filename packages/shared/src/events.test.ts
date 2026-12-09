@@ -90,6 +90,24 @@ describe('DzEvent server.state and server.progress', () => {
   });
 });
 
+describe('DzEvent changes', () => {
+  it('accepts the count of pending changes, and only that', () => {
+    const event = { type: 'changes', data: { pendingCount: 3 } };
+
+    expect(DzEvent.parse(event)).toEqual(event);
+    expect(DzEvent.safeParse({ type: 'changes', data: { pendingCount: 0 } }).success).toBe(true);
+  });
+
+  it.each([
+    ['a negative count', { pendingCount: -1 }],
+    ['a count that is not whole', { pendingCount: 1.5 }],
+    ['a missing count', {}],
+    ['a field beyond the contract', { pendingCount: 1, changes: [] }],
+  ])('rejects %s', (_name, data) => {
+    expect(DzEvent.safeParse({ type: 'changes', data }).success).toBe(false);
+  });
+});
+
 describe('DzEvent metrics.sample', () => {
   const sample = {
     at: '2026-03-04T10:00:00.000Z',

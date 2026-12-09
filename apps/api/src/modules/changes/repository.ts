@@ -19,6 +19,8 @@ export interface OpenSet {
   createdAt: Date;
   // Filled when applying starts.
   appliedKeys: AppliedKey[] | null;
+  // The operation that is applying it (or applied it).
+  operationId: number | null;
 }
 
 export interface ChangeRecord {
@@ -48,8 +50,12 @@ export interface ChangesRepository {
   ): Promise<{ changeId: number; setId: number }>;
   // The changes of the open set that wait to be applied, oldest first.
   listPending(): Promise<ChangeRecord[]>;
-  // pending -> applying, with the keys the application will change. False if it is not pending.
-  markApplying(setId: number, appliedKeys: AppliedKey[]): Promise<boolean>;
+  // pending -> applying, with the keys the application will change and the operation that does it
+  // (a restart of the API finds it there). False if it is not pending.
+  markApplying(setId: number, appliedKeys: AppliedKey[], operationId: number): Promise<boolean>;
+  // applying -> pending, when the application did not happen or has to be redone. False if it was
+  // not applying.
+  reopen(setId: number): Promise<boolean>;
   // applying -> applied, and its pending changes with it. False if it was not applying.
   markApplied(setId: number, operationId: number): Promise<boolean>;
   // Discards the ones that are still pending in a set that is still pending; returns how many.
@@ -113,6 +119,7 @@ export function createChangesRepository(
         status: row.status as OpenSet['status'],
         createdAt: row.createdAt,
         appliedKeys: row.appliedKeys,
+        operationId: row.operationId,
       };
     },
 
@@ -169,11 +176,20 @@ export function createChangesRepository(
       return rows.map(({ change }) => toRecord(change));
     },
 
-    async markApplying(setId, appliedKeys) {
+    async markApplying(setId, appliedKeys, operationId) {
       const rows = await db
         .update(changeSets)
-        .set({ status: 'applying', appliedKeys })
+        .set({ status: 'applying', appliedKeys, operationId })
         .where(and(eq(changeSets.id, setId), eq(changeSets.status, 'pending')))
+        .returning({ id: changeSets.id });
+      return rows.length > 0;
+    },
+
+    async reopen(setId) {
+      const rows = await db
+        .update(changeSets)
+        .set({ status: 'pending', appliedKeys: null, operationId: null })
+        .where(and(eq(changeSets.id, setId), eq(changeSets.status, 'applying')))
         .returning({ id: changeSets.id });
       return rows.length > 0;
     },

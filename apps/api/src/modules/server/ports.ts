@@ -1,4 +1,4 @@
-import { type Author, type ServerOperation } from '@dz/shared';
+import { type Author, type OperationKind, type ServerOperation } from '@dz/shared';
 import {
   type ContainerState,
   type ContainerStats,
@@ -38,6 +38,8 @@ export interface BackupStatusPort {
 
 export interface OperationContext {
   operationId: number;
+  // What the operation is: the one hook of "after stop" serves a stop and a restart.
+  kind: OperationKind;
   requestedBy: Author;
 }
 

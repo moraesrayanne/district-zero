@@ -101,6 +101,17 @@ const DESCRIBERS: Record<ActivityAction, (details: Details) => ActivityDescripti
     const name = text(details, 'name');
     return { text: name === undefined ? 'instalou um mod' : `instalou o mod ${name}`, kind: 'mod' };
   },
+  'changes.created': (details) => {
+    const title = text(details, 'title');
+    return {
+      text:
+        title === undefined
+          ? 'deixou uma mudança pendente'
+          : `deixou uma mudança pendente: ${title}`,
+      kind: 'mod',
+    };
+  },
+  'changes.applied': () => ({ text: 'aplicou as mudanças pendentes', kind: 'mod' }),
   'backup.lock_recovered': () => ({
     text: 'liberou o bloqueio de um backup que ficou preso',
     kind: 'backup',

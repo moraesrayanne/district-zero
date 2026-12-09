@@ -50,7 +50,7 @@ const changeRow = (id: number) =>
     .then((rows) => rows[0]);
 
 async function apply(setId: number, operationId = 9) {
-  await repository.markApplying(setId, keys);
+  await repository.markApplying(setId, keys, 9);
   return repository.markApplied(setId, operationId);
 }
 
@@ -61,7 +61,13 @@ describe('addChange', () => {
     const { changeId, setId } = await repository.addChange(install(), ANA);
 
     const open = await repository.getOpenSet();
-    expect(open).toEqual({ id: setId, status: 'pending', createdAt: NOW, appliedKeys: null });
+    expect(open).toEqual({
+      id: setId,
+      status: 'pending',
+      createdAt: NOW,
+      appliedKeys: null,
+      operationId: null,
+    });
     expect(await changeRow(changeId)).toMatchObject({
       changeSetId: setId,
       intent: 'mod.install',
@@ -105,7 +111,7 @@ describe('addChange', () => {
 
   it('does not take changes while the set is being applied', async () => {
     const { setId } = await repository.addChange(install(), ANA);
-    await repository.markApplying(setId, keys);
+    await repository.markApplying(setId, keys, 9);
 
     const error = await repository.addChange(install('2'), BIA).catch((e: unknown) => e);
 
@@ -179,7 +185,7 @@ describe('listPending', () => {
 
   it('still lists them while the set is being applied', async () => {
     const { setId } = await repository.addChange(install(), ANA);
-    await repository.markApplying(setId, keys);
+    await repository.markApplying(setId, keys, 9);
 
     expect(await repository.listPending()).toHaveLength(1);
   });
@@ -206,22 +212,49 @@ describe('markApplying', () => {
   it('moves a pending set to applying, with the keys it will change', async () => {
     const { setId } = await repository.addChange(install(), ANA);
 
-    expect(await repository.markApplying(setId, keys)).toBe(true);
+    expect(await repository.markApplying(setId, keys, 9)).toBe(true);
 
     expect(await repository.getOpenSet()).toMatchObject({
       id: setId,
       status: 'applying',
       appliedKeys: keys,
+      operationId: 9,
     });
   });
 
   it('does not do it twice, nor for a set that is not pending', async () => {
     const { setId } = await repository.addChange(install(), ANA);
-    await repository.markApplying(setId, keys);
+    await repository.markApplying(setId, keys, 9);
 
-    expect(await repository.markApplying(setId, [])).toBe(false);
+    expect(await repository.markApplying(setId, [], 9)).toBe(false);
     expect((await repository.getOpenSet())?.appliedKeys).toEqual(keys);
-    expect(await repository.markApplying(999, keys)).toBe(false);
+    expect(await repository.markApplying(999, keys, 9)).toBe(false);
+  });
+});
+
+describe('reopen', () => {
+  it('takes an applying set back to pending, without the keys and the operation', async () => {
+    const { setId } = await repository.addChange(install(), ANA);
+    await repository.markApplying(setId, keys, 9);
+
+    expect(await repository.reopen(setId)).toBe(true);
+
+    expect(await repository.getOpenSet()).toMatchObject({
+      id: setId,
+      status: 'pending',
+      appliedKeys: null,
+      operationId: null,
+    });
+    expect(await repository.markApplying(setId, keys, 10)).toBe(true);
+  });
+
+  it('does nothing to a set that is pending or closed', async () => {
+    const { setId } = await repository.addChange(install(), ANA);
+    expect(await repository.reopen(setId)).toBe(false);
+
+    await apply(setId);
+    expect(await repository.reopen(setId)).toBe(false);
+    expect((await setRows())[0]?.status).toBe('applied');
   });
 });
 
@@ -229,7 +262,7 @@ describe('markApplied', () => {
   it('closes the set with the operation and the time, and applies its pending changes', async () => {
     const a = await repository.addChange(install('1'), ANA);
     const b = await repository.addChange(install('2'), BIA);
-    await repository.markApplying(a.setId, keys);
+    await repository.markApplying(a.setId, keys, 9);
     clock.advance(60_000);
 
     expect(await repository.markApplied(a.setId, 7)).toBe(true);
@@ -303,7 +336,7 @@ describe('markDiscarded', () => {
 
   it('discards nothing while the set is being applied', async () => {
     const { setId, changeId } = await repository.addChange(install(), ANA);
-    await repository.markApplying(setId, keys);
+    await repository.markApplying(setId, keys, 9);
 
     expect(await repository.markDiscarded([changeId], BIA)).toBe(0);
 
@@ -383,7 +416,7 @@ describe('listAppliedSince', () => {
 describe('the tables', () => {
   it('keep nothing but the three lists of the file in applied_keys', async () => {
     const { setId } = await repository.addChange(install(), ANA);
-    await repository.markApplying(setId, keys);
+    await repository.markApplying(setId, keys, 9);
 
     const [set] = await setRows();
 

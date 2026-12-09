@@ -48,6 +48,8 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
     'Uma das mudanças pendentes não pode ser aplicada ao arquivo atual. Revise a lista.',
   SERVER_INI_INVALID:
     'O arquivo de configuração do jogo está num formato que impede a troca segura. Nada foi alterado.',
+  SERVER_NOT_STOPPED:
+    'O servidor ainda está ligado, então nada foi gravado. Desligue-o e tente de novo.',
   NETWORK_ERROR: 'Sem conexão com o painel. Confira sua internet e tente de novo.',
   SERVICE_UNAVAILABLE: 'O painel está fora do ar no momento. Tente de novo em instantes.',
 };
