@@ -13,6 +13,7 @@ import {
 } from '../modules/auth';
 import { createBackupLock } from '../modules/backup';
 import { createEventsRoutes } from '../modules/events/routes';
+import { createMetrics } from '../modules/metrics';
 import {
   createExecutor,
   createGameVersionReader,
@@ -32,6 +33,7 @@ import {
   type Supervisor,
 } from '../modules/server';
 import { createControllerAdapter } from '../platform/controller-client';
+import { createStatfsDiskUsage } from '../platform/disk';
 import { createUserLogSource } from '../platform/game-logs';
 import { type Config } from '../platform/config';
 import { createSystemClock, type Clock } from '../platform/clock';
@@ -140,6 +142,13 @@ export async function createApp(config: Config) {
     logger,
   });
 
+  const metrics = createMetrics(database.db, {
+    controller: controller.port,
+    disk: createStatfsDiskUsage(config.dirs.steamapps),
+    clock,
+    logger,
+  });
+
   const startFailure = createStartFailureService({
     supervisor,
     failures: operationsRepository,
@@ -179,8 +188,10 @@ export async function createApp(config: Config) {
     await executor.reconcile();
     await supervisor.start();
     await players.start();
+    await metrics.start();
   });
   app.addHook('onClose', () => {
+    metrics.stop();
     players.stop();
     executor.stop();
     supervisor.stop();

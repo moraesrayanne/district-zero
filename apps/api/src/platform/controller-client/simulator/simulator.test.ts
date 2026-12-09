@@ -353,7 +353,7 @@ describe('helpers for tests', () => {
 });
 
 describe('statistics', () => {
-  it('are stable while running and null while stopped', async () => {
+  it('follow the clock and are null while stopped', async () => {
     const { simulator, clock } = setup();
     await simulator.start();
     clock.advance(10_000);
@@ -364,11 +364,32 @@ describe('statistics', () => {
     const later = await simulator.getStats();
 
     expect(first).toEqual(again);
-    expect(later?.cpuPercent).toBe(first?.cpuPercent);
     expect(later?.networkRxBytes).toBeGreaterThan(first?.networkRxBytes ?? Infinity);
+    expect(later?.networkTxBytes).toBeGreaterThan(first?.networkTxBytes ?? Infinity);
     expect(Number.isInteger(first?.memoryBytes)).toBe(true);
     await simulator.stop();
     await expect(simulator.getStats()).resolves.toBeNull();
+  });
+
+  it('vary over time within what the container could report', async () => {
+    const { simulator, clock } = setup();
+    await simulator.start();
+
+    const readings = [];
+    for (let step = 0; step < 60; step += 1) {
+      clock.advance(5_000);
+      readings.push(await simulator.getStats());
+    }
+
+    const cpu = readings.map((stats) => stats?.cpuPercent ?? -1);
+    expect(new Set(cpu).size).toBeGreaterThan(10);
+    for (const stats of readings) {
+      expect(stats?.cpuPercent).toBeGreaterThanOrEqual(0);
+      expect(stats?.cpuPercent).toBeLessThanOrEqual((stats?.onlineCpus ?? 0) * 100);
+      expect(stats?.memoryBytes).toBeLessThan(stats?.memoryLimitBytes ?? 0);
+    }
+    const received = readings.map((stats) => stats?.networkRxBytes ?? 0);
+    expect(received).toEqual([...received].sort((a, b) => a - b));
   });
 });
 
