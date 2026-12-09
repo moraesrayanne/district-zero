@@ -12,7 +12,7 @@ export {
   TEMPORARY_PASSWORD,
   USERS,
 } from './handlers/auth';
-export { changesState } from './handlers/changes';
+export { changesState, undoState } from './handlers/changes';
 export { spyOnLogout } from './spies';
 export { mockServerEvents, type MockServerEvents } from './sse';
 export { server } from './server';

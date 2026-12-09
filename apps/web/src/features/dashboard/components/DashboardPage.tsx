@@ -1,6 +1,7 @@
 import { PlayersOnlineDetails, type OnlinePlayers, type ServerStatus } from '@dz/shared';
 import { useEffect, useState } from 'react';
 
+import { UndoLastChanges } from '@/features/changes';
 import { isApiError } from '@/shared/api/errors';
 import { PageHeader } from '@/app/layout/PageHeader';
 import { ShellFooter } from '@/app/layout/ShellFooter';
@@ -397,7 +398,7 @@ export function DashboardPage() {
         {autoShutdown}
       </div>
       {status === 'failed' && !DASHBOARD_MOCK && !startFailure.isPending && (
-        <StartFailurePanel failure={startFailure.data ?? undefined} />
+        <StartFailurePanel failure={startFailure.data ?? undefined} undo={<UndoLastChanges />} />
       )}
       {DASHBOARD_MOCK &&
         (status === 'failed' || status === 'problem') &&

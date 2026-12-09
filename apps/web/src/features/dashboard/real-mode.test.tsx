@@ -17,6 +17,7 @@ import {
   makeStartFailureResponse,
   mockServerEvents,
   server,
+  undoState,
 } from '@/test/msw';
 import { installMatchMedia } from '@/test/match-media';
 import { renderApp } from '@/test/render-app';
@@ -603,6 +604,31 @@ describe('the Painel with the real server', () => {
     await openPainel();
 
     expect(await screen.findByText('Loading world stopped here')).toBeInTheDocument();
+  });
+
+  it('offers to undo the last changes in the failure, only when there is something to undo', async () => {
+    serve({ status: 'failed', step: 'loadWorld' });
+    undoState.set({
+      available: true,
+      keys: [{ file: 'serverIni', key: 'Mods' }],
+      changes: [],
+      pendingCount: 0,
+    });
+    await openPainel();
+
+    expect(
+      await screen.findByRole('button', { name: 'Desfazer as últimas mudanças e tentar de novo' }),
+    ).toBeInTheDocument();
+  });
+
+  it('says why there is nothing to undo when the last cycle had no change', async () => {
+    serve({ status: 'failed', step: 'loadWorld' });
+    await openPainel();
+
+    expect(await screen.findByText(/Nenhuma mudança feita pelo dashboard/)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Desfazer as últimas mudanças e tentar de novo' }),
+    ).not.toBeInTheDocument();
   });
 
   it('warns that the connection dropped and blocks the buttons', async () => {

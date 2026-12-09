@@ -1,4 +1,5 @@
 import type { StartFailure } from '@dz/shared';
+import type { ReactNode } from 'react';
 
 import { useCopyToClipboard } from '@/shared/hooks/useCopyToClipboard';
 import { buttonVariants } from '@/shared/ui/primitives/button-variants';
@@ -19,12 +20,14 @@ function reasonText(failure: StartFailure): string {
 interface StartFailurePanelProps {
   // undefined: the reading of the failure did not work; the full log is still there to open.
   failure: StartFailure | null | undefined;
+  // The way out that needs the password (undo the last changes), given by the one that places the
+  // panel so it stays a plain view of the failure.
+  undo?: ReactNode;
 }
 
 // What the person needs to get out of "Falhou ao ligar" without SSH (PRD 4): why, what the log
-// said and the whole log of the attempt. Undoing the last changes comes with E7-07: until that
-// route exists there is no button for it, and one that did nothing would be worse than none.
-export function StartFailurePanel({ failure }: StartFailurePanelProps) {
+// said and the whole log of the attempt, and the undo of the last changes when it is given.
+export function StartFailurePanel({ failure, undo }: StartFailurePanelProps) {
   const { copied, copy } = useCopyToClipboard();
   const lines = failure?.lines ?? [];
 
@@ -52,6 +55,7 @@ export function StartFailurePanel({ failure }: StartFailurePanelProps) {
           </p>
         )}
         <div className="mt-auto flex flex-col items-start gap-2">
+          {undo}
           {lines.length > 0 && (
             <Button
               variant="secondary"
