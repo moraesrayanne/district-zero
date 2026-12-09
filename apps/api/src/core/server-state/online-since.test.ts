@@ -29,6 +29,18 @@ describe('onlineSince', () => {
     expect(toPublic(nextState(starting(), started, LATER)).onlineSince).toBe(LATER.toISOString());
   });
 
+  it('keeps the first instant when the same line comes again while it is on', () => {
+    const on = nextState(starting(), { ...started, at: MARKER_AT }, LATER);
+
+    const again = nextState(
+      on,
+      { ...started, at: '2026-12-08T12:20:00.000Z' },
+      new Date('2026-12-08T12:20:00.000Z'),
+    );
+
+    expect(toPublic(again)).toMatchObject({ status: 'on', onlineSince: MARKER_AT });
+  });
+
   it('is null in any other status', () => {
     expect(toPublic(starting()).onlineSince).toBeNull();
     const on = nextState(starting(), { ...started, at: MARKER_AT }, LATER);

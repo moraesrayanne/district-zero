@@ -19,11 +19,13 @@ import { renderApp } from '@/test/render-app';
 // The Painel reading the real API: the sample mode is off for the whole file.
 vi.mock('@/features/dashboard/config', () => ({ DASHBOARD_MOCK: false }));
 
+// The durations count from the clock of the computer: the instants are relative to the real now.
+const HOUR_MS = 3_600_000;
 const ON = {
   status: 'on',
   step: 'ready',
-  onlineSince: '2026-12-08T10:00:00.000Z',
-  observedAt: '2026-12-08T12:00:00.000Z',
+  onlineSince: new Date(Date.now() - 2 * HOUR_MS).toISOString(),
+  observedAt: new Date(Date.now() - 2 * HOUR_MS).toISOString(),
 } as const;
 
 function serve(state: Parameters<typeof makeServerState>[0], names: string[] = []) {
