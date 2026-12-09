@@ -8,7 +8,8 @@ import { type GameRunInfo, type UserLogSource } from './ports';
 export const READ_INTERVAL_MS = 5_000;
 // A known list that no reading confirmed for this long is not worth the name any more.
 export const STALE_AFTER_MS = 15_000;
-// The game may not have created the file yet right after the container started.
+// The game may not have created the file yet right after the container started, and a game that
+// did not say it is ready yet is not trusted to have no players for longer than this.
 export const LOG_GRACE_MS = 2 * 60_000;
 
 export type Repeater = (task: () => Promise<void>, ms: number) => () => void;
@@ -109,13 +110,16 @@ export function createPlayersService(deps: PlayersServiceDeps): PlayersService {
     if (online.size === 0 && emptySince === null) emptySince = startedAt;
   }
 
-  async function readLog(startedAt: Date): Promise<'ok' | PlayersUnknownReason> {
+  async function readLog(startedAt: Date, ready: boolean): Promise<'ok' | PlayersUnknownReason> {
     for (;;) {
       const read = await source.read();
       if (read.kind === 'missing') {
         // Nothing to keep: a file that is gone takes its events with it.
         online = new Map();
         emptySince = startedAt;
+        // The game only creates the file when the first player joins after it is ready: with it
+        // ready, no file means nobody is there. Without the marker of this run it stays doubtful.
+        if (ready) return 'ok';
         return nowMs() - startedAt.getTime() > LOG_GRACE_MS ? 'LOG_NOT_FOUND' : 'ok';
       }
       if (read.kind === 'unreadable') return 'LOG_UNREADABLE';
@@ -142,7 +146,7 @@ export function createPlayersService(deps: PlayersServiceDeps): PlayersService {
       emptySince = game.startedAt;
       return known();
     }
-    const outcome = await readLog(game.startedAt);
+    const outcome = await readLog(game.startedAt, game.ready);
     if (outcome !== 'ok') return unknown(outcome);
     return known();
   }

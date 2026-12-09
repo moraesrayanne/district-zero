@@ -23,6 +23,7 @@ import { type Clock } from '../../platform/clock';
 import { type EventBus } from '../../platform/events';
 import { type Logger } from '../../platform/logger';
 import { type ActivityService } from '../activity';
+import { gameRunOf } from './game-run';
 import { noGameVersion, type GameVersionSource } from './game-version';
 import { type GameRun } from './players/ports';
 import { type BackupStatusPort, type ControllerPort, type OperationPort } from './ports';
@@ -676,17 +677,7 @@ export function createSupervisor(deps: SupervisorDeps): Supervisor {
         markerListeners.delete(listener);
       };
     },
-    gameRun() {
-      const container = state.container;
-      if (state.status === 'offline' || container === null) return { kind: 'unknown' };
-      if (!container.running) return { kind: 'stopped' };
-      if (container.startedAt === null) return { kind: 'unknown' };
-      return {
-        kind: 'running',
-        startedAt: new Date(container.startedAt),
-        loading: state.status === 'starting' || state.status === 'updating',
-      };
-    },
+    gameRun: () => gameRunOf(state),
     recentLines: () => [...lines],
     failureSaved: () => capturing,
   };
