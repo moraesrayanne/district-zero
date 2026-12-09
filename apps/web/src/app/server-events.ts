@@ -1,6 +1,7 @@
 import type { DzEvent, DzEventType } from '@dz/shared/events';
 import type { QueryClient } from '@tanstack/react-query';
 
+import { invalidateActivity } from '@/features/activity';
 import {
   applyMetricsSample,
   applyPlayers,
@@ -18,9 +19,10 @@ export type ServerEventHandlers = {
 export const serverEventHandlers: ServerEventHandlers = {
   // Nothing to update: the stream marks the connection alive on any message.
   heartbeat: () => undefined,
-  // The Activity timeline (E10-03) invalidates its query here; until it exists there is nothing
-  // on screen to refresh.
-  activity: () => undefined,
+  // Only says that something was recorded: the timeline and the shortcut read it again.
+  activity: (_data, queryClient) => {
+    invalidateActivity(queryClient);
+  },
   // The Painel keeps the server state in the query cache; in the sample mode no stream is open.
   'server.state': applyServerState,
   'server.progress': applyServerProgress,

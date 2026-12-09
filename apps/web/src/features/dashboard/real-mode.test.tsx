@@ -6,6 +6,8 @@ import { axe } from '@/test/axe';
 import {
   http,
   HttpResponse,
+  makeActivityItem,
+  makeActivityPage,
   makeErrorResponse,
   makeMetricSample,
   makeMetricsHistory,
@@ -354,6 +356,39 @@ describe('the Painel with the real server', () => {
       await screen.findByText('Não foi possível confirmar quem está jogando');
 
       expect(await axe(container)).toHaveNoViolations();
+    });
+  });
+
+  describe('the shortcut of the Atividade', () => {
+    it('says the newest action the server recorded, and that there is none yet', async () => {
+      serve(ON);
+      await openPainel();
+      const shortcuts = screen.getByRole('navigation', { name: 'Atalhos' });
+      expect(await within(shortcuts).findByText('Nenhuma atividade ainda')).toBeInTheDocument();
+    });
+
+    it('reads the newest action and follows the activity event', async () => {
+      serve(ON);
+      let latest = makeActivityItem({
+        at: new Date(Date.now() - 5 * 60_000).toISOString(),
+        action: 'server.stop',
+        details: { result: 'succeeded' },
+      });
+      server.use(http.get('/api/activity', () => HttpResponse.json(makeActivityPage([latest]))));
+      const { stream } = await openPainel();
+      const shortcuts = screen.getByRole('navigation', { name: 'Atalhos' });
+      expect(
+        await within(shortcuts).findByText(/Sistema desligou o servidor · há 5 min/),
+      ).toBeInTheDocument();
+
+      latest = makeActivityItem({ action: 'server.start', details: { result: 'succeeded' } });
+      stream.send({ type: 'activity', data: { id: latest.id } });
+
+      expect(await within(shortcuts).findByText(/Sistema ligou o servidor/)).toBeInTheDocument();
+      expect(within(shortcuts).getByRole('link', { name: /Atividade/ })).toHaveAttribute(
+        'href',
+        '/activity',
+      );
     });
   });
 

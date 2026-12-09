@@ -50,38 +50,3 @@ export function GearIcon(props: SvgProps) {
     </svg>
   );
 }
-
-export function CalendarIcon(props: SvgProps) {
-  return (
-    <svg
-      aria-hidden="true"
-      width="13"
-      height="13"
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      {...props}
-    >
-      <rect x="2" y="3" width="12" height="11" rx="1.5" />
-      <path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" />
-    </svg>
-  );
-}
-
-export function SmallChevronIcon(props: SvgProps) {
-  return (
-    <svg
-      aria-hidden="true"
-      width="10"
-      height="10"
-      viewBox="0 0 12 12"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      {...props}
-    >
-      <path d="M3 4.5l3 3 3-3" />
-    </svg>
-  );
-}

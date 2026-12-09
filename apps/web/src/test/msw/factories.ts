@@ -1,4 +1,6 @@
 import {
+  ActivityItem,
+  ActivityPage,
   ErrorResponse,
   HealthResponse,
   MetricSample,
@@ -152,4 +154,26 @@ export function makeMetricsHistory({
     diskTotal: column(() => 100 * GIB),
     gaps: [],
   });
+}
+
+let nextActivityId = 1;
+
+// An action of the Sistema (starting the server), recorded now; `id` counts up by itself.
+export const makeActivityItem = defineFactory(
+  ActivityItem,
+  () =>
+    ({
+      id: nextActivityId++,
+      at: new Date().toISOString(),
+      author: { kind: 'system' },
+      action: 'server.start',
+      details: { operationId: 1, result: 'succeeded' },
+    }) as const,
+);
+
+export function makeActivityPage(
+  items: z.input<typeof ActivityItem>[] = [],
+  nextCursor: string | null = null,
+) {
+  return ActivityPage.parse({ items, nextCursor });
 }
