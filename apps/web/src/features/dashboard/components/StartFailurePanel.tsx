@@ -8,17 +8,11 @@ import { toast } from '@/shared/ui/primitives/sonner';
 import { cn } from '@/shared/utils/cn';
 import { formatTime } from '@/shared/utils/datetime';
 
+import { startFailureReason } from '../format';
+
 import { LogExcerpt } from './LogExcerpt';
 
 const FULL_LOG_URL = '/api/server/start-failure/log';
-
-function reasonText(failure: StartFailure): string {
-  if (failure.reason === 'exited') return 'O jogo encerrou durante a inicialização';
-  if (failure.reason === 'restart_loop') {
-    return 'O jogo reinicia em loop e nunca termina de ligar';
-  }
-  return `O servidor não terminou de ligar em ${failure.timeoutMinutes ?? 10} minutos`;
-}
 
 interface StartFailurePanelProps {
   // undefined: the reading of the failure did not work; the full log is still there to open.
@@ -49,7 +43,7 @@ export function StartFailurePanel({ failure, undo }: StartFailurePanelProps) {
           Últimas linhas do log
         </h2>
         <p className="text-[13px] leading-normal font-medium text-state-fault-fg">
-          {failure ? reasonText(failure) : 'Não foi possível ler o motivo desta tentativa'}
+          {failure ? startFailureReason(failure) : 'Não foi possível ler o motivo desta tentativa'}
         </p>
         {failure && (
           <p className="text-xs leading-normal text-text-muted">

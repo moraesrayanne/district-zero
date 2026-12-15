@@ -35,6 +35,7 @@ import { DashboardSkeleton } from './DashboardSkeleton';
 import { HistoryCard } from './HistoryCard';
 import { LogCard } from './LogCard';
 import { StartFailurePanel } from './StartFailurePanel';
+import { StartFailureSummary } from './StartFailureSummary';
 import { MetricsGrid } from './MetricsGrid';
 import { ConnectionLostNotice, SimulationStrip, WritesBlockedNotice } from './PanelNotices';
 import { PAGE_TITLE } from './page-title';
@@ -338,6 +339,12 @@ export function DashboardPage() {
           }
         />
         <ServerCard snapshot={snapshot} layout="mobile" />
+        {status === 'failed' &&
+          (DASHBOARD_MOCK
+            ? snapshot.recentLog.length > 0 && (
+                <StartFailureSummary sampleLines={snapshot.recentLog} />
+              )
+            : !startFailure.isPending && <StartFailureSummary failure={startFailure.data} />)}
         <PlayersCard snapshot={snapshot} layout="mobile" footer={autoShutdown} />
         <MetricsGrid snapshot={snapshot} layout="mobile" />
         <PendingChanges readOnly items={pendingItemsOf(snapshot)} serverStatus={status} />
