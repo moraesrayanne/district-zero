@@ -1,18 +1,22 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { CSRF_HEADER, CSRF_HEADER_VALUE } from '@dz/shared';
+import { CSRF_HEADER, CSRF_HEADER_VALUE, InstallModResponse } from '@dz/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { WORKSHOP_FIXTURES } from '../../test/workshop';
 import { loadConfig } from '../platform/config';
 import { DATABASE_FILE } from '../platform/db';
 import { createApp } from './composition-root';
 
 // Goals of PRD section 9 that CI can prove without a browser, with the real clock (no fake
-// timers): the state reaches the screen in 5 s, and the API leaves 0.5 s of that for drawing it.
+// timers). The state reaches the screen in 5 s and a write is confirmed in 2 s; the API leaves
+// 0.5 s of each for the screen. The ceilings are not raised to quiet a flaky run: find the cause.
 const STATE_BUDGET_MS = 4_500;
+const WRITE_BUDGET_MS = 1_500;
+const INI_FIXTURE = new URL('../../test/fixtures/ini/district.ini', import.meta.url);
 
 let dataDir: string;
 
@@ -76,48 +80,76 @@ async function waitForState(
   }
 }
 
+interface RunningApp {
+  app: Awaited<ReturnType<typeof createApp>>;
+  base: string;
+  cookie: string;
+  origin: string;
+  iniPath: string;
+}
+
+// The API with the simulator, listening on a free port. The folders of the host exist and pass the
+// self-check, so the writes are not blocked; the Workshop is the recorded one over the synthetic
+// folder of the tests.
+async function startApp(): Promise<RunningApp> {
+  const folders = Object.fromEntries(
+    ['server', 'logs', 'workshop', 'steamapps', 'run'].map((name) => [
+      name,
+      path.join(dataDir, name),
+    ]),
+  );
+  for (const folder of Object.values(folders)) mkdirSync(folder);
+  const iniPath = path.join(folders.server ?? '', 'district.ini');
+  cpSync(INI_FIXTURE, iniPath);
+  cpSync(WORKSHOP_FIXTURES, folders.workshop ?? '', { recursive: true });
+  const result = loadConfig({
+    NODE_ENV: 'test',
+    LOG_LEVEL: 'silent',
+    DZ_DATA_DIR: dataDir,
+    DZ_CONTROLLER_MODE: 'simulated',
+    DZ_STEAM_MODE: 'recorded',
+    DZ_SERVER_DIR: folders.server ?? '',
+    DZ_LOGS_DIR: folders.logs ?? '',
+    DZ_WORKSHOP_DIR: folders.workshop ?? '',
+    DZ_STEAMAPPS_DIR: folders.steamapps ?? '',
+    DZ_RUN_DIR: folders.run ?? '',
+  });
+  if (!result.ok) throw new Error(result.problems.join('; '));
+  const app = await createApp(result.config);
+  await app.listen({ port: 0, host: '127.0.0.1' });
+  const { port } = app.server.address() as AddressInfo;
+  return {
+    app,
+    base: `http://127.0.0.1:${port}`,
+    cookie: openSession(),
+    origin: result.config.publicOrigin,
+    iniPath,
+  };
+}
+
+function writeHeaders({ cookie, origin }: RunningApp): Record<string, string> {
+  return {
+    cookie,
+    origin,
+    [CSRF_HEADER.toLowerCase()]: CSRF_HEADER_VALUE,
+    'content-type': 'application/json',
+  };
+}
+
 describe('performance goals of the API (PRD section 9), with the simulator', () => {
   it(
     `delivers the new state on /api/events within ${STATE_BUDGET_MS} ms of the change`,
     { timeout: 15_000 },
     async () => {
-      // The folders of the host exist and pass the self-check, so the writes are not blocked.
-      const folders = Object.fromEntries(
-        ['server', 'logs', 'workshop', 'steamapps', 'run'].map((name) => [
-          name,
-          path.join(dataDir, name),
-        ]),
-      );
-      for (const folder of Object.values(folders)) mkdirSync(folder);
-      writeFileSync(path.join(folders.server ?? '', 'district.ini'), 'Mods=\n');
-      const result = loadConfig({
-        NODE_ENV: 'test',
-        LOG_LEVEL: 'silent',
-        DZ_DATA_DIR: dataDir,
-        DZ_CONTROLLER_MODE: 'simulated',
-        DZ_SERVER_DIR: folders.server ?? '',
-        DZ_LOGS_DIR: folders.logs ?? '',
-        DZ_WORKSHOP_DIR: folders.workshop ?? '',
-        DZ_STEAMAPPS_DIR: folders.steamapps ?? '',
-        DZ_RUN_DIR: folders.run ?? '',
-      });
-      if (!result.ok) throw new Error(result.problems.join('; '));
-      const app = await createApp(result.config);
-      await app.listen({ port: 0, host: '127.0.0.1' });
-      const { port } = app.server.address() as AddressInfo;
-      const cookie = openSession();
+      const running = await startApp();
+      const { app, base, cookie } = running;
 
-      const stream = await fetch(`http://127.0.0.1:${port}/api/events`, { headers: { cookie } });
+      const stream = await fetch(`${base}/api/events`, { headers: { cookie } });
       if (!stream.body) throw new Error('no event stream');
       const changedAt = Date.now();
-      const start = await fetch(`http://127.0.0.1:${port}/api/server/start`, {
+      const start = await fetch(`${base}/api/server/start`, {
         method: 'POST',
-        headers: {
-          cookie,
-          origin: result.config.publicOrigin,
-          [CSRF_HEADER.toLowerCase()]: CSRF_HEADER_VALUE,
-          'content-type': 'application/json',
-        },
+        headers: writeHeaders(running),
         body: '{}',
       });
       try {
@@ -130,6 +162,46 @@ describe('performance goals of the API (PRD section 9), with the simulator', () 
         expect(elapsed).toBeLessThanOrEqual(STATE_BUDGET_MS);
       } finally {
         await stream.body.cancel().catch(() => undefined);
+        await app.close();
+      }
+    },
+  );
+
+  it(
+    `confirms a write with the server off within ${WRITE_BUDGET_MS} ms of the request`,
+    { timeout: 15_000 },
+    async () => {
+      const running = await startApp();
+      const { app, base, cookie } = running;
+      try {
+        // The first poll of the supervisor says the server is off; until then a write would wait.
+        await expect
+          .poll(
+            async () => {
+              const response = await fetch(`${base}/api/server`, { headers: { cookie } });
+              return ((await response.json()) as { status: string }).status;
+            },
+            { timeout: 10_000, interval: 100 },
+          )
+          .toBe('off');
+
+        const requestedAt = Date.now();
+        const response = await fetch(`${base}/api/mods`, {
+          method: 'POST',
+          headers: writeHeaders(running),
+          body: JSON.stringify({
+            workshopId: '1000000002',
+            modIds: ['ExampleLib'],
+            mapFolders: [],
+          }),
+        });
+        const elapsed = Date.now() - requestedAt;
+
+        expect(response.status).toBe(200);
+        expect(InstallModResponse.parse(await response.json()).result).toBe('applied');
+        expect(readFileSync(running.iniPath, 'utf8')).toContain('ExampleLib');
+        expect(elapsed).toBeLessThanOrEqual(WRITE_BUDGET_MS);
+      } finally {
         await app.close();
       }
     },

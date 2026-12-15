@@ -8,8 +8,9 @@ const DIST_DIR = join(import.meta.dirname, '..', 'dist');
 const MANIFEST_PATH = join(DIST_DIR, '.vite', 'manifest.json');
 
 // Gzipped JavaScript that opening "/" loads: the entry, the route chunk and the page of the Painel
-// (measured at 203.9 KB on 2026-12-08, plus 10%). It grows only by an explicit decision: change the
-// number in the same PR as whatever made it grow, and say why.
+// (measured at 217.1 KB on 2026-12-15, after the alerts and the start failure summary; it was 203.9
+// KB on 2026-12-08). The limit stays tight on purpose: it grows only by an explicit decision, so
+// change the number in the same PR as whatever made it grow, and say why.
 const PANEL_BUDGET_BYTES = 225 * 1024;
 const PANEL_PAGE = 'src/features/dashboard/components/DashboardPage.tsx';
 
