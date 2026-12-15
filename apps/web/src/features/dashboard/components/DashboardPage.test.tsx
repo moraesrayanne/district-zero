@@ -438,6 +438,17 @@ describe('Painel on a phone', () => {
     expect(screen.getByText(/Veja o log no computador/)).toBeInTheDocument();
   });
 
+  it('shows the last lines of the failed start, only to read, with a pointer to the computer', async () => {
+    await renderPage(
+      { ...OFF, status: 'failed', recentLog: ['linha 1', 'linha 2'] },
+      { phone: true },
+    );
+
+    expect(screen.getByText(/linha 1\s+linha 2/)).toBeVisible();
+    expect(screen.getByText('Para desfazer as mudanças, use o computador.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Desfazer/ })).not.toBeInTheDocument();
+  });
+
   it('focuses Cancelar in the sheet of the players and closes it with Esc', async () => {
     await renderPage({ players: samplePlayers(2) }, { phone: true });
     const actions = user();

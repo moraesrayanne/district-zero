@@ -1,4 +1,4 @@
-import type { ServerStatus } from '@dz/shared';
+import type { ServerStatus, StartFailure } from '@dz/shared';
 
 import type { MetricId } from '@/shared/ui/metrics';
 import { STEP_LABELS } from '@/shared/ui/stepper';
@@ -11,6 +11,13 @@ const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 
 const JUST_NOW = 'agora mesmo';
+
+// Why the start failed, as the failed-start panels of the computer and the phone word it.
+export function startFailureReason(failure: StartFailure): string {
+  if (failure.reason === 'exited') return 'O jogo encerrou durante a inicialização';
+  if (failure.reason === 'restart_loop') return 'O jogo reinicia em loop e nunca termina de ligar';
+  return `O servidor não terminou de ligar em ${failure.timeoutMinutes ?? 10} minutos`;
+}
 
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 

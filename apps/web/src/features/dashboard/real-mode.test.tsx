@@ -723,6 +723,36 @@ describe('the Painel with the real server', () => {
       expect(screen.queryByRole('button', { name: /Reiniciar/ })).not.toBeInTheDocument();
     });
 
+    it('reads why the start failed, with the lines and a pointer to undo on the computer', async () => {
+      installMatchMedia(390);
+      serve({ status: 'failed', step: 'loadWorld' });
+      server.use(
+        http.get('/api/server/start-failure', () =>
+          HttpResponse.json(
+            makeStartFailureResponse({
+              failure: {
+                reason: 'timeout',
+                attemptStartedAt: '2026-12-08T11:40:00.000Z',
+                failedAt: '2026-12-08T11:50:00.000Z',
+                timeoutMinutes: 10,
+                lines: ['Loading world stopped here'],
+                truncated: false,
+              },
+            }),
+          ),
+        ),
+      );
+      await openPainel();
+
+      expect(await screen.findByText('Loading world stopped here')).toBeInTheDocument();
+      expect(
+        screen.getByText('O servidor não terminou de ligar em 10 minutos'),
+      ).toBeInTheDocument();
+      expect(screen.getByText('Para desfazer as mudanças, use o computador.')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Desfazer/ })).not.toBeInTheDocument();
+      expect(button('Ligar servidor')).toBeInTheDocument();
+    });
+
     it('blocks the button and warns when the connection drops', async () => {
       installMatchMedia(390);
       serve(ON);
