@@ -10,6 +10,7 @@ import { LOGS_TAIL_MAX, type LogLine } from '@dz/shared/controller';
 import { readLine, sanitizeLogLine, type LogMarker } from '../../core/log-markers';
 import {
   createInitialState,
+  isRestartLoop,
   nextState,
   startDeadline,
   startsTheServer,
@@ -29,6 +30,7 @@ import { type GameRun } from './players/ports';
 import { type BackupStatusPort, type ControllerPort, type OperationPort } from './ports';
 import { type OperationsRepository } from './operations-repository';
 import { type ObservationsRepository, type SavedObservation } from './repository';
+import { type SavedStartFailure } from './operations-repository';
 
 export const POLL_INTERVAL_MS = 2_000;
 // Three failed reads in a row, about 6 s, before the panel is told it has no information.
@@ -90,6 +92,11 @@ interface Attempt {
   sawDownload: boolean;
 }
 
+// The failure of a game that restarts in a loop. Memory only: the container was not started by an
+// operation, so there is no row to keep it in, and after a restart of the API the loop is seen
+// again within a few restarts.
+export type LoopFailure = Omit<SavedStartFailure, 'operationId'>;
+
 const ATTEMPT_STATUSES: readonly ServerStatus[] = ['starting', 'updating', 'offline'];
 
 function isDownload(marker: LogMarker): boolean {
@@ -135,6 +142,8 @@ export interface Supervisor {
   recentLines(): readonly string[];
   // Ends when the failure of the last attempt is saved (at once when there is nothing to save).
   failureSaved(): Promise<void>;
+  // The failure while the game restarts in a loop; null otherwise.
+  loopFailure(): LoopFailure | null;
 }
 
 interface OpenStream {
@@ -171,6 +180,8 @@ export function createSupervisor(deps: SupervisorDeps): Supervisor {
   let saving: Promise<void> = Promise.resolve();
   let attempt: Attempt | null = null;
   let capturing: Promise<void> = Promise.resolve();
+  let loopFailure: LoopFailure | null = null;
+  let loopId = 0;
   const markerListeners = new Set<(marker: LogMarker) => void>();
 
   const nowMs = () => clock.now().getTime();
@@ -348,6 +359,39 @@ export function createSupervisor(deps: SupervisorDeps): Supervisor {
       .catch(logAttemptError('could not save the failure of the start'));
   }
 
+  // Docker keeps restarting the game and it never reaches SERVER STARTED (RESTART_LOOP_LIMIT). The
+  // lines are read from the first run that died; the loop is over when the status leaves it.
+  function failLoop(after: InternalState) {
+    const failedAt = clock.now();
+    const since = new Date(after.restartStreak.since ?? failedAt.toISOString());
+    loopId += 1;
+    const id = loopId;
+    recordActivity('server.start_failed', { reason: 'restart_loop', timeoutMinutes: null });
+    capturing = capturing
+      .then(async () => {
+        const snapshot = await snapshotLines(since);
+        if (id !== loopId || !isRestartLoop(state)) return;
+        loopFailure = {
+          reason: 'restart_loop',
+          attemptStartedAt: since,
+          sawDownload: false,
+          failedAt,
+          lines: snapshot.lines,
+          truncated: snapshot.truncated,
+        };
+      })
+      .catch(logAttemptError('could not save the failure of the restart loop'));
+  }
+
+  function watchLoop(before: InternalState, after: InternalState) {
+    if (!isRestartLoop(after)) {
+      loopId += 1;
+      loopFailure = null;
+      return;
+    }
+    if (!isRestartLoop(before)) failLoop(after);
+  }
+
   // The attempt starts when the executor tells the controller to start the game (a start, or the
   // second half of a restart). A download in the log gives it the longer limit.
   function watchAttempt(before: InternalState, after: InternalState, event: ServerEvent) {
@@ -378,7 +422,9 @@ export function createSupervisor(deps: SupervisorDeps): Supervisor {
         .catch(logAttemptError('could not save the download of the attempt'));
     }
     if (before.status !== 'failed' && after.status === 'failed') {
-      failAttempt(attempt, event.type === 'start.timed_out' ? 'timeout' : 'exited');
+      // The loop has its own failure (and the lines of the whole loop, not of the attempt).
+      if (!isRestartLoop(after))
+        failAttempt(attempt, event.type === 'start.timed_out' ? 'timeout' : 'exited');
       attempt = null;
       return;
     }
@@ -426,6 +472,7 @@ export function createSupervisor(deps: SupervisorDeps): Supervisor {
     if (after.status === 'on' && before.status !== 'on')
       followUntilMs = nowMs() + FOLLOW_AFTER_ON_MS;
     recordWhatHappened(before, after);
+    watchLoop(before, after);
     watchAttempt(before, after, event);
     persist(before, after);
     publish();
@@ -680,5 +727,6 @@ export function createSupervisor(deps: SupervisorDeps): Supervisor {
     gameRun: () => gameRunOf(state),
     recentLines: () => [...lines],
     failureSaved: () => capturing,
+    loopFailure: () => loopFailure,
   };
 }

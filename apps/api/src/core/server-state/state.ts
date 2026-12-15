@@ -1,4 +1,5 @@
 import type { OperationKind, ServerState, ServerStatus, StartStep } from '@dz/shared';
+import { NO_RESTART_STREAK } from './restart-loop';
 import type { InternalState } from './types';
 
 const STARTS_THE_SERVER: readonly OperationKind[] = ['start', 'restart', 'recover'];
@@ -31,6 +32,7 @@ export function createInitialState(now: Date, simulated: boolean): InternalState
     observedAt: at,
     container: null,
     resume: 'off',
+    restartStreak: NO_RESTART_STREAK,
   };
 }
 

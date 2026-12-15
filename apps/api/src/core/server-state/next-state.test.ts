@@ -11,7 +11,9 @@ import { readSampleLines } from '../../test-support/log-samples';
 import { readLine, type LogMarker } from '../log-markers';
 import {
   createInitialState,
+  isRestartLoop,
   nextState,
+  RESTART_LOOP_LIMIT,
   toPublic,
   type InternalState,
   type ObservedContainer,
@@ -502,6 +504,155 @@ describe('nextState: what must not change anything', () => {
     const from = stateAt('stopping', { operation: operation('restart') });
 
     expect(nextState(from, observed(STOPPED), T1).operation?.kind).toBe('restart');
+  });
+});
+
+describe('nextState: a game that restarts in a loop', () => {
+  // What Docker does with `restart: unless-stopped` when the game dies on every boot: a new run,
+  // a restart count one higher, and the log never reaches SERVER STARTED.
+  const run = (restartCount: number): ObservedContainer => ({
+    running: true,
+    startedAt: `2026-12-08T11:0${restartCount}:00.000Z`,
+    restartCount,
+  });
+  const after = (state: InternalState, restartCount: number, at = T1) =>
+    nextState(state, observed(run(restartCount)), at);
+
+  it(`gives "failed" at the restart number ${RESTART_LOOP_LIMIT}, not before`, () => {
+    let state = stateAt('starting', { container: run(0) });
+
+    state = after(state, 1);
+    expect(state.status).toBe('starting');
+    state = after(state, 2);
+    expect(state.status).toBe('starting');
+    state = after(state, 3, T2);
+
+    expect(state.status).toBe('failed');
+    expect(state.statusSince).toBe(T2.toISOString());
+    expect(state.incident).toBeNull();
+    expect(isRestartLoop(state)).toBe(true);
+    expect(state.restartStreak).toEqual({ count: 3, since: run(0).startedAt });
+  });
+
+  it('stays "failed" while the restarts go on, without starting over', () => {
+    const failed = after(after(after(stateAt('starting', { container: run(0) }), 1), 2), 3, T1);
+
+    const result = after(failed, 4, T2);
+
+    expect(result.status).toBe('failed');
+    expect(result.statusSince).toBe(T1.toISOString());
+    expect(result.restartStreak.count).toBe(4);
+  });
+
+  it('counts the restarts through the moments when the container is seen stopped', () => {
+    let state = stateAt('starting', { container: run(0) });
+
+    state = nextState(state, observed({ ...run(0), running: false }), T1);
+    state = after(state, 1);
+    state = nextState(state, observed({ ...run(1), running: false }), T1);
+    state = after(state, 2);
+    state = after(state, 3);
+
+    expect(isRestartLoop(state)).toBe(true);
+  });
+
+  it('counts the restarts that came between two readings', () => {
+    const state = after(stateAt('starting', { container: run(0) }), 3);
+
+    expect(isRestartLoop(state)).toBe(true);
+  });
+
+  it('also gives "failed" when the game was on and then never gets back', () => {
+    let state = stateAt('on', { container: run(0) });
+
+    for (const count of [1, 2, 3]) state = after(state, count);
+
+    expect(isRestartLoop(state)).toBe(true);
+  });
+
+  it('forgets the restarts when the game reaches SERVER STARTED', () => {
+    const restarted = after(after(stateAt('starting', { container: run(0) }), 1), 2);
+
+    const result = nextState(restarted, SERVER_STARTED, T2);
+
+    expect(result.status).toBe('on');
+    expect(result.restartStreak.count).toBe(0);
+    expect(after(result, 3).status).toBe('starting');
+  });
+
+  it('also leaves "failed" if SERVER STARTED finally comes', () => {
+    const failed = after(stateAt('starting', { container: run(0) }), 3);
+
+    const result = nextState(failed, SERVER_STARTED, T2);
+
+    expect(result.status).toBe('on');
+    expect(isRestartLoop(result)).toBe(false);
+  });
+
+  it('forgets the restarts when someone starts the container again', () => {
+    const failed = after(stateAt('starting', { container: run(0) }), 3);
+
+    const result = nextState(
+      failed,
+      observed({ running: true, startedAt: '2026-12-08T12:30:00.000Z', restartCount: 0 }),
+      T2,
+    );
+
+    expect(result.status).toBe('starting');
+    expect(result.restartStreak.count).toBe(0);
+  });
+
+  it('forgets the restarts when a power operation of the dashboard begins', () => {
+    const failed = after(stateAt('starting', { container: run(0) }), 3);
+
+    const result = nextState(failed, started('start'), T2);
+
+    expect(result.status).toBe('starting');
+    expect(result.restartStreak.count).toBe(0);
+  });
+
+  it('forgets the restarts when the container is stopped on purpose', () => {
+    const stopping = stateAt('stopping', {
+      container: run(2),
+      restartStreak: { count: 2, since: run(0).startedAt },
+    });
+
+    const result = nextState(stopping, observed({ ...run(2), running: false }), T2);
+
+    expect(result.status).toBe('off');
+    expect(result.restartStreak.count).toBe(0);
+  });
+
+  it('keeps the restarts when the contact is lost and comes back', () => {
+    const lost = nextState(
+      after(stateAt('starting', { container: run(0) }), 1),
+      {
+        type: 'controller.unreachable',
+      },
+      T1,
+    );
+
+    const result = after(lost, 3, T2);
+
+    expect(isRestartLoop(result)).toBe(true);
+  });
+
+  it('is not a loop when the status is "failed" for another reason', () => {
+    const timedOut = nextState(
+      stateAt('starting', { container: run(0) }),
+      { type: 'start.timed_out' },
+      T1,
+    );
+
+    expect(timedOut.status).toBe('failed');
+    expect(isRestartLoop(timedOut)).toBe(false);
+  });
+
+  it('gives a state that still passes the ServerState schema, with nothing of the streak', () => {
+    const failed = after(stateAt('starting', { container: run(0) }), 3);
+
+    expect(toPublic(failed)).not.toHaveProperty('restartStreak');
+    expect(ServerState.safeParse(toPublic(failed)).success).toBe(true);
   });
 });
 

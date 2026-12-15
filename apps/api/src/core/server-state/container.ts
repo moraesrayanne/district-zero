@@ -1,3 +1,4 @@
+import { NO_RESTART_STREAK, RESTART_LOOP_LIMIT } from './restart-loop';
 import { change, enter, startsTheServer } from './state';
 import type { InternalState, ObservedContainer, ServerEvent } from './types';
 
@@ -74,6 +75,46 @@ function onRunning(
   return onRestartedWhileRunning(state, now);
 }
 
+// The restarts the restart policy of Docker made, counted from the restart count. A start that is
+// not one of them (a new container, a restart count that went down, a start from outside) begins
+// the count again, and so does anything that is not waiting for the game: off, stopping.
+function countRestarts(
+  after: InternalState,
+  previous: ObservedContainer | null,
+  current: ObservedContainer,
+): InternalState['restartStreak'] {
+  if (after.status === 'off' || after.status === 'stopping') return NO_RESTART_STREAK;
+  if (previous === null) return after.restartStreak;
+
+  const restarts = current.restartCount - previous.restartCount;
+  if (restarts <= 0) return current.running ? NO_RESTART_STREAK : after.restartStreak;
+  return {
+    count: after.restartStreak.count + restarts,
+    since: after.restartStreak.since ?? previous.startedAt,
+  };
+}
+
+// The game keeps dying before SERVER STARTED and Docker keeps bringing it back: "Falhou ao ligar"
+// instead of an endless "Ligando". Once declared it stays, even though each new run looks like a
+// start, until the game reaches SERVER STARTED or someone starts it (E5-08 covers the rest).
+function trackRestarts(
+  before: InternalState,
+  next: InternalState,
+  previous: ObservedContainer | null,
+  current: ObservedContainer,
+  now: Date,
+): InternalState {
+  const restartStreak = countRestarts(next, previous, current);
+  if (restartStreak.count < RESTART_LOOP_LIMIT) {
+    if (restartStreak === next.restartStreak) return next;
+    return { ...next, restartStreak };
+  }
+  if (before.status === 'failed') {
+    return change(before, now, { restartStreak, container: current });
+  }
+  return enter(next, 'failed', now, { restartStreak, incident: null });
+}
+
 export function onContainerObserved(
   state: InternalState,
   event: ContainerObserved,
@@ -94,7 +135,9 @@ export function onContainerObserved(
   const next = current.running
     ? onRunning(base, state.container, current, now)
     : onStopped(base, state.container, now);
-  const settled = change(next, now, { container: current });
+  const settled = change(trackRestarts(base, next, state.container, current, now), now, {
+    container: current,
+  });
   if (!lostContact) return settled;
   return { ...settled, statusSince: now.toISOString() };
 }

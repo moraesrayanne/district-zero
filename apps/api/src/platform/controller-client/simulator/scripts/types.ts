@@ -9,6 +9,7 @@ export interface ScriptLine {
 export interface Script {
   lines: readonly ScriptLine[];
   // The container stops by itself at this offset. With `restart` the restart policy
-  // (unless-stopped) brings it back, running the normal script.
-  exit?: { atMs: number; code: number; restart?: boolean };
+  // (unless-stopped) brings it back, running the normal script, or this same one with `again`
+  // (a failure that does not go away by itself, so the container restarts in a loop).
+  exit?: { atMs: number; code: number; restart?: boolean; again?: boolean };
 }

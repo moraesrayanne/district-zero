@@ -14,6 +14,9 @@ const FULL_LOG_URL = '/api/server/start-failure/log';
 
 function reasonText(failure: StartFailure): string {
   if (failure.reason === 'exited') return 'O jogo encerrou durante a inicialização';
+  if (failure.reason === 'restart_loop') {
+    return 'O jogo reinicia em loop e nunca termina de ligar';
+  }
   return `O servidor não terminou de ligar em ${failure.timeoutMinutes ?? 10} minutos`;
 }
 

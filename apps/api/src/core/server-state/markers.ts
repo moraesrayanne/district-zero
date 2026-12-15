@@ -1,5 +1,6 @@
 import { START_STEPS, type StartStep } from '@dz/shared';
 import type { LogMarker } from '../log-markers';
+import { NO_RESTART_STREAK } from './restart-loop';
 import { change, enter } from './state';
 import type { InternalState } from './types';
 
@@ -51,7 +52,8 @@ export function onLogMarker(
       // Also from `failed`: SERVER STARTED can come after the time limit.
       if (state.status === 'on') return state;
       if (state.status === 'starting' || state.status === 'updating' || state.status === 'failed') {
-        return enter(state, 'on', now, at === undefined ? {} : { onlineSince: at });
+        const onlineSince = at === undefined ? {} : { onlineSince: at };
+        return enter(state, 'on', now, { ...onlineSince, restartStreak: NO_RESTART_STREAK });
       }
       return state;
     default:

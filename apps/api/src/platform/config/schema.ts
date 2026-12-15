@@ -13,6 +13,7 @@ export const SIMULATOR_SCENARIOS = [
   'hang',
   'mod_fail',
   'crash',
+  'restart_loop',
 ] as const;
 export type SimulatorScenario = (typeof SIMULATOR_SCENARIOS)[number];
 // `recorded` answers from the recorded files, with no network and no key (ADR-0010).

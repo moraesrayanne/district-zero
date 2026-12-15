@@ -237,7 +237,7 @@ describe('loadConfig controller modes', () => {
 
   it('refuses an unknown scenario, listing the valid ones', () => {
     expect(problemsOf({ DZ_SIMULATOR_SCENARIO: 'explode' })).toEqual([
-      'DZ_SIMULATOR_SCENARIO: valor inválido; use um de: normal, update, mod_download, start_fail, hang, mod_fail, crash',
+      'DZ_SIMULATOR_SCENARIO: valor inválido; use um de: normal, update, mod_download, start_fail, hang, mod_fail, crash, restart_loop',
     ]);
   });
 

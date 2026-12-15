@@ -31,6 +31,7 @@ export interface SimulatorOptions {
 }
 
 interface Run {
+  scenario: SimulatorScenario;
   startedAtMs: number;
   script: Script;
   endedAtMs: number | null;
@@ -178,7 +179,13 @@ export class ControllerSimulator implements ControllerPort {
   }
 
   private begin(atMs: number, scenario: SimulatorScenario = this.scenario): void {
-    this.runs.push({ startedAtMs: atMs, script: SCRIPTS[scenario], endedAtMs: null, extra: [] });
+    this.runs.push({
+      scenario,
+      startedAtMs: atMs,
+      script: SCRIPTS[scenario],
+      endedAtMs: null,
+      extra: [],
+    });
   }
 
   private end(run: Run, atMs: number, exitCode: number): void {
@@ -201,7 +208,7 @@ export class ControllerSimulator implements ControllerPort {
       this.end(run, exitAtMs, exit.code);
       if (!exit.restart) return;
       this.restartCount += 1;
-      this.begin(exitAtMs, 'normal');
+      this.begin(exitAtMs, exit.again === true ? run.scenario : 'normal');
     }
   }
 

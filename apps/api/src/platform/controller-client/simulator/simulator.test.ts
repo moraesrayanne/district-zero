@@ -285,6 +285,20 @@ describe('other scenarios', () => {
   });
 });
 
+describe('the restart_loop scenario', () => {
+  it('fails the same way on every restart, with the count going up and no SERVER STARTED', async () => {
+    const { simulator, clock, texts } = setup('restart_loop');
+    await simulator.start();
+
+    clock.advance((SCRIPTS.restart_loop.exit?.atMs ?? 0) * 3);
+
+    await expect(simulator.getState()).resolves.toMatchObject({ running: true, restartCount: 3 });
+    const all = await texts();
+    expect(all.filter((text) => text.includes('after update job'))).toHaveLength(3);
+    expect(has(all, 'SERVER STARTED')).toBe(false);
+  });
+});
+
 describe('helpers for tests', () => {
   it('externalStart turns the container on without an operation', async () => {
     const { simulator } = setup();

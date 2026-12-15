@@ -24,7 +24,7 @@ export interface StartFailureService {
 }
 
 export interface StartFailureDeps {
-  supervisor: Pick<Supervisor, 'state' | 'failureSaved'>;
+  supervisor: Pick<Supervisor, 'state' | 'failureSaved' | 'loopFailure'>;
   failures: Pick<OperationsRepository, 'latestFailure'>;
   controller: Pick<ControllerPort, 'logs'>;
 }
@@ -50,7 +50,8 @@ export function createStartFailureService({
   async function readSaved() {
     if (supervisor.state().status !== 'failed') return null;
     await supervisor.failureSaved();
-    return failures.latestFailure();
+    // A loop is newer than any attempt saved before it.
+    return supervisor.loopFailure() ?? (await failures.latestFailure());
   }
 
   return {

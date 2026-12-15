@@ -1,3 +1,4 @@
+import { NO_RESTART_STREAK } from './restart-loop';
 import { change, enter, isPowerOperation, startsTheServer } from './state';
 import type { InternalState, ServerEvent } from './types';
 
@@ -25,7 +26,12 @@ export function onOperationStarted(
     return change(state, now, { operation });
   }
   // A new power operation closes the previous incident and the "started outside" notice.
-  const cleared = { operation, incident: null, externalStart: false };
+  const cleared = {
+    operation,
+    incident: null,
+    externalStart: false,
+    restartStreak: NO_RESTART_STREAK,
+  };
   if (state.status === 'offline') return change(state, now, cleared);
 
   if (event.kind === 'start') {
