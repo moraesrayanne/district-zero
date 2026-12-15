@@ -276,6 +276,88 @@ describe('the time limit of a start', () => {
   });
 });
 
+describe('a game that restarts in a loop', () => {
+  // The container the dashboard did not start (or whose operation is over): Docker brings it back
+  // after each failure, the log never reaches SERVER STARTED, and the restart count keeps rising.
+  async function startLoopOutside() {
+    const rig = createRig({ scenario: 'restart_loop' });
+    await rig.supervisor.start();
+    rig.simulator.externalStart();
+    await rig.tickAt(0);
+    return rig;
+  }
+
+  it('is still "Ligando" after the restart before the limit, and "Falhou ao ligar" at the third', async () => {
+    const rig = await startLoopOutside();
+
+    // The game dies every 5.5 s: two restarts at 12 s, the third one at 16.5 s.
+    await rig.tickAt(12_000);
+    expect(rig.status()).toBe('starting');
+    await rig.tickAt(16_000);
+    expect(rig.status()).toBe('starting');
+    await rig.tickAt(17_000);
+
+    expect(rig.status()).toBe('failed');
+    expect(rig.supervisor.state().incident).toBeNull();
+  });
+
+  it('gives the reason and the last lines of the loop, with no time limit', async () => {
+    const rig = await startLoopOutside();
+
+    await rig.tickUntil(rig.failed, 0);
+
+    const failure = await rig.service.current();
+    expect(failure).toMatchObject({
+      reason: 'restart_loop',
+      timeoutMinutes: null,
+      attemptStartedAt: START.toISOString(),
+    });
+    expect(failure?.lines.join('\n')).toContain("Error! App '380870' state is 0x6");
+    expect(failure?.lines.length).toBeLessThanOrEqual(100);
+    expect(rig.startFailures()).toEqual([
+      {
+        actor: 'system',
+        action: 'server.start_failed',
+        details: { reason: 'restart_loop', timeoutMinutes: null },
+      },
+    ]);
+  });
+
+  it('stays "Falhou ao ligar", recording the failure once, while the restarts go on', async () => {
+    const rig = await startLoopOutside();
+    await rig.tickUntil(rig.failed, 0);
+    const failedSince = rig.supervisor.state().statusSince;
+
+    await rig.tickAt(5 * MINUTE);
+    await rig.tickAt(5 * MINUTE + 2_000);
+
+    expect(rig.supervisor.state().statusSince).toBe(failedSince);
+    expect(rig.startFailures()).toHaveLength(1);
+    expect(await rig.service.current()).toMatchObject({ reason: 'restart_loop' });
+  });
+
+  it('gives the whole log of the loop to download', async () => {
+    const rig = await startLoopOutside();
+    await rig.tickUntil(rig.failed, 0);
+
+    const { text, filename } = await rig.service.fullLog();
+
+    expect(text).toContain("Error! App '380870' state is 0x6");
+    expect(filename).toBe('falha-ao-ligar-2026-12-08.log');
+  });
+
+  it('does not save the loop as the failure of the attempt of an operation', async () => {
+    const rig = createRig({ scenario: 'restart_loop' });
+    await rig.startAttempt();
+    rig.supervisor.dispatch({ type: 'operation.finished', ok: true });
+
+    await rig.tickUntil(rig.failed, 0);
+
+    expect(await rig.operations.latestFailure()).toBeNull();
+    expect(await rig.service.current()).toMatchObject({ reason: 'restart_loop' });
+  });
+});
+
 describe('the API restarting in the middle of an attempt', () => {
   async function restarted(minutesAway: number) {
     const first = createRig({ firstLines: [] });

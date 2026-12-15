@@ -90,9 +90,9 @@ export const ServerState = z.strictObject({
 });
 export type ServerState = z.infer<typeof ServerState>;
 
-// Why the attempt of the dashboard to start the server failed: the time limit ended, or the game
-// stopped on its own before SERVER STARTED.
-export const START_FAILURE_REASONS = ['timeout', 'exited'] as const;
+// Why the start of the server failed: the time limit ended, the game stopped on its own before
+// SERVER STARTED, or Docker kept restarting it without it ever getting there (`restart_loop`).
+export const START_FAILURE_REASONS = ['timeout', 'exited', 'restart_loop'] as const;
 export const StartFailureReason = z.enum(START_FAILURE_REASONS);
 export type StartFailureReason = z.infer<typeof StartFailureReason>;
 

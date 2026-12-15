@@ -8,11 +8,20 @@ export interface ObservedContainer {
   restartCount: number;
 }
 
+// The restarts the restart policy made since the game last reached SERVER STARTED (or since
+// someone started it): `since` is when the run that died first had started, the point from which
+// the log of the loop is read.
+export interface RestartStreak {
+  count: number;
+  since: string | null;
+}
+
 // The public state plus what the function needs to remember between two events.
 export type InternalState = ServerState & {
   container: ObservedContainer | null;
   // The status before the dashboard lost contact: the next observation starts from it.
   resume: Exclude<ServerStatus, 'offline'>;
+  restartStreak: RestartStreak;
 };
 
 export type ServerEvent =

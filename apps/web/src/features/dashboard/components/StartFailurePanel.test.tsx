@@ -51,6 +51,16 @@ describe('StartFailurePanel', () => {
     expect(screen.getByText('O jogo encerrou durante a inicialização')).toBeInTheDocument();
   });
 
+  it('gives the reason of a game that restarts in a loop', () => {
+    render(
+      <StartFailurePanel failure={{ ...TIMEOUT, reason: 'restart_loop', timeoutMinutes: null }} />,
+    );
+
+    expect(
+      screen.getByText('O jogo reinicia em loop e nunca termina de ligar'),
+    ).toBeInTheDocument();
+  });
+
   it('opens the full log in another tab, safely', () => {
     render(<StartFailurePanel failure={TIMEOUT} />);
 
