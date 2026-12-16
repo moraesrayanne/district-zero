@@ -92,11 +92,14 @@ function problemOf(error: unknown): string {
 
 function Shell({
   header,
+  opener,
   onClose,
   children,
   footer,
 }: {
   header: ReactNode;
+  // What had the focus before the window opened: the focus goes back there when it closes.
+  opener: Element | null;
   onClose: () => void;
   children?: ReactNode;
   footer: ReactNode;
@@ -108,7 +111,13 @@ function Shell({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="top-[110px] w-[560px]">
+      <DialogContent
+        className="top-[110px] w-[560px]"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+        }}
+      >
         <DialogHeader className="flex gap-3.5 pb-0">{header}</DialogHeader>
         {children}
         <DialogFooter className="items-center">{footer}</DialogFooter>
@@ -177,11 +186,13 @@ function RequiredItems({
 function InstallForm({
   item,
   check,
+  opener,
   refreshCheck,
   onClose,
   onInstallFirst,
 }: {
   item: WorkshopItemDetails;
+  opener: Element | null;
   check: InstallCheckResponse;
   refreshCheck: () => void;
   onClose: (installed: boolean) => void;
@@ -242,6 +253,7 @@ function InstallForm({
 
   return (
     <Shell
+      opener={opener}
       onClose={() => {
         if (!install.isPending) onClose(false);
       }}
@@ -398,6 +410,8 @@ function InstallForm({
 export function InstallModDialog({ workshopId, onClose, onInstallFirst }: InstallModDialogProps) {
   const item = useWorkshopItem(workshopId);
   const check = useInstallCheck(workshopId);
+  // The window changes its content while it loads, so what had the focus is kept here.
+  const [opener] = useState(() => document.activeElement);
 
   if (item.data && check.data) {
     return (
@@ -405,6 +419,7 @@ export function InstallModDialog({ workshopId, onClose, onInstallFirst }: Instal
         key={workshopId}
         item={item.data}
         check={check.data}
+        opener={opener}
         refreshCheck={() => {
           void check.refetch();
         }}
@@ -422,6 +437,7 @@ export function InstallModDialog({ workshopId, onClose, onInstallFirst }: Instal
   if (failure) {
     return (
       <Shell
+        opener={opener}
         onClose={close}
         header={
           <div>
@@ -452,6 +468,7 @@ export function InstallModDialog({ workshopId, onClose, onInstallFirst }: Instal
 
   return (
     <Shell
+      opener={opener}
       onClose={close}
       header={
         <div>

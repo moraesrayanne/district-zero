@@ -11,6 +11,7 @@ import { ModCard } from './ModCard';
 
 interface InstalledTabProps {
   onRemove: (mod: InstalledMod) => void;
+  onOpen: (mod: InstalledMod) => void;
   // The empty list leads to the other tab.
   onBrowseWorkshop: () => void;
 }
@@ -26,7 +27,7 @@ function Loading() {
 }
 
 // The mods of the district.ini, joined with what the Workshop folder and the mod.info say.
-export function InstalledTab({ onRemove, onBrowseWorkshop }: InstalledTabProps) {
+export function InstalledTab({ onRemove, onOpen, onBrowseWorkshop }: InstalledTabProps) {
   const installed = useInstalledMods();
 
   if (installed.isPending) return <Loading />;
@@ -85,6 +86,7 @@ export function InstalledTab({ onRemove, onBrowseWorkshop }: InstalledTabProps) 
                 mod={mod}
                 warnings={warnings.filter((warning) => warning.workshopId === mod.workshopId)}
                 onRemove={onRemove}
+                onOpen={onOpen}
               />
             ))}
           </ul>

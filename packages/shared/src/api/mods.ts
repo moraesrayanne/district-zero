@@ -59,7 +59,12 @@ export type RequiredItem = z.infer<typeof RequiredItem>;
 
 // GET /api/mods/workshop/:workshopId. The Mod IDs and the map folders come from the description of
 // the page (the mod.info only exists after the download); an empty list means the person types them.
+export const MAX_DESCRIPTION_LENGTH = 20_000;
+
 export const WorkshopItemDetails = WorkshopItemSummary.extend({
+  // The whole text of the page, BBCode included: the screen turns it into plain text (never HTML).
+  // Cut at MAX_DESCRIPTION_LENGTH so one huge page cannot weigh on the answer.
+  description: z.string().max(MAX_DESCRIPTION_LENGTH),
   modIds: z.array(z.string()),
   mapFolders: z.array(z.string()),
   requiredItems: z.array(RequiredItem),

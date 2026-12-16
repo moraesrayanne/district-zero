@@ -27,7 +27,7 @@ describe('details', () => {
     expect(item.modIds).toEqual(['ExampleVehicles', 'ExampleVehiclesTrailers']);
     expect(item.mapFolders).toEqual([]);
     expect(item.requiredItems[0]).toEqual({ workshopId: '1000000002', title: 'Example Library' });
-    expect(item).not.toHaveProperty('description');
+    expect(item.description).toContain('[h1]Example Vehicle Pack[/h1]');
   });
 
   it('reads the map folders and the variations of the label', async () => {
