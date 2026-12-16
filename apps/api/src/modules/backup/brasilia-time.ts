@@ -78,3 +78,19 @@ export function windowStartOf(date: string): Date | null {
   const civil = { year: Number(match[1]), month: Number(match[2]), day: Number(match[3]) };
   return instantOf(civil, BACKUP_HOUR);
 }
+
+export interface BackupWindowSpan {
+  // How long before the hour of the backup the window opens.
+  lead: number;
+  // How long after the hour of the backup the window closes if the backup never finishes.
+  tolerance: number;
+}
+
+// Whether `now` is inside today's window of the backup (Brasilia date): from `lead` before the
+// hour to `tolerance` after it. The window is always today's, so right before midnight the next
+// one has not started. Throws on an invalid date.
+export function isInBackupWindow(now: Date, { lead, tolerance }: BackupWindowSpan): boolean {
+  if (Number.isNaN(now.getTime())) throw new RangeError('now is not a valid date');
+  const start = instantOf(localParts(now), BACKUP_HOUR).getTime();
+  return now.getTime() >= start - lead && now.getTime() < start + tolerance;
+}
