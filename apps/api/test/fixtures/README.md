@@ -12,14 +12,15 @@ limpas de dados sensíveis e revisadas pela mantenedora. O `.gitattributes` marc
 
 ## Arquivos
 
-| Arquivo                                     | Origem                                                                                                                  | Situação                                      |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `logs/startup.stdout.txt`                   | `docker logs --since 2026-12-05T20:25:00Z --until 2026-12-05T20:27:00Z district-zero`, só o stdout (sem `--timestamps`) | (a) inicialização normal                      |
-| `logs/startup.stderr.txt`                   | o mesmo comando, só o stderr                                                                                            | (a) inicialização normal                      |
-| `logs/2026-12-05_18-43_DebugLog-server.txt` | `zomboid/Logs/logs_2026-12-05_20-15/2026-12-05_18-43_DebugLog-server.txt`, o arquivo inteiro                            | (c) download de mod e (e) desligamento        |
-| `players/2026-12-05_18-43_user.txt`         | `zomboid/Logs/logs_2026-12-05_20-15/2026-12-05_18-43_user.txt`, o arquivo inteiro                                       | entradas e saídas de jogadores                |
-| `players/2026-12-05_20-26_user.txt`         | `zomboid/Logs/2026-12-05_20-26_user.txt`, o arquivo inteiro na hora da coleta                                           | entradas e saídas de jogadores                |
-| `ini/district.ini`                          | `zomboid/Server/district.ini`, reduzido (ver abaixo)                                                                    | estrutura, `Mods=`, `WorkshopItems=` e `Map=` |
+| Arquivo                                     | Origem                                                                                                                  | Situação                                       |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `logs/startup.stdout.txt`                   | `docker logs --since 2026-12-05T20:25:00Z --until 2026-12-05T20:27:00Z district-zero`, só o stdout (sem `--timestamps`) | (a) inicialização normal                       |
+| `logs/startup.stderr.txt`                   | o mesmo comando, só o stderr                                                                                            | (a) inicialização normal                       |
+| `logs/2026-12-05_18-43_DebugLog-server.txt` | `zomboid/Logs/logs_2026-12-05_20-15/2026-12-05_18-43_DebugLog-server.txt`, o arquivo inteiro                            | (c) download de mod e (e) desligamento         |
+| `players/2026-12-05_18-43_user.txt`         | `zomboid/Logs/logs_2026-12-05_20-15/2026-12-05_18-43_user.txt`, o arquivo inteiro                                       | entradas e saídas de jogadores                 |
+| `players/2026-12-05_20-26_user.txt`         | `zomboid/Logs/2026-12-05_20-26_user.txt`, o arquivo inteiro na hora da coleta                                           | entradas e saídas de jogadores                 |
+| `ini/district.ini`                          | `zomboid/Server/district.ini`, reduzido (ver abaixo)                                                                    | estrutura, `Mods=`, `WorkshopItems=` e `Map=`  |
+| `lua/sandbox-vars.lua`                      | escrito à mão no formato do `SandboxVars.lua` do jogo, só com valores padrão (ver abaixo)                               | uma opção de cada formato e duas seções de mod |
 
 Todos os arquivos estão em ASCII ou UTF-8 sem BOM, com fim de linha LF, como no servidor.
 
@@ -80,6 +81,40 @@ linha vazia que separa os blocos), na ordem original: `PVP`, `PauseEmpty`, `Open
 `UDPPort`, `Mods`, `Map`, `MaxPlayers`, `SaveWorldEveryMinutes`, `RCONPort`, `RCONPassword`,
 `Password`, `WorkshopItems`, `BackupsCount`, `BackupsOnStart` e `ChatMessageSlowModeTime` (o
 último bloco do arquivo). Como no original, o arquivo **não** termina com quebra de linha.
+
+### `lua/sandbox-vars.lua`
+
+Arquivo **reduzido e sintético** (#244, E12-01) no formato do `SandboxVars.lua` que o jogo escreve
+(Build 42, `VERSION = 6`): 4 espaços de indentação, uma opção por linha, vírgula no fim de todas as
+linhas (inclusive a última de cada tabela), fim de linha LF, sem BOM e com quebra de linha no fim do
+arquivo. Os comentários de cada opção são **o texto do próprio jogo**, copiado sem alteração (inclusive
+os espaços duplos). Os **valores** são os padrões que o jogo documenta nos comentários (`Default`);
+onde o comentário não traz padrão (sim ou não, texto), o valor é o padrão conhecido do jogo.
+Ele **não** saiu de um mundo novo: a #244 seguiu a opção B (ler o arquivo do servidor, só leitura) e
+o escreveu a partir da estrutura e dos comentários dele. **Nenhum valor do servidor real entrou**; o
+arquivo real nunca vai para o Git.
+
+| Caso                                             | Opção                                                                     |
+| ------------------------------------------------ | ------------------------------------------------------------------------- |
+| lista `N = Texto` com `Default = Texto`          | `Zombies`, `ZombieLore.Speed`, `Basement.SpawnFrequency`                  |
+| lista sem descrição, só `Default = Normal`       | `AnimalMilkIncModifier`                                                   |
+| inteiro com `Min`, `Max` e `Default`             | `ZombieConfig.PopulationPeakDay`, `DoorOpeningPercentage` (sem descrição) |
+| inteiro negativo e limite `2147483647`           | `DaysForRottenFoodRemoval`, `WaterShutModifier`                           |
+| decimal (`0.8`, `1.0`, `216.0`)                  | `FoodLootNew`, `RollsMultiplier`, `HoursForCorpseRemoval` (`Min: -1.00`)  |
+| sim ou não, com e sem comentário                 | `ZombieMigrate`, `TrafficJam` (espaço duplo), `ExampleMod.EnableExtras`   |
+| texto                                            | `LootItemRemovalList`                                                     |
+| sem comentário nenhum                            | `VERSION`, `StartYear`                                                    |
+| aviso no rótulo (`(not recommended)`)            | `GeneratorSpawning`                                                       |
+| aviso no texto (`<BHC> [!] ... [!] <RGB:1,1,1>`) | `RollsMultiplier`, `PlaceDirtAboveground`                                 |
+| recomendação forte de manter o padrão            | `ZombieConfig.ZombiesCountBeforeDelete`                                   |
+| tabela `Zombies` → `PopulationMultiplier`        | comentário de `ZombieConfig.PopulationMultiplier`                         |
+| tabelas aninhadas do jogo                        | `Basement`, `ZombieLore`, `ZombieConfig`                                  |
+| seção de mod **com** comentários                 | `ExampleMod` (escrita à mão)                                              |
+| seção de mod **sem** comentários                 | `ExampleLib` (escrita à mão)                                              |
+
+As duas seções de mod são inventadas, no formato das reais (o comentário só traz `Min`, `Max` e
+`Default`, e só nas opções numéricas). Variantes de casos de borda (CRLF, BOM, sem quebra no fim,
+chave repetida, comentário de bloco) ficam para a E12-02.
 
 ### `ini/synthetic.*.ini`
 
