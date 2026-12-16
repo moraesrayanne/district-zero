@@ -1,4 +1,11 @@
-import type { Author, ServerOperation, ServerStatus, ServerWrites, StartStep } from '@dz/shared';
+import type {
+  Author,
+  AutoShutdownSettings,
+  ServerOperation,
+  ServerStatus,
+  ServerWrites,
+  StartStep,
+} from '@dz/shared';
 
 import type { HistoryGap } from '@/shared/ui/HistoryChart';
 import type { HistoryRange, MetricId } from '@/shared/ui/metrics';
@@ -29,9 +36,7 @@ export interface BackupFailure {
   lastValidAt: string;
 }
 
-export interface AutoShutdownState {
-  enabled: boolean;
-  minutes: number;
+export interface AutoShutdownState extends AutoShutdownSettings {
   // Minutes until the idle shutdown, only while the countdown runs.
   remainingMin: number | null;
   countdownStartedAt: string | null;
@@ -115,4 +120,4 @@ export interface HistoryQuery {
   range: HistoryRange;
 }
 
-export type AutoShutdownChange = Partial<Pick<AutoShutdownState, 'enabled' | 'minutes'>>;
+export type AutoShutdownChange = Partial<AutoShutdownSettings>;

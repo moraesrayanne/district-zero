@@ -164,3 +164,30 @@ describe('DzEvent mods.status', () => {
     expect(DzEvent.safeParse({ type: 'mods.status', data }).success).toBe(false);
   });
 });
+
+describe('DzEvent autoshutdown', () => {
+  const state = {
+    settings: { enabled: true, minutes: 30 },
+    status: {
+      phase: 'counting',
+      startedAt: '2026-12-16T12:00:00.000Z',
+      until: '2026-12-16T12:30:00.000Z',
+    },
+    lastIdleStopAt: null,
+    serverNow: '2026-12-16T12:05:00.000Z',
+  };
+
+  it('carries the whole state, with the server clock', () => {
+    const event = { type: 'autoshutdown', data: state };
+
+    expect(DzEvent.parse(event)).toEqual(event);
+  });
+
+  it.each([
+    ['a missing server clock', { ...state, serverNow: undefined }],
+    ['a field beyond the contract', { ...state, remainingMin: 25 }],
+    ['minutes out of the range', { ...state, settings: { enabled: true, minutes: 5 } }],
+  ])('rejects %s', (_name, data) => {
+    expect(DzEvent.safeParse({ type: 'autoshutdown', data }).success).toBe(false);
+  });
+});

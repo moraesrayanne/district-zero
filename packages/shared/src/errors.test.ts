@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   AccountLockedDetails,
+  AutoShutdownInvalidDetails,
   BackupRunningDetails,
   ERROR_CODES,
   ErrorCode,
@@ -81,4 +82,20 @@ describe('BackupRunningDetails', () => {
       expect(BackupRunningDetails.safeParse(value).success).toBe(false);
     },
   );
+});
+
+describe('AutoShutdownInvalidDetails', () => {
+  it('says which field is wrong and why, and nothing else', () => {
+    expect(AutoShutdownInvalidDetails.parse({ field: 'minutes', reason: 'not_a_step' })).toEqual({
+      field: 'minutes',
+      reason: 'not_a_step',
+    });
+    expect(
+      AutoShutdownInvalidDetails.safeParse({ field: 'minutes', reason: 'not_a_step', value: 12 })
+        .success,
+    ).toBe(false);
+    expect(AutoShutdownInvalidDetails.safeParse({ field: 'delay', reason: 'empty' }).success).toBe(
+      false,
+    );
+  });
 });

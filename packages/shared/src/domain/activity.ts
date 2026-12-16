@@ -33,6 +33,9 @@ export const ACTIVITY_ACTIONS = [
   'alert.acknowledged',
   'user.created',
   'user.reset',
+  'autoshutdown.changed',
+  'autoshutdown.suspended',
+  'autoshutdown.resumed',
 ] as const;
 
 export const ActivityAction = z.enum(ACTIVITY_ACTIONS);
