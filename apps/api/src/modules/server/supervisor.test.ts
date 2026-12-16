@@ -316,6 +316,55 @@ describe('what happens without the dashboard', () => {
   });
 });
 
+describe('a status that does not fit the container', () => {
+  it('puts "stopping" with nobody operating back in line with the running container, and says it once', async () => {
+    const rig = createRig();
+    await bootToOn(rig, true);
+    rig.supervisor.dispatch({ type: 'operation.finished', ok: true });
+    rig.supervisor.dispatch({
+      ...startedByDashboard,
+      id: 2,
+      kind: 'stop',
+      step: 'controller_stop',
+    });
+    // The operation ended and the status stayed behind, with the game running all along.
+    rig.supervisor.dispatch({ type: 'operation.finished', ok: true });
+    expect(rig.supervisor.state()).toMatchObject({ status: 'stopping', operation: null });
+
+    await rig.advance(2_000);
+    await rig.advance(2_000);
+    expect(rig.supervisor.state().status).toBe('stopping');
+    await rig.advance(2_000);
+
+    expect(rig.supervisor.state().status).not.toBe('stopping');
+    await rig.advanceUntil(rig.isOn);
+    expect(rig.recorded).toEqual([{ actor: 'system', action: 'server.changed_outside' }]);
+    // With the marker read again in this run, the players list can trust the game is ready.
+    expect(rig.supervisor.gameRun()).toMatchObject({ kind: 'running', ready: true });
+  });
+
+  it('gives a start that has no saved attempt the same time limit of 10 minutes', async () => {
+    const operations: OperationPort = {
+      currentOperation: () => ({
+        id: 1,
+        kind: 'start',
+        step: 'waiting_started',
+        requestedBy: USER,
+        startedAt: START.toISOString(),
+      }),
+    };
+    const rig = createRig({ scenario: 'hang', operations });
+    await rig.simulator.start();
+    await rig.supervisor.start();
+
+    await rig.advance(9 * 60_000);
+    expect(rig.supervisor.state().status).toBe('starting');
+    await rig.advance(61_000);
+
+    expect(rig.supervisor.state().status).toBe('failed');
+  });
+});
+
 describe('contact with the controller', () => {
   it('says there is no information after three failed readings and comes back with the real state', async () => {
     const rig = createRig();

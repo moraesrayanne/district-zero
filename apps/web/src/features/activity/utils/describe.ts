@@ -46,15 +46,25 @@ function sessionsRevoked(details: Details): ActivityDescription {
   return { text: count === 1 ? 'encerrou 1 outra sessão' : `encerrou ${count} outras sessões` };
 }
 
+// Why an operation of the executor ended without working, for the codes that are not API errors.
+const OPERATION_REASONS: Readonly<Record<string, string>> = {
+  CHANGED_OUTSIDE: 'O servidor foi alterado fora do Painel durante a operação.',
+  STOP_WAIT_EXCEEDED: 'O servidor não parou a tempo.',
+  START_WAIT_EXCEEDED: 'O servidor não terminou de ligar a tempo.',
+};
+
+function reasonOf(code: string | undefined): string | undefined {
+  if (code === undefined) return undefined;
+  if (Object.hasOwn(OPERATION_REASONS, code)) return OPERATION_REASONS[code];
+  if (Object.hasOwn(ERROR_MESSAGES, code)) return ERROR_MESSAGES[code as ApiErrorCode];
+  return undefined;
+}
+
 // A power action records whether it worked; a failure carries the code of the error.
 function power(done: string, failedText: string) {
   return (details: Details): ActivityDescription => {
     if (text(details, 'result') !== 'failed') return { text: done, kind: 'power' };
-    const code = text(details, 'errorCode');
-    const detail =
-      code !== undefined && Object.hasOwn(ERROR_MESSAGES, code)
-        ? ERROR_MESSAGES[code as ApiErrorCode]
-        : undefined;
+    const detail = reasonOf(text(details, 'errorCode'));
     return { text: failedText, kind: 'power', failed: true, ...(detail && { detail }) };
   };
 }
@@ -103,6 +113,10 @@ const DESCRIBERS: Record<ActivityAction, (details: Details) => ActivityDescripti
   }),
   'server.external_start': () => ({
     text: 'viu o servidor ser ligado fora do painel',
+    kind: 'power',
+  }),
+  'server.changed_outside': () => ({
+    text: 'viu o servidor ser alterado fora do painel',
     kind: 'power',
   }),
   'server.start_failed': () => ({

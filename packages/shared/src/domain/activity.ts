@@ -18,6 +18,7 @@ export const ACTIVITY_ACTIONS = [
   'server.unexpected_stop',
   'server.unexpected_restart',
   'server.external_start',
+  'server.changed_outside',
   'server.start_failed',
   'server.started_late',
   'mod.install',

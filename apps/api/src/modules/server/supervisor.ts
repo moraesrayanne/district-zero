@@ -9,6 +9,7 @@ import {
 import { LOGS_TAIL_MAX, type LogLine } from '@dz/shared/controller';
 import { readLine, sanitizeLogLine, type LogMarker } from '../../core/log-markers';
 import {
+  attemptBegan,
   createInitialState,
   isRestartLoop,
   nextState,
@@ -207,6 +208,7 @@ export function createSupervisor(deps: SupervisorDeps): Supervisor {
       );
     }
     if (after.externalStart && !before.externalStart) recordActivity('server.external_start');
+    if (after.outsideChanges > before.outsideChanges) recordActivity('server.changed_outside');
     if (before.status === 'failed' && after.status === 'on') recordActivity('server.started_late');
   }
 
@@ -431,11 +433,21 @@ export function createSupervisor(deps: SupervisorDeps): Supervisor {
     if (!ATTEMPT_STATUSES.includes(after.status)) attempt = null;
   }
 
+  // A start of the dashboard that is waiting for the game but has no attempt (the row of the one it
+  // was resumed from could not be read): counted from now, so that it still has a limit.
+  function attemptOfRunningOperation(): Attempt | null {
+    const operation = state.operation;
+    if (operation === null || !startsTheServer(operation.kind)) return null;
+    if (!attemptBegan(operation.step)) return null;
+    return { operationId: operation.id, startedAt: clock.now(), sawDownload: false };
+  }
+
   // The attempt is over time when the limit passed with the game still loading. Checked on every
   // reading, against the injected clock; no timer is left behind when the attempt ends.
   function checkDeadline() {
-    if (attempt === null) return;
     if (state.status !== 'starting' && state.status !== 'updating') return;
+    if (attempt === null) attempt = attemptOfRunningOperation();
+    if (attempt === null) return;
     const deadline = startDeadline({
       attemptStartedAt: attempt.startedAt,
       sawDownload: attempt.sawDownload,
@@ -468,7 +480,10 @@ export function createSupervisor(deps: SupervisorDeps): Supervisor {
     if (after === before) return;
     state = after;
 
-    if (before.container?.startedAt !== after.container?.startedAt) resetLogSession();
+    // A status corrected from the container has to see SERVER STARTED again, even when the line
+    // was read before: the log of this run is read from its start.
+    const startedAgain = before.container?.startedAt !== after.container?.startedAt;
+    if (startedAgain || after.outsideChanges > before.outsideChanges) resetLogSession();
     if (after.status === 'on' && before.status !== 'on')
       followUntilMs = nowMs() + FOLLOW_AFTER_ON_MS;
     recordWhatHappened(before, after);

@@ -93,6 +93,16 @@ export class ControllerSimulator implements ControllerPort {
     this.begin(this.nowMs());
   }
 
+  // Someone restarted the container outside the dashboard (`docker restart`): it stops and starts
+  // again at once, so a reading in between never sees it stopped. Restarts made by hand do not
+  // count as restarts of the policy, and the new run begins at the instant of the call.
+  externalRestart(): void {
+    this.settle();
+    const run = this.runningRun();
+    if (run) this.end(run, this.nowMs(), 0);
+    this.begin(this.nowMs());
+  }
+
   // The game dies without the restart policy bringing it back.
   kill(): void {
     this.settle();
