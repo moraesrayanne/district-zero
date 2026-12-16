@@ -38,6 +38,12 @@ import {
   type SessionsService,
 } from '../modules/auth';
 import {
+  createAutoShutdownRoutes,
+  createAutoShutdownSettings,
+  createSettingsRepository,
+  type AutoShutdownSettingsService,
+} from '../modules/auto-shutdown';
+import {
   createBackupLock,
   createBackupRunsRepository,
   createBackupService,
@@ -102,6 +108,7 @@ export interface ModuleDeps {
   files: ServerFiles;
   changes: ChangesService;
   alerts: AlertsService;
+  autoShutdown: AutoShutdownSettingsService;
   mods: ModsService;
   supervisor: Supervisor;
   executor: Executor;
@@ -123,6 +130,7 @@ const MODULES: readonly ModuleFactory[] = [
   ({ timeline }) => createActivityRoutes({ timeline }),
   ({ changes, passwordConfirmation }) => createChangesRoutes({ changes, passwordConfirmation }),
   ({ alerts }) => createAlertsRoutes({ alerts }),
+  ({ autoShutdown }) => createAutoShutdownRoutes({ autoShutdown }),
   ({ mods, passwordConfirmation }) => createModsRoutes({ mods, passwordConfirmation }),
 ];
 
@@ -268,6 +276,14 @@ export async function createApp(config: Config) {
     logger,
   });
 
+  const autoShutdown = createAutoShutdownSettings({
+    repository: createSettingsRepository(database.db),
+    events,
+    activity,
+    clock,
+    logger,
+  });
+
   const players = createPlayersService({
     source: createUserLogSource({ dir: config.dirs.logs }),
     run: { current: () => supervisor.gameRun() },
@@ -311,6 +327,7 @@ export async function createApp(config: Config) {
         files,
         changes,
         alerts,
+        autoShutdown,
         mods,
         supervisor,
         executor,
