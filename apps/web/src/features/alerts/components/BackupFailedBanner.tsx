@@ -70,7 +70,7 @@ export function BackupFailedBanner({
             <Button
               size="sm"
               variant="secondary"
-              disabled={acknowledge.isPending}
+              loading={acknowledge.isPending}
               onClick={() => acknowledge.mutate(alert.id)}
             >
               {acknowledge.isPending ? 'Marcando…' : 'Marcar como visto'}

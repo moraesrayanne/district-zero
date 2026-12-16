@@ -83,6 +83,22 @@ const send = (queryClient: ReturnType<typeof createTestQueryClient>, alerts: Ale
     handleServerEvent({ type: 'alerts', data: { alerts } }, queryClient);
   });
 
+// Marks the failure as seen and waits until the button shows "Marcando…", so the test pushes the
+// event only after the click was handled; the slow answer keeps the request pending until then.
+async function markFailureAsSeen(user: ReturnType<typeof userEvent.setup>) {
+  server.use(
+    http.post('/api/alerts/:id/ack', async ({ params }) => {
+      await delay(60);
+      const id = decodeURIComponent(String(params.id));
+      alertsState.acks().push(id);
+      alertsState.set(alertsState.alerts().filter((alert) => alert.id !== id));
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  await user.click(await screen.findByRole('button', { name: 'Marcar como visto' }));
+  return screen.findByRole('button', { name: 'Marcando…' });
+}
+
 describe('the failure of the backup', () => {
   it('shows the date, the reason and the last good backup, with the two actions', async () => {
     await open([FAILED]);
@@ -144,7 +160,10 @@ describe('the failure of the backup', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Marcar como visto' }));
 
-    expect(await screen.findByRole('button', { name: 'Marcando…' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'Marcando…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(screen.getByRole('alert')).toBeInTheDocument();
     send(queryClient, []);
     await waitFor(() => {
@@ -278,8 +297,8 @@ describe('the focus when an alert goes away', () => {
     const user = userEvent.setup();
     const { queryClient } = await open([FAILED, PENDING]);
     await screen.findByRole('button', { name: /Descartar: / });
-    const mark = screen.getByRole('button', { name: 'Marcar como visto' });
-    await user.click(mark);
+    const pending = await markFailureAsSeen(user);
+    expect(pending).toHaveFocus();
     send(queryClient, [PENDING]);
 
     await waitFor(() => {
@@ -293,7 +312,8 @@ describe('the focus when an alert goes away', () => {
   it('goes to the title of the page when no alert is left', async () => {
     const user = userEvent.setup();
     const { queryClient } = await open([FAILED]);
-    await user.click(await screen.findByRole('button', { name: 'Marcar como visto' }));
+    const pending = await markFailureAsSeen(user);
+    expect(pending).toHaveFocus();
     send(queryClient, []);
 
     await waitFor(() => {

@@ -1,5 +1,6 @@
+import type { OperationKind } from '@dz/shared';
 import { NO_RESTART_STREAK } from './restart-loop';
-import { change, enter, isPowerOperation, startsTheServer } from './state';
+import { attemptBegan, change, enter, isPowerOperation, startsTheServer } from './state';
 import type { InternalState, ServerEvent } from './types';
 
 type OperationStarted = Extract<ServerEvent, { type: 'operation.started' }>;
@@ -8,6 +9,13 @@ const STOPPABLE = ['on', 'starting', 'updating', 'failed', 'problem'];
 
 function isContainerRunning(state: InternalState): boolean {
   return state.container?.running === true;
+}
+
+// A stop (alone or in a restart) that finds the container already stopped has nothing to wait for:
+// the status follows the container, or the executor would wait for an "off" that never comes.
+function isAlreadyStopped(state: InternalState, kind: OperationKind): boolean {
+  if (kind !== 'stop' && kind !== 'restart') return false;
+  return state.container?.running === false && STOPPABLE.includes(state.status);
 }
 
 export function onOperationStarted(
@@ -42,6 +50,7 @@ export function onOperationStarted(
   }
   // `recover` starts with its stop steps: the steps decide, as they do for the restart.
   if (event.kind === 'recover') return change(state, now, cleared);
+  if (isAlreadyStopped(state, event.kind)) return enter(state, 'off', now, cleared);
   if (!STOPPABLE.includes(state.status) || !isContainerRunning(state)) {
     return change(state, now, cleared);
   }
@@ -71,13 +80,12 @@ export function onOperationFinished(state: InternalState, ok: boolean, now: Date
   const closed = change(state, now, { operation: null });
   if (ok || state.status === 'offline') return closed;
 
+  const loading = state.status === 'starting' || state.status === 'updating';
+  // A running container before the dashboard told the controller to start it was started by
+  // someone else (the plan ended in the stop phase): the status already follows it.
+  if (loading && isContainerRunning(state) && !attemptBegan(operation.step)) return closed;
   // The plan failed before the status caught up with it.
-  if (
-    startsTheServer(operation.kind) &&
-    (state.status === 'starting' || state.status === 'updating')
-  ) {
-    return enter(closed, 'failed', now);
-  }
+  if (startsTheServer(operation.kind) && loading) return enter(closed, 'failed', now);
   if (state.status !== 'stopping') return closed;
   if (!isContainerRunning(state)) return enter(closed, 'off', now);
   return enter(closed, 'problem', now);

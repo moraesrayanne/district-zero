@@ -111,7 +111,8 @@ function restartBody(snapshot: DashboardSnapshot): string {
   const playersLine = players.length
     ? 'Os jogadores online serão desconectados por alguns minutos. '
     : '';
-  if (pending.length === 0) return playersLine.trim();
+  if (pending.length === 0)
+    return playersLine.trim() || 'O servidor fica fora do ar por alguns minutos.';
 
   const others = [
     ...new Set(pending.filter((change) => !change.mine).map((change) => authorName(change.author))),
@@ -216,7 +217,8 @@ export function DashboardPage() {
     else fire('stop');
   };
   const askRestart = () => {
-    if (players.length > 0 || pending.length > 0) openDialog('restart');
+    // The phone confirms before it restarts: Reiniciar sits next to Desligar under a thumb.
+    if (isMobile || players.length > 0 || pending.length > 0) openDialog('restart');
     else fire('restart');
   };
   const askStart = () => {

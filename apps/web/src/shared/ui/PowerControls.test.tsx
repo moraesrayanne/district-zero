@@ -89,8 +89,6 @@ describe('PowerControls (mobile)', () => {
   it.each<[ServerStatus, string]>([
     ['off', 'Ligar servidor'],
     ['failed', 'Ligar servidor'],
-    ['on', 'Desligar servidor'],
-    ['problem', 'Desligar servidor'],
   ])('shows one button for %s: "%s"', (status, label) => {
     setup({ status, layout: 'mobile' });
 
@@ -98,21 +96,48 @@ describe('PowerControls (mobile)', () => {
     expect(screen.getByRole('button', { name: label })).toBeVisible();
   });
 
-  it('starts a server that is off and stops one that is on', async () => {
+  it.each<ServerStatus>(['on', 'problem'])(
+    'shows Reiniciar beside Desligar servidor when the server is %s',
+    (status) => {
+      setup({ status, layout: 'mobile' });
+
+      expect(screen.getAllByRole('button')).toHaveLength(2);
+      expect(screen.getByRole('button', { name: 'Reiniciar' })).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Desligar servidor' })).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Ligar servidor' })).not.toBeInTheDocument();
+    },
+  );
+
+  it('starts a server that is off', async () => {
     const user = userEvent.setup();
-    const off = setup({ status: 'off', layout: 'mobile' });
+    const { onStart, onRestart, onStop } = setup({ status: 'off', layout: 'mobile' });
+
     await user.click(screen.getByRole('button', { name: 'Ligar servidor' }));
-    expect(off.onStart).toHaveBeenCalledTimes(1);
-    expect(off.onStop).not.toHaveBeenCalled();
+
+    expect(onStart).toHaveBeenCalledTimes(1);
+    expect(onRestart).not.toHaveBeenCalled();
+    expect(onStop).not.toHaveBeenCalled();
   });
 
   it('stops a server that is on', async () => {
     const user = userEvent.setup();
-    const { onStart, onStop } = setup({ status: 'on', layout: 'mobile' });
+    const { onStart, onRestart, onStop } = setup({ status: 'on', layout: 'mobile' });
 
     await user.click(screen.getByRole('button', { name: 'Desligar servidor' }));
 
     expect(onStop).toHaveBeenCalledTimes(1);
+    expect(onRestart).not.toHaveBeenCalled();
+    expect(onStart).not.toHaveBeenCalled();
+  });
+
+  it('restarts a server that is on', async () => {
+    const user = userEvent.setup();
+    const { onStart, onRestart, onStop } = setup({ status: 'on', layout: 'mobile' });
+
+    await user.click(screen.getByRole('button', { name: 'Reiniciar' }));
+
+    expect(onRestart).toHaveBeenCalledTimes(1);
+    expect(onStop).not.toHaveBeenCalled();
     expect(onStart).not.toHaveBeenCalled();
   });
 
@@ -120,31 +145,55 @@ describe('PowerControls (mobile)', () => {
     ['starting', 'Ligando…'],
     ['updating', 'Ligando…'],
     ['stopping', 'Desligando…'],
-  ])('names the wait in the button while the server is %s', async (status, label) => {
+  ])('names the wait in the only button while the server is %s', async (status, label) => {
     const user = userEvent.setup();
-    const { onStart, onStop } = setup({ status, layout: 'mobile', blockedReason: 'transition' });
+    const { onStart, onRestart, onStop } = setup({
+      status,
+      layout: 'mobile',
+      blockedReason: 'transition',
+    });
 
     const button = screen.getByRole('button', { name: label });
+    expect(screen.getAllByRole('button')).toHaveLength(1);
     expect(button).toHaveAttribute('aria-disabled', 'true');
     await user.click(button);
 
     expect(onStart).not.toHaveBeenCalled();
+    expect(onRestart).not.toHaveBeenCalled();
     expect(onStop).not.toHaveBeenCalled();
   });
 
-  it('puts the reason of a backup or lost contact above the button', () => {
-    setup({ status: 'on', layout: 'mobile', blockedReason: 'offline' });
+  it('puts the reason of a backup or lost contact above both buttons and blocks them', async () => {
+    const user = userEvent.setup();
+    const { onRestart, onStop } = setup({
+      status: 'on',
+      layout: 'mobile',
+      blockedReason: 'offline',
+    });
 
-    expect(screen.getByRole('button', { name: 'Desligar servidor' })).toHaveAccessibleDescription(
-      'Sem comunicação com o servidor.',
-    );
+    for (const name of ['Reiniciar', 'Desligar servidor']) {
+      const button = screen.getByRole('button', { name });
+      expect(button).not.toBeDisabled();
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(button).toHaveAccessibleDescription('Sem comunicação com o servidor.');
+      await user.click(button);
+    }
+
+    expect(onRestart).not.toHaveBeenCalled();
+    expect(onStop).not.toHaveBeenCalled();
   });
 
-  it('has no accessibility violations', async () => {
+  it.each<[ServerStatus, 'backup' | undefined]>([
+    ['on', undefined],
+    ['on', 'backup'],
+    ['off', undefined],
+    ['starting', 'backup'],
+  ])('has no accessibility violations with the server %s (blocked: %s)', async (status, reason) => {
     const { container } = render(
       <PowerControls
-        status="on"
+        status={status}
         layout="mobile"
+        blockedReason={reason}
         onStart={vi.fn()}
         onRestart={vi.fn()}
         onStop={vi.fn()}
