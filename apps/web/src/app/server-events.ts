@@ -41,6 +41,8 @@ export const serverEventHandlers: ServerEventHandlers = {
   'mods.status': applyModsStatus,
   // The whole list of the alerts of the Painel, ready to be shown.
   alerts: applyAlerts,
+  // The card reads it from E13-06 on; until then no screen shows it.
+  autoshutdown: () => undefined,
 };
 
 export function handleServerEvent(

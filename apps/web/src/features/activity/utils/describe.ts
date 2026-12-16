@@ -202,6 +202,12 @@ const DESCRIBERS: Record<ActivityAction, (details: Details) => ActivityDescripti
   }),
   'user.created': () => ({ text: 'criou uma conta de acesso' }),
   'user.reset': () => ({ text: 'redefiniu o acesso de uma conta' }),
+  'autoshutdown.changed': () => ({ text: 'mudou o desligamento autom�tico', kind: 'power' }),
+  'autoshutdown.suspended': () => ({
+    text: 'suspendeu o desligamento autom�tico por precau��o',
+    kind: 'power',
+  }),
+  'autoshutdown.resumed': () => ({ text: 'retomou o desligamento autom�tico', kind: 'power' }),
 };
 
 const GENERIC: ActivityDescription = { text: 'fez uma ação' };
