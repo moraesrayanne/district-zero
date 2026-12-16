@@ -1,12 +1,12 @@
 import type { WorkshopItemSummary } from '@dz/shared';
-import { useState } from 'react';
-
 import { CheckIcon, ClockIcon, ExternalLinkIcon } from '@/shared/ui/icons';
 import { Button } from '@/shared/ui/primitives/button';
 import { formatRelative } from '@/shared/utils/datetime';
 import { formatNumber } from '@/shared/utils/number';
 
-import { abbreviation, steamItemUrl } from '../utils/steam';
+import { steamItemUrl } from '../utils/steam';
+
+import { ModImage } from './ModImage';
 
 // What the server says about the mod, when it is already there.
 export type InstalledState = 'installed' | 'pending_install';
@@ -15,38 +15,11 @@ interface WorkshopResultCardProps {
   item: WorkshopItemSummary;
   installed: InstalledState | null;
   onInstall: (workshopId: string) => void;
+  // The card opens the details of the mod.
+  onOpen: (item: WorkshopItemSummary) => void;
 }
 
 const MAX_TAGS = 3;
-
-function Image({ item }: { item: WorkshopItemSummary }) {
-  const [failed, setFailed] = useState(false);
-  const frame = 'aspect-video w-full border-b border-border';
-  if (!item.previewUrl || failed) {
-    return (
-      <div
-        aria-hidden
-        className={`${frame} grid place-items-center bg-[repeating-linear-gradient(-45deg,var(--dz-hover)_0_8px,var(--dz-hatch-card)_8px_16px)] font-mono text-xl font-semibold text-text-subtle`}
-      >
-        {abbreviation(item.title)}
-      </div>
-    );
-  }
-
-  return (
-    <img
-      src={item.previewUrl}
-      alt={item.title}
-      loading="lazy"
-      decoding="async"
-      referrerPolicy="no-referrer"
-      onError={() => {
-        setFailed(true);
-      }}
-      className={`${frame} bg-surface-3 object-cover`}
-    />
-  );
-}
 
 function InstallAction({ item, installed, onInstall }: WorkshopResultCardProps) {
   // The button stays where it was, unavailable, and says why: icon and text, never only color.
@@ -85,10 +58,26 @@ export function WorkshopResultCard(props: WorkshopResultCardProps) {
   const url = steamItemUrl(item.workshopId);
 
   return (
-    <article className="flex h-full flex-col overflow-hidden rounded-lg border border-border bg-surface-2">
-      <Image item={item} />
+    <article className="relative flex h-full flex-col overflow-hidden rounded-lg border border-border bg-surface-2 hover:border-border-hover">
+      <ModImage
+        title={item.title}
+        previewUrl={item.previewUrl}
+        className="border-b border-border"
+      />
       <div className="flex flex-1 flex-col gap-1.5 px-3.5 py-3">
-        <h2 className="text-sm leading-[1.3] font-semibold">{item.title}</h2>
+        <h2 className="text-sm leading-[1.3] font-semibold">
+          {/* The button reaches the whole card, so a click anywhere opens the details; the
+              actions below sit above it. */}
+          <button
+            type="button"
+            onClick={() => {
+              props.onOpen(item);
+            }}
+            className="cursor-pointer text-left outline-none after:absolute after:inset-0 after:rounded-lg after:content-[''] focus-visible:shadow-none focus-visible:after:[box-shadow:var(--dz-focus-ring)]"
+          >
+            {item.title}
+          </button>
+        </h2>
         <p className="text-xs text-text-muted">
           {formatNumber(item.subscriptions, 0)} inscritos · atualizado{' '}
           {formatRelative(item.updatedAt)}
@@ -108,7 +97,7 @@ export function WorkshopResultCard(props: WorkshopResultCardProps) {
         <p className="line-clamp-2 text-[12.5px] leading-[1.45] text-text-dim">
           {item.shortDescription}
         </p>
-        <div className="mt-auto flex items-center gap-2 pt-2">
+        <div className="relative z-10 mt-auto flex items-center gap-2 pt-2">
           <InstallAction {...props} />
           {url && (
             <a

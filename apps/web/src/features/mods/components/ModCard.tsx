@@ -13,9 +13,11 @@ interface ModCardProps {
   mod: InstalledMod;
   warnings: readonly ModWarning[];
   onRemove: (mod: InstalledMod) => void;
+  // The row opens the details of the mod.
+  onOpen: (mod: InstalledMod) => void;
 }
 
-function Chips({ label, items }: { label: string; items: readonly string[] }) {
+export function Chips({ label, items }: { label: string; items: readonly string[] }) {
   if (items.length === 0) return null;
 
   return (
@@ -99,14 +101,26 @@ function RemoveAction({
 }
 
 // One installed mod: who it is, what it brings, whether it loaded, and the way to remove it.
-export function ModCard({ mod, warnings, onRemove }: ModCardProps) {
+export function ModCard({ mod, warnings, onRemove, onOpen }: ModCardProps) {
   return (
-    <li className="grid grid-cols-[40px_minmax(0,1fr)_190px_150px] items-start gap-4 border-b border-divider px-4 py-3 last:border-b-0 [[data-density=compact]_&]:py-2">
+    <li className="relative grid grid-cols-[40px_minmax(0,1fr)_190px_150px] items-start gap-4 border-b border-divider px-4 py-3 last:border-b-0 [[data-density=compact]_&]:py-2">
       <ModPreview key={mod.previewUrl ?? 'none'} title={mod.title} previewUrl={mod.previewUrl} />
       <div className="flex min-w-0 flex-col gap-1.5">
         <div>
-          <p className="text-sm font-medium">{mod.title}</p>
-          <p className="font-mono text-xs text-text-muted">
+          <p className="text-sm font-medium">
+            {/* The button reaches the whole row, so a click anywhere opens the details; the link
+                and the actions sit above it. */}
+            <button
+              type="button"
+              onClick={() => {
+                onOpen(mod);
+              }}
+              className="cursor-pointer text-left outline-none after:absolute after:inset-0 after:content-[''] focus-visible:shadow-none focus-visible:after:[box-shadow:inset_0_0_0_2px_var(--dz-text)]"
+            >
+              {mod.title}
+            </button>
+          </p>
+          <p className="relative z-10 w-fit font-mono text-xs text-text-muted">
             <WorkshopLink workshopId={mod.workshopId} title={mod.title} />
           </p>
         </div>
@@ -127,7 +141,7 @@ export function ModCard({ mod, warnings, onRemove }: ModCardProps) {
         )}
       </div>
       <ModStatus status={mod.status} pending={mod.pending} />
-      <div className="justify-self-end">
+      <div className="relative z-10 justify-self-end">
         <RemoveAction mod={mod} onRemove={onRemove} />
       </div>
     </li>

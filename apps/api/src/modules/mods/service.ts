@@ -1,4 +1,5 @@
 import {
+  MAX_DESCRIPTION_LENGTH,
   ModId,
   type Author,
   type InstallCheckResponse,
@@ -188,7 +189,12 @@ export function createModsService({
 
     const { description, ...item } = await steam.details(workshopId);
     const { modIds, mapFolders } = readDescription(description);
-    const result = { ...item, modIds, mapFolders };
+    const result = {
+      ...item,
+      description: description.slice(0, MAX_DESCRIPTION_LENGTH),
+      modIds,
+      mapFolders,
+    };
     detailsCache.set(workshopId, result);
     return result;
   }

@@ -9,6 +9,7 @@ import { useInstalledMods } from '../hooks/useInstalledMods';
 import { useWorkshopSearchParams } from '../hooks/useWorkshopSearchParams';
 
 import { InstalledTab } from './InstalledTab';
+import { ModDetailsDialog } from './ModDetailsDialog';
 import { InstallModDialog } from './InstallModDialog';
 import { NewlyFailedBanner } from './NewlyFailedBanner';
 import { RemovalLockedBanner } from './RemovalLockedBanner';
@@ -35,8 +36,20 @@ export function ModsPage() {
   // needed on top, and closing it with the mod installed goes back to the one underneath.
   const [installing, setInstalling] = useState<string[]>([]);
   const installingNow = installing.at(-1);
+  // The mod whose details are open: the details stay under the window of installation.
+  const [viewing, setViewing] = useState<{
+    workshopId: string;
+    title: string;
+    previewUrl: string | null;
+  } | null>(null);
   const [removing, setRemoving] = useState<InstalledMod | null>(null);
   const [lockedUntil, setLockedUntil] = useState<string | null>(null);
+  const view = useCallback(
+    (mod: { workshopId: string; title: string; previewUrl: string | null }) => {
+      setViewing({ workshopId: mod.workshopId, title: mod.title, previewUrl: mod.previewUrl });
+    },
+    [],
+  );
   const unlock = useCallback(() => {
     setLockedUntil(null);
   }, []);
@@ -76,6 +89,7 @@ export function ModsPage() {
             onInstall={(workshopId) => {
               setInstalling([workshopId]);
             }}
+            onOpen={view}
             onShowInstalled={() => {
               setTab('installed');
             }}
@@ -84,12 +98,26 @@ export function ModsPage() {
         <TabsContent value="installed">
           <InstalledTab
             onRemove={setRemoving}
+            onOpen={view}
             onBrowseWorkshop={() => {
               setTab('workshop');
             }}
           />
         </TabsContent>
       </Tabs>
+
+      {viewing && (
+        <ModDetailsDialog
+          key={viewing.workshopId}
+          {...viewing}
+          onClose={() => {
+            setViewing(null);
+          }}
+          onInstall={(workshopId) => {
+            setInstalling([workshopId]);
+          }}
+        />
+      )}
 
       {installingNow && (
         <InstallModDialog

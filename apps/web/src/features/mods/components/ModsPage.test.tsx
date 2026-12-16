@@ -85,7 +85,10 @@ describe('Mods screen, Instalados tab', () => {
     const waiting = row('Example Town');
     expect(waiting.getByText('Será baixado ao ligar')).toBeInTheDocument();
     expect(waiting.getByText('Instalação pendente')).toBeInTheDocument();
-    expect(waiting.queryByRole('button')).not.toBeInTheDocument();
+    // Only the title, that opens the details, is a button: nothing removes it while it waits.
+    expect(waiting.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Example Town',
+    ]);
     expect(waiting.getByRole('link', { name: 'Mudanças pendentes' })).toHaveAttribute('href', '/');
     expect(
       row('Example Library').getByRole('button', { name: 'Remover Example Library' }),

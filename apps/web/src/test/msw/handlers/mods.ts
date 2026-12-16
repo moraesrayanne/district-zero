@@ -115,6 +115,7 @@ function workshopItem(
     title,
     previewUrl: null,
     shortDescription: `Synthetic item ${title}.`,
+    description: `[h1]${title}[/h1]\r\nSynthetic description of ${title}.`,
     subscriptions: 1000 + Number(workshopId.slice(-3)),
     updatedAt: '2026-11-01T12:00:00.000Z',
     tags: ['Build 42'],
@@ -126,7 +127,21 @@ function workshopItem(
   };
 }
 export const WORKSHOP_ITEMS: readonly WorkshopItemDetails[] = [
-  workshopItem('1000000001', 'Example Library'),
+  workshopItem('1000000001', 'Example Library', {
+    description: [
+      '[h1]Example Library[/h1]',
+      'Shared code for the [b]examples[/b]. Not for [B42] only.',
+      '[list]',
+      '[*]First point',
+      '[*]Second point, see [url=https://example.com/guide]the guide[/url]',
+      '[/list]',
+      'More at https://example.com/more.',
+      '[img]https://example.com/banner.png[/img]',
+      '[url=javascript:alert(1)]not a link[/url]',
+      '<script>window.injected = true</script>',
+      'Mod ID: ExampleLibrary',
+    ].join('\r\n'),
+  }),
   workshopItem('1000000002', 'Example Vehicles'),
   workshopItem('1000000003', 'Example Town', { mapFolders: ['example_town'] }),
   workshopItem('1000000011', 'Example Vehicle Pack', {

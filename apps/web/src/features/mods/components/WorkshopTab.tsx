@@ -1,3 +1,4 @@
+import type { WorkshopItemSummary } from '@dz/shared';
 import { useEffect, useRef, type ReactNode } from 'react';
 
 import { CloudOffIcon } from '@/shared/ui/icons';
@@ -41,11 +42,12 @@ function WorkshopSkeleton() {
 
 interface WorkshopTabProps {
   onInstall: (workshopId: string) => void;
+  onOpen: (item: WorkshopItemSummary) => void;
   onShowInstalled: () => void;
 }
 
 // The Workshop: search, order and page in the address, the mods as cards, and the way in by ID.
-export function WorkshopTab({ onInstall, onShowInstalled }: WorkshopTabProps) {
+export function WorkshopTab({ onInstall, onOpen, onShowInstalled }: WorkshopTabProps) {
   const { query, change } = useWorkshopSearchParams();
   const workshop = useWorkshopSearch(query);
   const installed = useInstalledMods();
@@ -153,6 +155,7 @@ export function WorkshopTab({ onInstall, onShowInstalled }: WorkshopTabProps) {
                 item={item}
                 installed={stateOf.get(item.workshopId) ?? null}
                 onInstall={onInstall}
+                onOpen={onOpen}
               />
             </li>
           ))}

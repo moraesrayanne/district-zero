@@ -272,6 +272,7 @@ describe('GET /api/mods/workshop/:workshopId', () => {
     expect(response.statusCode).toBe(200);
     expect(WorkshopItemDetails.parse(response.json())).toMatchObject({
       workshopId: '1000000001',
+      description: expect.stringContaining('[h1]Example Vehicle Pack[/h1]') as string,
       modIds: ['ExampleVehicles', 'ExampleVehiclesTrailers'],
       requiredItems: [
         { workshopId: '1000000002', title: 'Example Library' },
