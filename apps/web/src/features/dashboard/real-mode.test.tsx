@@ -743,10 +743,7 @@ describe('the Painel with the real server', () => {
       serve(ON);
       server.use(
         http.post('/api/server/restart', () =>
-          HttpResponse.json(
-            makeErrorResponse({ code: 'INTERNAL_ERROR', message: 'Não deu para reiniciar.' }),
-            { status: 500 },
-          ),
+          HttpResponse.json(makeErrorResponse({ code: 'INTERNAL_ERROR' }), { status: 500 }),
         ),
       );
       const user = userEvent.setup();
@@ -756,7 +753,9 @@ describe('the Painel with the real server', () => {
       const sheet = await screen.findByRole('dialog', { name: 'Reiniciar o servidor?' });
       await user.click(within(sheet).getByRole('button', { name: /^Reiniciar/ }));
 
-      expect(await within(sheet).findByRole('alert')).toHaveTextContent('Não deu para reiniciar.');
+      expect(await within(sheet).findByRole('alert')).toHaveTextContent(
+        'Algo deu errado do nosso lado. Tente de novo em instantes.',
+      );
       expect(screen.getByRole('dialog', { name: 'Reiniciar o servidor?' })).toBeVisible();
     });
 
