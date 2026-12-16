@@ -49,6 +49,7 @@ export const ERROR_CODES = [
   'NO_RECENT_BACKUP',
   'MOD_HAS_PENDING_CHANGE',
   'WORKSHOP_ITEM_NOT_FOUND',
+  'AUTO_SHUTDOWN_INVALID',
 ] as const;
 
 export const ErrorCode = z.enum(ERROR_CODES);
@@ -91,6 +92,22 @@ export const ChangeConflictDetails = z.strictObject({
   changeId: z.number().int().positive(),
 });
 export type ChangeConflictDetails = z.infer<typeof ChangeConflictDetails>;
+
+// The `details` of AUTO_SHUTDOWN_INVALID: which field of the body is wrong and why, so the card can
+// say the allowed range. `body` is the body as a whole (empty, or a key that does not exist).
+export const AUTO_SHUTDOWN_INVALID_FIELDS = ['enabled', 'minutes', 'body'] as const;
+export const AUTO_SHUTDOWN_INVALID_REASONS = [
+  'empty',
+  'unknown_key',
+  'wrong_type',
+  'out_of_range',
+  'not_a_step',
+] as const;
+export const AutoShutdownInvalidDetails = z.strictObject({
+  field: z.enum(AUTO_SHUTDOWN_INVALID_FIELDS),
+  reason: z.enum(AUTO_SHUTDOWN_INVALID_REASONS),
+});
+export type AutoShutdownInvalidDetails = z.infer<typeof AutoShutdownInvalidDetails>;
 
 export const ErrorResponse = z.object({
   code: ErrorCode,

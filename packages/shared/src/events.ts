@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ServerProgress, ServerState } from './api/server';
 import { MetricSample } from './api/metrics';
 import { AlertsResponse } from './api/alerts';
+import { AutoShutdownState } from './api/auto-shutdown';
 import { OnlinePlayers } from './domain/players';
 import { START_STEPS } from './domain/server-status';
 
@@ -75,6 +76,13 @@ export const AlertsEvent = z.object({
 });
 export type AlertsEvent = z.infer<typeof AlertsEvent>;
 
+// The whole state, including the server clock: the card needs both to count down.
+export const AutoShutdownEvent = z.object({
+  type: z.literal('autoshutdown'),
+  data: AutoShutdownState,
+});
+export type AutoShutdownEvent = z.infer<typeof AutoShutdownEvent>;
+
 export const DzEvent = z.discriminatedUnion('type', [
   HeartbeatEvent,
   ActivityEvent,
@@ -85,6 +93,7 @@ export const DzEvent = z.discriminatedUnion('type', [
   ChangesEvent,
   ModsStatusEvent,
   AlertsEvent,
+  AutoShutdownEvent,
 ]);
 export type DzEvent = z.infer<typeof DzEvent>;
 

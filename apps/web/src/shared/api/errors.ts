@@ -1,4 +1,12 @@
-import { AccountLockedDetails, ErrorResponse, ValidationIssue, type ErrorCode } from '@dz/shared';
+import {
+  AUTO_SHUTDOWN_MAX_MINUTES,
+  AUTO_SHUTDOWN_MIN_MINUTES,
+  AUTO_SHUTDOWN_STEP_MINUTES,
+  AccountLockedDetails,
+  ErrorResponse,
+  ValidationIssue,
+  type ErrorCode,
+} from '@dz/shared';
 import { z } from 'zod';
 
 // The API never sends these: the client creates them when there is no ErrorResponse to read.
@@ -64,6 +72,7 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
     'O arquivo de configuração do jogo está num formato que impede a troca segura. Nada foi alterado.',
   SERVER_NOT_STOPPED:
     'O servidor ainda está ligado, então nada foi gravado. Desligue-o e tente de novo.',
+  AUTO_SHUTDOWN_INVALID: `Use um valor entre ${AUTO_SHUTDOWN_MIN_MINUTES} e ${AUTO_SHUTDOWN_MAX_MINUTES} minutos, de ${AUTO_SHUTDOWN_STEP_MINUTES} em ${AUTO_SHUTDOWN_STEP_MINUTES}.`,
   NETWORK_ERROR: 'Sem conexão com o painel. Confira sua internet e tente de novo.',
   SERVICE_UNAVAILABLE: 'O painel está fora do ar no momento. Tente de novo em instantes.',
 };
