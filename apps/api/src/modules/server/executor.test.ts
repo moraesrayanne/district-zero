@@ -7,13 +7,16 @@ import { AppError } from '../../core/errors/app-error';
 import { createWriteGuard } from '../../core/write-guard';
 import { createBackupLock, type BackupLock } from '../backup';
 import { createFakeClock } from '../../platform/clock';
+import { type SimulatorScenario } from '../../platform/config';
 import { ControllerSimulator } from '../../platform/controller-client/simulator/simulator';
 import { createTestDatabase, type TestDatabase } from '../../platform/db/test-database';
 import { EventBus } from '../../platform/events';
 import { createCapturedLogger } from '../../platform/logger/capture';
 import {
+  CHANGED_OUTSIDE,
   createExecutor,
   POWER_PLANS,
+  STOP_WAIT_CEILING_MS,
   type Executor,
   type OperationHandle,
   type OperationOutcome,
@@ -42,7 +45,7 @@ afterEach(() => {
 });
 
 interface RigOptions {
-  scenario?: 'normal' | 'start_fail';
+  scenario?: SimulatorScenario;
   hooks?: OperationHooks;
   hangStop?: boolean;
   database?: TestDatabase;
@@ -576,6 +579,191 @@ describe('runExclusive', () => {
       errorCode: 'VALIDATION_ERROR',
     });
     expect(rig.executor.currentOperation()).toBeNull();
+  });
+});
+
+// What happened on the VPS in rc.5: someone ran `docker restart` while the dashboard restarted the
+// server. Every wait of the plan has to end by itself, long before its ceiling, with the status
+// following the container.
+describe('a container changed outside the dashboard during an operation', () => {
+  const FAST_MS = 60_000;
+  const elapsed = (rig: Rig, from: number) => rig.clock.now().getTime() - from;
+
+  // The controller answers the stop and the container goes on running: the outside restart and
+  // the stop of the dashboard crossed each other.
+  function stopDoesNothing(rig: Rig) {
+    rig.simulator.stop = () => Promise.resolve({ changed: true });
+  }
+
+  it('ends a restart stopped and started again between two readings, and does not stay on "Desligando"', async () => {
+    const rig = createRig();
+    await rig.bootToOn();
+    stopDoesNothing(rig);
+    const from = rig.clock.now().getTime();
+
+    const handle = await rig.executor.run('restart', REQUESTER);
+    expect(rig.supervisor.state().status).toBe('stopping');
+    rig.clock.advance(1_000);
+    rig.simulator.externalRestart();
+    const outcome = await rig.outcomeOf(handle);
+
+    expect(outcome).toMatchObject({ status: 'failed', errorCode: CHANGED_OUTSIDE });
+    expect(elapsed(rig, from)).toBeLessThan(FAST_MS);
+    expect(rig.supervisor.state()).toMatchObject({ status: 'starting', operation: null });
+    expect(await rig.backupLock.status()).toEqual({ held: false });
+    expect(rig.recorded.at(-1)).toMatchObject({
+      action: 'server.restart',
+      details: { result: 'failed', errorCode: CHANGED_OUTSIDE },
+    });
+
+    await rig.advanceUntil(() => rig.supervisor.state().status === 'on');
+    expect(rig.supervisor.state()).toMatchObject({ status: 'on', incident: null });
+    // The players list reads the log only when the game said SERVER STARTED in this run: with the
+    // status on and the marker read, the warning of the log is gone.
+    expect(rig.supervisor.gameRun()).toMatchObject({ kind: 'running', ready: true });
+  });
+
+  it('ends a stop in the same way', async () => {
+    const rig = createRig();
+    await rig.bootToOn();
+    stopDoesNothing(rig);
+    const handle = await rig.executor.run('stop', REQUESTER);
+    rig.clock.advance(1_000);
+    rig.simulator.externalRestart();
+
+    const outcome = await rig.outcomeOf(handle);
+
+    expect(outcome).toMatchObject({ status: 'failed', errorCode: CHANGED_OUTSIDE });
+    expect(rig.supervisor.state().status).not.toBe('stopping');
+  });
+
+  it('ends a restart when someone starts the container while the changes are applied', async () => {
+    const beforeStart = { calls: 0 };
+    const rig = createRig({
+      hooks: {
+        afterStop: () => {
+          rig.simulator.externalStart();
+          return Promise.resolve();
+        },
+        beforeStart: () => {
+          beforeStart.calls += 1;
+          return Promise.resolve();
+        },
+      },
+    });
+    await rig.bootToOn();
+
+    const outcome = await rig.outcomeOf(await rig.executor.run('restart', REQUESTER));
+
+    expect(outcome).toMatchObject({ status: 'failed', errorCode: CHANGED_OUTSIDE });
+    // The files are not rewritten under a game that someone else started, and the dashboard does
+    // not tell the controller to start what already runs.
+    expect(beforeStart.calls).toBe(0);
+    expect(rig.calls).toEqual(['stop']);
+    await rig.advanceUntil(() => rig.supervisor.state().status === 'on');
+    expect(rig.supervisor.state().operation).toBeNull();
+  });
+
+  it('ends a start whose game is restarted outside while it loads', async () => {
+    const rig = createRig();
+    await rig.supervisor.start();
+    const from = rig.clock.now().getTime();
+    const handle = await rig.executor.run('start', REQUESTER);
+    await rig.advanceUntil(() => currentStep(rig) === 'waiting_started');
+    await rig.advance(2_000);
+    rig.clock.advance(1_000);
+    rig.simulator.externalRestart();
+
+    const outcome = await rig.outcomeOf(handle);
+
+    expect(outcome).toMatchObject({ status: 'failed', errorCode: 'START_FAILED' });
+    expect(elapsed(rig, from)).toBeLessThan(FAST_MS);
+    expect(rig.supervisor.state().status).toBe('failed');
+    // The game that is running reaches SERVER STARTED: the status follows it.
+    await rig.advanceUntil(() => rig.supervisor.state().status === 'on');
+  });
+
+  it('ends a start whose game is restarted outside while it updates', async () => {
+    const rig = createRig({ scenario: 'update' });
+    await rig.supervisor.start();
+    const handle = await rig.executor.run('start', REQUESTER);
+    await rig.advanceUntil(() => rig.supervisor.state().status === 'updating');
+    await rig.advance(2_000);
+    rig.clock.advance(1_000);
+    rig.simulator.externalRestart();
+
+    const outcome = await rig.outcomeOf(handle);
+
+    expect(outcome).toMatchObject({ status: 'failed', errorCode: 'START_FAILED' });
+    expect(rig.supervisor.state().status).not.toBe('updating');
+  });
+
+  it('ends a restart whose game is restarted outside after the dashboard started it', async () => {
+    const rig = createRig();
+    await rig.bootToOn();
+    const handle = await rig.executor.run('restart', REQUESTER);
+    await rig.advanceUntil(() => currentStep(rig) === 'waiting_started');
+    await rig.advance(2_000);
+    rig.clock.advance(1_000);
+    rig.simulator.externalRestart();
+
+    const outcome = await rig.outcomeOf(handle);
+
+    expect(outcome).toMatchObject({ status: 'failed', errorCode: 'START_FAILED' });
+    expect(rig.supervisor.state().operation).toBeNull();
+  });
+
+  it('gives "Falhou ao ligar" when the controller starts nothing and the container never comes up', async () => {
+    const rig = createRig();
+    await rig.supervisor.start();
+    rig.simulator.start = () => Promise.resolve({ changed: true });
+    const from = rig.clock.now().getTime();
+
+    const outcome = await rig.outcomeOf(await rig.executor.run('start', REQUESTER));
+
+    expect(outcome).toMatchObject({ status: 'failed', errorCode: 'START_FAILED' });
+    expect(elapsed(rig, from)).toBeLessThan(FAST_MS);
+    expect(rig.supervisor.state()).toMatchObject({ status: 'failed', operation: null });
+  });
+
+  it('ends the stop of an undo when the container is restarted outside while it stops', async () => {
+    const rig = createRig({ scenario: 'hang' });
+    await rig.supervisor.start();
+    const hung = await rig.executor.run('start', REQUESTER);
+    // The time limit of a start is 10 minutes: the readings jump over it.
+    await rig.advanceUntil(() => rig.supervisor.state().status === 'failed', 30_000, 40);
+    await rig.outcomeOf(hung);
+    expect(rig.supervisor.state().status).toBe('failed');
+    stopDoesNothing(rig);
+    const restored = { calls: 0 };
+
+    const handle = await rig.executor.recover(REQUESTER, {
+      name: 'restore',
+      run: () => {
+        restored.calls += 1;
+        return Promise.resolve();
+      },
+    });
+    await flush();
+    rig.clock.advance(1_000);
+    rig.simulator.externalRestart();
+    const outcome = await rig.outcomeOf(handle);
+
+    expect(outcome).toMatchObject({ status: 'failed', errorCode: CHANGED_OUTSIDE });
+    expect(restored.calls).toBe(0);
+  });
+
+  it('keeps the limit of the stop for a container that does not stop at all', async () => {
+    const rig = createRig();
+    await rig.bootToOn();
+    stopDoesNothing(rig);
+    const from = rig.clock.now().getTime();
+
+    const outcome = await rig.outcomeOf(await rig.executor.run('stop', REQUESTER));
+
+    expect(outcome).toMatchObject({ status: 'failed', errorCode: 'STOP_WAIT_EXCEEDED' });
+    expect(elapsed(rig, from)).toBeGreaterThanOrEqual(STOP_WAIT_CEILING_MS);
+    expect(rig.supervisor.state().status).toBe('problem');
   });
 });
 

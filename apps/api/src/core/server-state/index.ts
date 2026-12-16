@@ -1,5 +1,6 @@
 export { nextState } from './next-state';
-export { createInitialState, startsTheServer, toPublic } from './state';
+export { RECONCILE_AFTER_READS, STALLED_START_AFTER_READS } from './container';
+export { attemptBegan, createInitialState, startsTheServer, toPublic } from './state';
 export { RESTART_LOOP_LIMIT, isRestartLoop } from './restart-loop';
 export {
   START_TIMEOUT_MIN,

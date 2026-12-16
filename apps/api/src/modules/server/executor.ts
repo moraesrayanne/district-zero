@@ -14,6 +14,9 @@ import { type Supervisor } from './supervisor';
 export const START_WAIT_CEILING_MS = 40 * 60_000;
 export const STOP_WAIT_CEILING_MS = 180_000;
 export const WAIT_POLL_MS = 500;
+// The code of an operation that ended because the container was changed outside the dashboard
+// while it ran (stopped and started again, started before the dashboard did).
+export const CHANGED_OUTSIDE = 'CHANGED_OUTSIDE';
 
 export const POWER_PLANS = {
   start: ['before_start', 'controller_start', 'waiting_started'],
@@ -159,8 +162,10 @@ export function createExecutor(deps: ExecutorDeps): Executor {
     });
   }
 
+  // `changed`: the status moved to somewhere the plan does not lead to, so the container was
+  // altered from outside. There is nothing to wait for any more.
   async function waitFor(
-    check: () => 'done' | 'failed' | null,
+    check: () => 'done' | 'failed' | 'changed' | null,
     ceilingMs: number,
     ceilingCode: string,
     failedCode: string,
@@ -171,6 +176,7 @@ export function createExecutor(deps: ExecutorDeps): Executor {
       const result = check();
       if (result === 'done') return;
       if (result === 'failed') throw new OperationFailure(failedCode);
+      if (result === 'changed') throw new OperationFailure(CHANGED_OUTSIDE);
       if (nowMs() >= deadline) throw new OperationFailure(ceilingCode);
       await sleep(WAIT_POLL_MS);
     }
@@ -197,10 +203,26 @@ export function createExecutor(deps: ExecutorDeps): Executor {
     }
   }
 
+  // The pending changes are written with the game stopped: a container that someone else started
+  // in the meantime ends the operation instead of having its files rewritten under it. A
+  // controller that does not answer is not a reason to stop here: the next steps say it.
+  async function assertStopped() {
+    let running: boolean;
+    try {
+      running = (await controller.getState()).running;
+    } catch {
+      return;
+    }
+    if (running) throw new OperationFailure(CHANGED_OUTSIDE);
+  }
+
   const POWER_STEPS: Record<string, PlanStep> = {
     before_start: {
       name: 'before_start',
-      run: (context) => runHook(() => hooks.beforeStart(context)),
+      run: async (context) => {
+        await assertStopped();
+        await runHook(() => hooks.beforeStart(context));
+      },
     },
     after_stop: { name: 'after_stop', run: (context) => runHook(() => hooks.afterStop(context)) },
     controller_start: {
@@ -214,9 +236,14 @@ export function createExecutor(deps: ExecutorDeps): Executor {
     waiting_started: {
       name: 'waiting_started',
       run: () => {
-        const status = () => supervisor.state().status;
         return waitFor(
-          () => (status() === 'on' ? 'done' : status() === 'failed' ? 'failed' : null),
+          () => {
+            const { status } = supervisor.state();
+            if (status === 'on') return 'done';
+            if (status === 'failed') return 'failed';
+            if (status === 'off' || status === 'stopping' || status === 'problem') return 'changed';
+            return null;
+          },
           START_WAIT_CEILING_MS,
           'START_WAIT_EXCEEDED',
           'START_FAILED',
@@ -227,7 +254,13 @@ export function createExecutor(deps: ExecutorDeps): Executor {
       name: 'waiting_stopped',
       run: () =>
         waitFor(
-          () => (supervisor.state().status === 'off' ? 'done' : null),
+          () => {
+            const { status } = supervisor.state();
+            if (status === 'off') return 'done';
+            // Stopped and started again between two readings: it never showed as "off".
+            if (status === 'stopping' || status === 'offline') return null;
+            return 'changed';
+          },
           STOP_WAIT_CEILING_MS,
           'STOP_WAIT_EXCEEDED',
           'STOP_FAILED',
@@ -235,9 +268,9 @@ export function createExecutor(deps: ExecutorDeps): Executor {
     },
   };
 
-  async function containerRunning(): Promise<boolean> {
+  async function containerState() {
     try {
-      return (await controller.getState()).running;
+      return await controller.getState();
     } catch {
       throw new AppError('CONTROLLER_UNAVAILABLE', 'The controller did not answer');
     }
@@ -248,10 +281,18 @@ export function createExecutor(deps: ExecutorDeps): Executor {
   const STOP_IF_RUNNING: PlanStep = {
     name: 'controller_stop',
     run: async () => {
-      if (!(await containerRunning())) return;
+      const before = await containerState();
+      if (!before.running) return;
       await callController(() => controller.stop(), 'stop');
       const deadline = nowMs() + STOP_WAIT_CEILING_MS;
-      while (await containerRunning()) {
+      for (;;) {
+        const now = await containerState();
+        if (!now.running) return;
+        // The same container that was stopped is the one that still runs: keep waiting. Another
+        // run of it (stopped and started again, between two readings) is not what was asked.
+        if (now.startedAt !== before.startedAt || now.restartCount !== before.restartCount) {
+          throw new OperationFailure(CHANGED_OUTSIDE);
+        }
         if (stopped) throw new ExecutorStopped();
         if (nowMs() >= deadline) throw new OperationFailure('STOP_WAIT_EXCEEDED');
         await sleep(WAIT_POLL_MS);
@@ -469,13 +510,20 @@ export function createExecutor(deps: ExecutorDeps): Executor {
       };
       const plan = [
         STOP_IF_RUNNING,
-        restore,
+        // Files are restored only with the container stopped.
+        {
+          name: restore.name,
+          run: async (context: OperationContext) => {
+            await assertStopped();
+            await restore.run(context);
+          },
+        },
         step('before_start'),
         step('controller_start'),
         step('waiting_started'),
       ];
       return begin('recover', requester, plan, async () => {
-        await containerRunning();
+        await containerState();
         const { status } = supervisor.state();
         const result = checkRecoverPrecondition(status);
         if (result.ok) return;

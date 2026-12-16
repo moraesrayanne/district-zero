@@ -13,7 +13,9 @@ import {
   createInitialState,
   isRestartLoop,
   nextState,
+  RECONCILE_AFTER_READS,
   RESTART_LOOP_LIMIT,
+  STALLED_START_AFTER_READS,
   toPublic,
   type InternalState,
   type ObservedContainer,
@@ -44,6 +46,11 @@ import {
 // on, no operation                        container restarted                    starting(init), unexpected_restart
 // problem | failed, no operation          container started again                starting(init), unexpected_restart
 // stopping                                container stopped                      off
+// stopping, stop or restart operation     container stopped and started again    starting(init), operation kept
+// problem | failed | on, stop or restart  operation.started                      off, when the container is stopped
+// stopping | off, no operation            container running, three readings      starting | on (approximate)
+// on | starting | updating, no operation  container stopped, three readings      off
+// starting | updating, start operation    container stopped, ten readings        failed
 // on                                      controller.unreachable                 offline
 
 const T0 = new Date('2026-12-08T12:00:00.000Z');
@@ -798,4 +805,146 @@ describe('toPublic', () => {
 
     expect(ServerState.safeParse(publicState).success).toBe(true);
   });
+});
+
+function readTimes(
+  from: InternalState,
+  container: ObservedContainer,
+  times: number,
+  at: Date = T1,
+): InternalState {
+  let state = from;
+  for (let read = 0; read < times; read += 1) state = nextState(state, observed(container), at);
+  return state;
+}
+
+describe('nextState: the container wins over a status that does not fit it', () => {
+  const FRESH: ObservedContainer = { ...RUNNING, startedAt: '2026-12-08T12:04:00.000Z' };
+
+  it('corrects "stopping" with no operation and a running container after a few readings', () => {
+    const stuck = stateAt('stopping', { container: FRESH });
+
+    const early = readTimes(stuck, FRESH, RECONCILE_AFTER_READS - 1);
+    expect(early.status).toBe('stopping');
+
+    const result = readTimes(early, FRESH, 1);
+    expect(outcomeOf(result)).toEqual(to('starting', 'init'));
+    expect(result.outsideChanges).toBe(1);
+    expect(result.mismatchReads).toBe(0);
+  });
+
+  it('says on, approximately, when the container has been up for longer than a start takes', () => {
+    const stuck = stateAt('stopping');
+
+    const result = readTimes(stuck, RUNNING, RECONCILE_AFTER_READS);
+
+    expect(result).toMatchObject({
+      status: 'on',
+      onlineSince: RUNNING.startedAt,
+      onlineSinceApprox: true,
+      outsideChanges: 1,
+    });
+  });
+
+  it('corrects "off" with the container running', () => {
+    const stuck = stateAt('off', { container: FRESH });
+
+    expect(readTimes(stuck, FRESH, RECONCILE_AFTER_READS).status).toBe('starting');
+  });
+
+  it.each(['on', 'starting', 'updating'] as const)(
+    'corrects "%s" with the container stopped and nobody operating',
+    (status) => {
+      const stuck = stateAt(status, { container: STOPPED });
+
+      expect(readTimes(stuck, STOPPED, RECONCILE_AFTER_READS - 1).status).toBe(status);
+      const result = readTimes(stuck, STOPPED, RECONCILE_AFTER_READS);
+      expect(result.status).toBe('off');
+      expect(result.outsideChanges).toBe(1);
+    },
+  );
+
+  it('starts counting again when the readings agree in between', () => {
+    const stuck = stateAt('stopping', { container: FRESH });
+    const twice = readTimes(stuck, FRESH, RECONCILE_AFTER_READS - 1);
+    expect(twice.mismatchReads).toBe(RECONCILE_AFTER_READS - 1);
+
+    const stopped = nextState(twice, observed({ ...FRESH, running: false }), T1);
+
+    expect(stopped.status).toBe('off');
+    expect(stopped.mismatchReads).toBe(0);
+    expect(stopped.outsideChanges).toBe(0);
+  });
+
+  it('leaves alone what has its own limit while an operation of the dashboard runs', () => {
+    const stopping = stateAt('stopping', { operation: operation('stop'), container: FRESH });
+    const startingOn = stateAt('starting', {
+      operation: { ...operation('start'), step: 'before_start' },
+      container: STOPPED,
+    });
+
+    expect(readTimes(stopping, FRESH, 50).status).toBe('stopping');
+    expect(readTimes(startingOn, STOPPED, 50).status).toBe('starting');
+  });
+
+  it('gives "failed" when the container never comes up after the controller was told to start it', () => {
+    const stalled = stateAt('starting', {
+      operation: operation('restart'),
+      container: STOPPED,
+    });
+
+    const early = readTimes(stalled, STOPPED, STALLED_START_AFTER_READS - 1);
+    expect(early.status).toBe('starting');
+    const result = readTimes(early, STOPPED, 1);
+
+    expect(result.status).toBe('failed');
+    expect(result.outsideChanges).toBe(0);
+  });
+
+  it('never calls "problem" or "failed" a status that fits the container', () => {
+    const problem = stateAt('problem', { incident: UNEXPECTED_STOP });
+    const failed = stateAt('failed', { container: STOPPED });
+
+    expect(readTimes(problem, STOPPED, 20).status).toBe('problem');
+    expect(readTimes(failed, STOPPED, 20).status).toBe('failed');
+    expect(readTimes(stateAt('on'), RUNNING, 20).outsideChanges).toBe(0);
+  });
+});
+
+describe('nextState: a container changed outside during an operation', () => {
+  it('takes a stop that ended with the container running again for a game that is loading', () => {
+    const stopping = stateAt('stopping', { operation: operation('restart') });
+
+    const result = nextState(stopping, observed(STARTED_AGAIN), T1);
+
+    expect(outcomeOf(result)).toEqual(to('starting', 'init'));
+    expect(result.operation).toMatchObject({ id: 1, kind: 'restart' });
+  });
+
+  it('does the same when the restart count moved and not the start time', () => {
+    const stopping = stateAt('stopping', { operation: operation('stop') });
+
+    expect(nextState(stopping, observed(RESTARTED_BY_DOCKER), T1).status).toBe('starting');
+  });
+
+  it('closes the operation without "failed" when the plan ended before it started the game', () => {
+    const loading = stateAt('starting', {
+      operation: { ...operation('restart'), step: 'waiting_stopped' },
+    });
+
+    const result = nextState(loading, { type: 'operation.finished', ok: false }, T1);
+
+    expect(result.status).toBe('starting');
+    expect(result.operation).toBeNull();
+  });
+
+  it.each(['problem', 'failed', 'on'] as const)(
+    'goes to "off" when a stop or restart finds "%s" with the container already stopped',
+    (status) => {
+      const from = stateAt(status, { container: STOPPED });
+
+      expect(nextState(from, started('stop', 'controller_stop'), T1).status).toBe('off');
+      expect(nextState(from, started('restart', 'controller_stop'), T1).status).toBe('off');
+    },
+  );
 });

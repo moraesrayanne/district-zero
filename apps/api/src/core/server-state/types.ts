@@ -22,6 +22,11 @@ export type InternalState = ServerState & {
   // The status before the dashboard lost contact: the next observation starts from it.
   resume: Exclude<ServerStatus, 'offline'>;
   restartStreak: RestartStreak;
+  // Readings in a row in which the status and the container did not fit together.
+  mismatchReads: number;
+  // How many times the status corrected itself because the container was changed outside the
+  // dashboard; the supervisor writes each one in the activity.
+  outsideChanges: number;
 };
 
 export type ServerEvent =
