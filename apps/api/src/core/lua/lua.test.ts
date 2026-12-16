@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readLuaSample } from '../../test-support/lua-samples';
 import { LuaError, MAX_LUA_BYTES, readSandboxVars, type LuaErrorCode } from './index';
 
-const SECRET = 'valor-secreto-123';
+const SECRET = 'senha-senha-senha';
 
 function failure(action: () => unknown): LuaError {
   try {
