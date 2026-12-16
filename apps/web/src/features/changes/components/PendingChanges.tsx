@@ -49,7 +49,10 @@ export function PendingChanges({ className }: PendingChangesProps) {
             >
               <ChangeAuthor author={item.author} />
               <span>
-                {text} <span className="font-mono text-xs text-pending-muted">{workshopId}</span>
+                {text}{' '}
+                {workshopId && (
+                  <span className="font-mono text-xs text-pending-muted">{workshopId}</span>
+                )}
               </span>
               <time dateTime={item.createdAt} className="text-xs text-pending-muted">
                 {formatDateTime(item.createdAt)}

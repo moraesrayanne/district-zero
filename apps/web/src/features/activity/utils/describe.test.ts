@@ -109,6 +109,10 @@ describe('describeActivity', () => {
       text: 'aplicou as mudanças pendentes',
       kind: 'mod',
     });
+    expect(describeActivity('changes.outside_edit', {})).toEqual({
+      text: 'viu o arquivo de opções do mundo ser editado fora do painel',
+      kind: 'mod',
+    });
   });
 
   it('tells a power action that worked from one that failed, with the reason when it is known', () => {

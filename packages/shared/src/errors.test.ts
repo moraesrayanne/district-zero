@@ -4,9 +4,11 @@ import {
   AccountLockedDetails,
   AutoShutdownInvalidDetails,
   BackupRunningDetails,
+  ChangeConflictBatchDetails,
   ERROR_CODES,
   ErrorCode,
   ErrorResponse,
+  SettingValueInvalidDetails,
   ValidationIssue,
 } from './errors';
 
@@ -97,5 +99,60 @@ describe('AutoShutdownInvalidDetails', () => {
     expect(AutoShutdownInvalidDetails.safeParse({ field: 'delay', reason: 'empty' }).success).toBe(
       false,
     );
+  });
+});
+
+describe('the errors of the Mundo', () => {
+  it.each([
+    'SETTING_UNKNOWN',
+    'SETTING_READ_ONLY',
+    'SETTING_VALUE_INVALID',
+    'SANDBOX_VARS_INVALID',
+  ])('has %s', (code) => {
+    expect(ErrorCode.safeParse(code).success).toBe(true);
+  });
+});
+
+describe('SettingValueInvalidDetails', () => {
+  it('lists every option that does not fit, with the reason and never the value', () => {
+    const details = {
+      problems: [
+        { key: 'ZombieConfig.PopulationMultiplier', reason: 'max' },
+        { key: 'Zombies', reason: 'choice' },
+      ],
+    };
+
+    expect(SettingValueInvalidDetails.parse(details)).toEqual(details);
+    expect(
+      SettingValueInvalidDetails.safeParse({
+        problems: [{ key: 'Zombies', reason: 'choice', value: 9 }],
+      }).success,
+    ).toBe(false);
+  });
+
+  it.each(['type', 'min', 'max', 'choice', 'decimals', 'text'])('knows the reason %s', (reason) => {
+    expect(SettingValueInvalidDetails.safeParse({ problems: [{ key: 'A', reason }] }).success).toBe(
+      true,
+    );
+  });
+
+  it.each([{}, { problems: [] }, { problems: [{ key: 'A', reason: 'other' }] }])(
+    'rejects %j',
+    (value) => {
+      expect(SettingValueInvalidDetails.safeParse(value).success).toBe(false);
+    },
+  );
+});
+
+describe('ChangeConflictBatchDetails', () => {
+  it('lists each option with who has a pending change on it and the value they left', () => {
+    const details = {
+      conflicts: [
+        { key: 'Zombies', author: { kind: 'user', id: 2, name: 'Bia' }, changeId: 7, value: 2 },
+      ],
+    };
+
+    expect(ChangeConflictBatchDetails.parse(details)).toEqual(details);
+    expect(ChangeConflictBatchDetails.safeParse({ conflicts: [] }).success).toBe(false);
   });
 });

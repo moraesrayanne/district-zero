@@ -1,4 +1,4 @@
-import type { AppliedKey, ChangeIntent } from '@dz/shared';
+import type { AppliedKey, ChangeIntent, ModInstallIntent, ModRemoveIntent } from '@dz/shared';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppError } from '../../core/errors/app-error';
@@ -11,7 +11,7 @@ const NOW = new Date('2026-12-09T12:00:00.000Z');
 const ANA = 2;
 const BIA = 3;
 
-const install = (workshopId = '1111111111'): ChangeIntent => ({
+const install = (workshopId = '1111111111'): ModInstallIntent => ({
   type: 'mod.install',
   workshopId,
   title: 'Example mod',
@@ -159,7 +159,7 @@ describe('only one open set', () => {
 });
 
 describe('listInstalls', () => {
-  const remove = (workshopId: string): ChangeIntent => ({
+  const remove = (workshopId: string): ModRemoveIntent => ({
     type: 'mod.remove',
     workshopId,
     title: 'Example mod',
@@ -211,8 +211,8 @@ describe('listPending', () => {
     await repository.addChange(install('2'), BIA);
     await repository.markDiscarded([a.changeId], ANA);
 
-    expect((await repository.listPending()).map((change) => change.intent.workshopId)).toEqual([
-      '2',
+    expect((await repository.listPending()).map((change) => change.intent)).toMatchObject([
+      { workshopId: '2' },
     ]);
 
     const open = await repository.getOpenSet();
