@@ -7,6 +7,7 @@ import { requestPath } from './request-logging';
 // Exhaustive on purpose: a new code in @dz/shared does not compile until it gets a status here.
 const STATUS_BY_CODE: Record<ErrorCode, number> = {
   VALIDATION_ERROR: 400,
+  AUTO_SHUTDOWN_INVALID: 400,
   INVALID_CREDENTIALS: 400,
   INVALID_CODE: 400,
   TEMPORARY_PASSWORD_EXPIRED: 400,
