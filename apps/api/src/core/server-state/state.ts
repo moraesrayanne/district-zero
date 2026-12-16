@@ -3,6 +3,8 @@ import { NO_RESTART_STREAK } from './restart-loop';
 import type { InternalState } from './types';
 
 const STARTS_THE_SERVER: readonly OperationKind[] = ['start', 'restart', 'recover'];
+// The steps of a plan from the moment the controller is told to start the game.
+const ATTEMPT_STEPS: readonly string[] = ['controller_start', 'waiting_started'];
 const POWER_KINDS: readonly OperationKind[] = ['start', 'stop', 'restart', 'recover'];
 
 // The step each status shows when it starts, unless the transition says otherwise.
@@ -33,6 +35,8 @@ export function createInitialState(now: Date, simulated: boolean): InternalState
     container: null,
     resume: 'off',
     restartStreak: NO_RESTART_STREAK,
+    mismatchReads: 0,
+    outsideChanges: 0,
   };
 }
 
@@ -103,4 +107,10 @@ export function startsTheServer(kind: OperationKind): boolean {
 
 export function isPowerOperation(kind: OperationKind): boolean {
   return POWER_KINDS.includes(kind);
+}
+
+// Whether the operation already told the controller to start the game. Before that, a container
+// that runs is not the dashboard's doing.
+export function attemptBegan(step: string): boolean {
+  return ATTEMPT_STEPS.includes(step);
 }
