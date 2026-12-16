@@ -1,6 +1,13 @@
+import { parseComment, type CommentMeta } from './comment';
 import { LuaError, type LuaErrorCode } from './errors';
 
 export type LuaValueKind = 'number' | 'boolean' | 'string';
+
+// What the screen draws for the value: a number is an integer unless the file or the comment writes
+// it with decimal places.
+export type LuaValueType = 'integer' | 'decimal' | 'boolean' | 'text';
+
+export type LuaOptionMeta = CommentMeta & { type: LuaValueType };
 
 interface LuaEntryBase {
   // `Zombies`, or `ZombieConfig.PopulationMultiplier` for an option inside a table.
@@ -22,7 +29,12 @@ type LuaValue =
   | { kind: 'boolean'; value: boolean }
   | { kind: 'string'; value: string };
 
-export type LuaEntry = LuaEntryBase & LuaValue;
+type RawLuaEntry = LuaEntryBase & LuaValue;
+
+export type LuaEntry = RawLuaEntry & {
+  // What the comment right above the option says; empty for an option without comment.
+  meta: LuaOptionMeta;
+};
 
 // The real file has a few dozen KB; one much bigger is a sign that something is wrong.
 export const MAX_LUA_BYTES = 1024 * 1024;
@@ -190,7 +202,7 @@ function endField(cursor: Cursor, key: string): void {
 
 // Reads the fields up to the `}` that closes the table; `table` is the name of the table that is
 // being read, or undefined for the root.
-function readTable(cursor: Cursor, entries: LuaEntry[], table?: string): void {
+function readTable(cursor: Cursor, entries: RawLuaEntry[], table?: string): void {
   const seen = new Set<string>();
   for (;;) {
     skipTrivia(cursor);
@@ -255,18 +267,52 @@ function readTable(cursor: Cursor, entries: LuaEntry[], table?: string): void {
   }
 }
 
-// Reads the options of a `SandboxVars.lua`, with the exact place of each value in the text. It reads
-// only the part of Lua that the game writes and never runs anything: what is outside it is refused.
-// The text is as it came from the disk (the BOM, if any, stays at the start).
+const LINE_BREAK = /\r\n|\n|\r/;
+const COMMENT_LINE = /^\s*--/;
+const COMMENT_TEXT = /^\s*--+ ?/;
+
+// The `--` lines right above the line of the key, with no blank line between them, without the
+// dashes. A key that does not start its line (`a = 1, b = 2`) has none: the comment is of the first.
+function commentAbove(lines: readonly string[], entry: RawLuaEntry): string[] {
+  const name = entry.path.slice(entry.path.lastIndexOf('.') + 1);
+  const own = new RegExp(`^\\s*${name}\\s*=`);
+  if (!own.test(lines[entry.line - 1] ?? '')) return [];
+
+  const comment: string[] = [];
+  for (let index = entry.line - 2; index >= 0; index -= 1) {
+    const line = lines[index] ?? '';
+    if (!COMMENT_LINE.test(line)) break;
+    comment.unshift(line.replace(COMMENT_TEXT, ''));
+  }
+  return comment;
+}
+
+function typeOf(entry: RawLuaEntry, decimal: boolean): LuaValueType {
+  if (entry.kind === 'boolean') return 'boolean';
+  if (entry.kind === 'string') return 'text';
+  return decimal || entry.literal.includes('.') ? 'decimal' : 'integer';
+}
+
+function withMeta(lines: readonly string[], entry: RawLuaEntry): LuaEntry {
+  const { decimal, ...meta } = parseComment(commentAbove(lines, entry));
+  return { ...entry, meta: { ...meta, type: typeOf(entry, decimal) } };
+}
+
+// Reads the options of a `SandboxVars.lua`, with the exact place of each value in the text and what
+// the comment above each one says. It reads only the part of Lua that the game writes and never
+// runs anything: what is outside it is refused. The text is as it came from the disk (the BOM, if
+// any, stays at the start).
 export function readSandboxVars(text: string): LuaEntry[] {
   assertSize(text);
   const cursor: Cursor = { text, position: 0, line: 1 };
   openRoot(cursor);
 
-  const entries: LuaEntry[] = [];
+  const entries: RawLuaEntry[] = [];
   readTable(cursor, entries);
 
   skipTrivia(cursor);
   if (cursor.position < text.length) return unsupported(cursor);
-  return entries;
+
+  const lines = (text.startsWith(BOM) ? text.slice(1) : text).split(LINE_BREAK);
+  return entries.map((entry) => withMeta(lines, entry));
 }
