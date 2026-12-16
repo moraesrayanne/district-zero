@@ -15,15 +15,16 @@ export function createSettingsFixture(db: Db, clock: FakeClock) {
   events.subscribe((event) => {
     if (event.type === 'autoshutdown') published.push(event);
   });
-  const { logger, lines } = createCapturedLogger({ env: 'test', logLevel: 'debug' });
+  const { logger, lines, text } = createCapturedLogger({ env: 'test', logLevel: 'debug' });
+  const activity = createActivity(db, { clock, events, logger });
   // A second service over the same database is "the API after a restart".
   const create = () =>
     createAutoShutdownSettings({
       repository: createSettingsRepository(db),
       events,
-      activity: createActivity(db, { clock, events, logger }),
+      activity,
       clock,
       logger,
     });
-  return { autoShutdown: create(), create, events, published, lines };
+  return { autoShutdown: create(), create, events, published, lines, text, activity, logger };
 }

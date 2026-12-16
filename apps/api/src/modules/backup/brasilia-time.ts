@@ -94,3 +94,9 @@ export function isInBackupWindow(now: Date, { lead, tolerance }: BackupWindowSpa
   const start = instantOf(localParts(now), BACKUP_HOUR).getTime();
   return now.getTime() >= start - lead && now.getTime() < start + tolerance;
 }
+
+// The start (03:00 in Brasilia) of today's window, today being the date of Brasilia.
+export function todayWindowStart(now: Date): Date {
+  if (Number.isNaN(now.getTime())) throw new RangeError('now is not a valid date');
+  return instantOf(localParts(now), BACKUP_HOUR);
+}

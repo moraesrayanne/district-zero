@@ -39,6 +39,7 @@ import {
 } from '../modules/auth';
 import {
   createAutoShutdownRoutes,
+  createAutoShutdownScheduler,
   createAutoShutdownSettings,
   createSettingsRepository,
   type AutoShutdownSettingsService,
@@ -292,6 +293,20 @@ export async function createApp(config: Config) {
     logger,
   });
 
+  const autoShutdownScheduler = createAutoShutdownScheduler({
+    settings: autoShutdown,
+    server: supervisor,
+    players,
+    executor,
+    backupLock,
+    backup,
+    writeGuard,
+    activity,
+    events,
+    clock,
+    logger,
+  });
+
   const metrics = createMetrics(database.db, {
     controller: controller.port,
     disk: createStatfsDiskUsage(config.dirs.steamapps),
@@ -355,6 +370,7 @@ export async function createApp(config: Config) {
     await backup.start();
     await alerts.start();
     await players.start();
+    await autoShutdownScheduler.start();
     await metrics.start();
     await ipRetention.start();
   });
@@ -364,6 +380,7 @@ export async function createApp(config: Config) {
     modLoadChecks.stop();
     alerts.stop();
     backup.stop();
+    autoShutdownScheduler.stop();
     players.stop();
     executor.stop();
     supervisor.stop();
