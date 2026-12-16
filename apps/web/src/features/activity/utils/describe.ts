@@ -48,9 +48,9 @@ function sessionsRevoked(details: Details): ActivityDescription {
 
 // Why an operation of the executor ended without working, for the codes that are not API errors.
 const OPERATION_REASONS: Readonly<Record<string, string>> = {
-  CHANGED_OUTSIDE: 'O servidor foi alterado fora do Painel durante a operaÁ„o.',
-  STOP_WAIT_EXCEEDED: 'O servidor n„o parou a tempo.',
-  START_WAIT_EXCEEDED: 'O servidor n„o terminou de ligar a tempo.',
+  CHANGED_OUTSIDE: 'O servidor foi alterado fora do Painel durante a opera√ß√£o.',
+  STOP_WAIT_EXCEEDED: 'O servidor n√£o parou a tempo.',
+  START_WAIT_EXCEEDED: 'O servidor n√£o terminou de ligar a tempo.',
 };
 
 function reasonOf(code: string | undefined): string | undefined {
