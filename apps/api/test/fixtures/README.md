@@ -113,8 +113,17 @@ arquivo real nunca vai para o Git.
 | seção de mod **sem** comentários                 | `ExampleLib` (escrita à mão)                                              |
 
 As duas seções de mod são inventadas, no formato das reais (o comentário só traz `Min`, `Max` e
-`Default`, e só nas opções numéricas). Variantes de casos de borda (CRLF, BOM, sem quebra no fim,
-chave repetida, comentário de bloco) ficam para a E12-02.
+`Default`, e só nas opções numéricas). As variantes de casos de borda ficam em `lua/synthetic.*.lua` (abaixo).
+
+### `lua/synthetic.*.lua`
+
+Fixtures **sintéticas** dos casos de borda do `core/lua` (#245, E12-02), com as mesmas quatro opções
+(`VERSION`, `Zombies`, `FoodLootNew` e `ZombieConfig.PopulationMultiplier`) e variando só no formato:
+`lf`, `crlf`, `mixed-eol` (CRLF, LF e CR sozinho na mesma linha do tempo), `bom` (BOM no começo) e
+`no-final-break` (sem quebra na última linha). O `tricky` reúne o que o jogo não escreve, mas o leitor
+aceita: `--` dentro de texto entre aspas, aspas escapadas, aspas simples, vírgula a mais, última
+opção sem vírgula e comentários antes e depois do bloco. Os arquivos que o leitor recusa (truncado,
+chave repetida, chamada de função e outros) ficam como texto dentro do próprio teste.
 
 ### `ini/synthetic.*.ini`
 
