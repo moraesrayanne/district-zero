@@ -332,12 +332,80 @@ describe('Painel on a computer', () => {
 });
 
 describe('Painel on a phone', () => {
-  it('has one power button in the footer, and no group of three', async () => {
+  it('has one power button in the footer when the server is off, and no group of three', async () => {
     await renderPage({ ...OFF, pending: [] }, { phone: true });
 
     const footer = screen.getByTestId('footer');
     expect(within(footer).getByRole('button', { name: 'Ligar servidor' })).toBeVisible();
+    expect(within(footer).getAllByRole('button')).toHaveLength(1);
     expect(screen.queryByRole('button', { name: 'Reiniciar' })).not.toBeInTheDocument();
+  });
+
+  it('has Reiniciar and Desligar servidor in the footer when the server is on', async () => {
+    await renderPage({}, { phone: true });
+
+    const footer = screen.getByTestId('footer');
+    expect(within(footer).getAllByRole('button')).toHaveLength(2);
+    expect(within(footer).getByRole('button', { name: 'Reiniciar' })).toBeVisible();
+    expect(within(footer).getByRole('button', { name: 'Desligar servidor' })).toBeVisible();
+  });
+
+  it('confirms in a sheet before it restarts, even with nobody online and nothing pending', async () => {
+    await renderPage({ players: [], pending: [] }, { phone: true });
+    const actions = user();
+
+    await actions.click(screen.getByRole('button', { name: 'Reiniciar' }));
+
+    const sheet = await screen.findByRole('dialog', { name: 'Reiniciar o servidor?' });
+    expect(sheet).toHaveTextContent('O servidor fica fora do ar por alguns minutos.');
+    expect(badge()).toHaveTextContent('Ligado');
+  });
+
+  it('warns the players will be disconnected, then restarts through Desligando into Ligando', async () => {
+    await renderPage({ players: samplePlayers(2), pending: [] }, { phone: true });
+    const actions = user();
+
+    await actions.click(screen.getByRole('button', { name: 'Reiniciar' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Reiniciar o servidor?' });
+    expect(sheet).toHaveTextContent('Os jogadores online serão desconectados por alguns minutos.');
+    expect(sheet).toHaveTextContent('Ray');
+    expect(sheet).toHaveTextContent('Jack');
+
+    await actions.click(within(sheet).getByRole('button', { name: 'Reiniciar' }));
+    await pass(200);
+    await waitFor(() => {
+      expect(badge()).toHaveTextContent('Desligando');
+    });
+    expect(screen.getByRole('button', { name: 'Desligando…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+
+    await pass(2200);
+    expect(badge()).toHaveTextContent('Ligando');
+  });
+
+  it('closes the restart sheet with Cancelar without restarting', async () => {
+    await renderPage({ players: samplePlayers(1) }, { phone: true });
+    const actions = user();
+
+    await actions.click(screen.getByRole('button', { name: 'Reiniciar' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Reiniciar o servidor?' });
+    expect(within(sheet).getByRole('button', { name: 'Cancelar' })).toHaveFocus();
+    await actions.click(within(sheet).getByRole('button', { name: 'Cancelar' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(badge()).toHaveTextContent('Ligado');
+  });
+
+  it('has no accessibility violations with the restart sheet open', async () => {
+    await renderPage({ players: samplePlayers(2) }, { phone: true });
+    const actions = user();
+
+    await actions.click(screen.getByRole('button', { name: 'Reiniciar' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Reiniciar o servidor?' });
+
+    expect(await axe(sheet)).toHaveNoViolations();
   });
 
   it('confirms in a sheet before it starts, then walks the steps', async () => {
@@ -414,13 +482,12 @@ describe('Painel on a phone', () => {
       'Ligando…',
     ],
     ['starting', { ...OFF, status: 'starting', step: 'loadWorld' }, 'Ligando', 'Ligando…'],
-    ['on', {}, 'Ligado', 'Desligar servidor'],
     ['stopping', { status: 'stopping', players: [] }, 'Desligando', 'Desligando…'],
     ['failed', { ...OFF, status: 'failed' }, 'Falhou ao ligar', 'Ligar servidor'],
   ];
 
   it.each(PHONE_STATES)(
-    'shows the state %s with its badge and its one button, and never Reiniciar',
+    'shows the state %s with its badge and its one button, and no Reiniciar',
     async (_name, snapshot, label, button) => {
       await renderPage(snapshot, { phone: true });
 
@@ -431,6 +498,14 @@ describe('Painel on a phone', () => {
       expect(screen.queryByRole('button', { name: /Reiniciar/ })).not.toBeInTheDocument();
     },
   );
+
+  it('shows the state on with its badge and the two buttons', async () => {
+    await renderPage({}, { phone: true });
+
+    expect(badge()).toHaveTextContent('Ligado');
+    const footer = screen.getByTestId('footer');
+    expect(within(footer).getAllByRole('button')).toHaveLength(2);
+  });
 
   it('sends the person to the computer for the log when the start failed', async () => {
     await renderPage({ ...OFF, status: 'failed' }, { phone: true });

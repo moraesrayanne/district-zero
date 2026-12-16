@@ -101,15 +101,52 @@ function BarControls({
   );
 }
 
-// The phone has one button: it starts a server that is off and stops one that is on. Anything
-// that is moving (or cannot be reached) shows it unavailable, saying why.
+interface MobileButtonProps extends Omit<ComponentProps<'button'>, 'type'> {
+  tone: 'start' | 'stop' | 'restart';
+  available: boolean;
+}
+
+function MobileButton({
+  tone,
+  available,
+  onClick,
+  className,
+  children,
+  ...props
+}: MobileButtonProps) {
+  return (
+    <button
+      type="button"
+      aria-disabled={!available || undefined}
+      onClick={available ? onClick : undefined}
+      className={cn(
+        'flex h-[52px] items-center justify-center gap-[9px] rounded-[14px] text-base font-semibold',
+        !available && 'cursor-not-allowed border border-border bg-surface-2 text-text-subtle',
+        available && 'cursor-pointer',
+        available && tone === 'start' && 'bg-state-on text-state-on-solid-fg',
+        available && tone === 'stop' && 'border border-danger/30 bg-danger/14 text-state-fault-fg',
+        available && tone === 'restart' && 'border border-border bg-surface-2 text-text',
+        className,
+      )}
+      {...props}
+    >
+      {children}
+    </button>
+  );
+}
+
+// The phone footer has one button while the server is off or moving: it starts a server that is
+// off. A server that is on shows Reiniciar beside Desligar (the design left Reiniciar out; it was
+// added at the maintainer's request). Anything that is moving (or cannot be reached) shows it
+// unavailable, saying why.
 function MobileControls({
   status,
   blockedReason,
   blockedMessage,
   onStart,
+  onRestart,
   onStop,
-}: Omit<PowerControlsProps, 'layout' | 'onRestart'>) {
+}: Omit<PowerControlsProps, 'layout'>) {
   const reasonId = useId();
   const stopping = status === 'stopping';
   const starting = status === 'starting' || status === 'updating';
@@ -117,11 +154,11 @@ function MobileControls({
   const unavailable = blockedReason !== undefined;
   // The design names the wait in the button itself; backup and lost contact use the reason line.
   const moving = blockedReason === 'transition';
+  const describedBy = unavailable && !moving ? reasonId : undefined;
 
   let label = 'Ligar servidor';
   if (moving && stopping) label = 'Desligando…';
   else if (moving && starting) label = 'Ligando…';
-  else if (stops) label = 'Desligar servidor';
 
   return (
     <>
@@ -134,30 +171,47 @@ function MobileControls({
           {blockedText(blockedReason, status, blockedMessage)}
         </div>
       )}
-      <button
-        type="button"
-        aria-disabled={unavailable || undefined}
-        aria-describedby={unavailable && !moving ? reasonId : undefined}
-        onClick={unavailable ? undefined : stops ? onStop : onStart}
-        className={cn(
-          'flex h-[52px] items-center justify-center gap-[9px] rounded-[14px] text-base font-semibold',
-          unavailable && 'cursor-not-allowed border border-border bg-surface-2 text-text-subtle',
-          !unavailable && 'cursor-pointer',
-          !unavailable &&
-            (stops
-              ? 'border border-danger/30 bg-danger/14 text-state-fault-fg'
-              : 'bg-state-on text-state-on-solid-fg'),
-        )}
-      >
-        <PowerIcon size={17} strokeWidth={1.8} />
-        {label}
-      </button>
+      {stops ? (
+        // Wraps onto two rows when the width (a narrow phone, a zoomed page) cannot hold both.
+        <div className="flex flex-wrap gap-2">
+          <MobileButton
+            tone="restart"
+            available={!unavailable}
+            onClick={onRestart}
+            aria-describedby={describedBy}
+            className="flex-[1_1_120px]"
+          >
+            <RestartIcon size={17} />
+            Reiniciar
+          </MobileButton>
+          <MobileButton
+            tone="stop"
+            available={!unavailable}
+            onClick={onStop}
+            aria-describedby={describedBy}
+            className="flex-[2_1_190px]"
+          >
+            <PowerIcon size={17} strokeWidth={1.8} />
+            Desligar servidor
+          </MobileButton>
+        </div>
+      ) : (
+        <MobileButton
+          tone="start"
+          available={!unavailable}
+          onClick={onStart}
+          aria-describedby={describedBy}
+        >
+          <PowerIcon size={17} strokeWidth={1.8} />
+          {label}
+        </MobileButton>
+      )}
     </>
   );
 }
 
 // Specs, section 4. "bar" is the group of three at the top of the Painel on a computer; "mobile"
-// is the single button of the phone footer.
+// is the footer of the phone.
 function PowerControls({ layout, ...props }: PowerControlsProps) {
   if (layout === 'mobile') return <MobileControls {...props} />;
   return <BarControls {...props} />;

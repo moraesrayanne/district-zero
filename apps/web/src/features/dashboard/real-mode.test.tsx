@@ -713,14 +713,51 @@ describe('the Painel with the real server', () => {
   });
 
   describe('on a phone', () => {
-    it('writes why Desligar is unavailable, and never offers Reiniciar', async () => {
+    it('writes why Desligar and Reiniciar are unavailable', async () => {
       installMatchMedia(390);
       serve({ ...ON, backup: { running: true, since: '2026-12-08T11:55:00.000Z' } });
       await openPainel();
 
       expect(await screen.findByText(/Backup em andamento/)).toBeInTheDocument();
       expect(button('Desligar servidor')).toHaveAttribute('aria-disabled', 'true');
-      expect(screen.queryByRole('button', { name: /Reiniciar/ })).not.toBeInTheDocument();
+      expect(button('Reiniciar')).toHaveAttribute('aria-disabled', 'true');
+    });
+
+    it('restarts from the sheet with the same request as the computer', async () => {
+      installMatchMedia(390);
+      serve(ON);
+      const bodies = recordPower('restart');
+      const user = userEvent.setup();
+      await openPainel();
+
+      await user.click(button('Reiniciar'));
+      const sheet = await screen.findByRole('dialog', { name: 'Reiniciar o servidor?' });
+      expect(bodies).toHaveLength(0);
+      await user.click(within(sheet).getByRole('button', { name: /^Reiniciar/ }));
+
+      await waitFor(() => expect(bodies).toEqual([{ confirmPlayersOnline: true }]));
+    });
+
+    it('keeps the restart sheet open and shows the error when the server refuses', async () => {
+      installMatchMedia(390);
+      serve(ON);
+      server.use(
+        http.post('/api/server/restart', () =>
+          HttpResponse.json(
+            makeErrorResponse({ code: 'INTERNAL_ERROR', message: 'Não deu para reiniciar.' }),
+            { status: 500 },
+          ),
+        ),
+      );
+      const user = userEvent.setup();
+      await openPainel();
+
+      await user.click(button('Reiniciar'));
+      const sheet = await screen.findByRole('dialog', { name: 'Reiniciar o servidor?' });
+      await user.click(within(sheet).getByRole('button', { name: /^Reiniciar/ }));
+
+      expect(await within(sheet).findByRole('alert')).toHaveTextContent('Não deu para reiniciar.');
+      expect(screen.getByRole('dialog', { name: 'Reiniciar o servidor?' })).toBeVisible();
     });
 
     it('reads why the start failed, with the lines and a pointer to undo on the computer', async () => {
