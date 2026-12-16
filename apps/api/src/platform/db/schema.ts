@@ -14,6 +14,7 @@
 export * from '../../modules/activity/schema';
 export * from '../../modules/alerts/schema';
 export * from '../../modules/auth/schema';
+export * from '../../modules/auto-shutdown/schema';
 export * from '../../modules/changes/schema';
 export * from '../../modules/metrics/schema';
 export * from '../../modules/mods/schema';
