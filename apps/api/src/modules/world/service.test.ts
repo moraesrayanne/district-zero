@@ -221,8 +221,8 @@ describe('saveChanges', () => {
         key: 'HoursForCorpseRemoval',
         value: 72,
         expectedPrevious: 216,
-        valueText: '72',
-        previousText: '216',
+        valueText: '72 horas',
+        previousText: '216 horas',
       }),
       expect.objectContaining({ key: 'LootItemRemovalList', value: '', valueText: 'Vazio' }),
     ]);
