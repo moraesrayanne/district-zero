@@ -310,6 +310,64 @@ sqlite3 <pasta-de-dados>/backup-copy/dashboard.db.tmp 'PRAGMA integrity_check;' 
 - A chave do 2FA (`DZ_TOTP_KEY`) e o `.env` **não** entram no backup. O banco vai, e a chave que
   protege os segredos dele fica só na VPS e na cópia da mantenedora.
 
+## Para onde o backup vai
+
+O script grava num repositório do restic, e o destino vem da variável `DZ_BACKUP_REPO`. Sem a
+variável, o destino é o Google Drive, pelo rclone. Com ela apontando para uma pasta da VPS, o
+destino é local. O resto do script (trava, resultado, histórico, retenção) não muda com o destino,
+e a API do dashboard não sabe qual está em uso: ela só lê o resultado.
+
+| Destino                         | Quando usar                                                                                          | O que ele protege                                                                                    |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Google Drive (padrão)           | Uso normal: a cópia fica fora da VPS.                                                                | Perda do disco, da VPS ou erro grave no servidor. Sujeito a limites de cota e de espaço da conta.    |
+| Pasta local da VPS (provisório) | Quando o Drive não pode ser usado (sem espaço, conta indisponível) e o backup não deve ficar parado. | Erro de operação, mod ruim, arquivo apagado ou corrompido. **Não** protege da perda do disco da VPS. |
+
+> [!WARNING]
+> A pasta local fica no mesmo disco do jogo. Enquanto ela for o destino, não há cópia fora da VPS:
+> trate-o como provisório e volte ao Drive assim que possível.
+
+Para trocar de destino, a variável é definida no cron do backup (valores reais só na VPS, fora do
+Git). Ao voltar ao Drive: tire a variável do cron e copie o que já existe no repositório local para
+o do Drive com `restic copy`, para não perder o histórico. O repositório local pode ser apagado
+depois de conferir que a cópia chegou. Cada destino tem a própria senha de repositório: guarde a
+do local junto da do Drive, na cópia da mantenedora.
+
+A retenção, a conferência semanal por amostra e o resultado funcionam igual nos dois. Uma falha de
+envio ao Drive por falta de espaço aparece como `restic_failed`: não é defeito do dashboard.
+
+## Restaurar o backup
+
+Testada em 2026-12-17 com o destino local, e vale igual para o Drive trocando o repositório. A
+restauração é sempre feita numa **pasta temporária**, nunca por cima dos arquivos do jogo, e a
+pasta é apagada no fim. Faça fora da janela do backup (03:00) e só com o "sim" da mantenedora.
+
+1. Confira o espaço livre (`df -h`) e o tamanho da restauração
+   (`restic stats latest --mode restore-size`).
+2. Veja os snapshots (`restic snapshots`) e escolha o último.
+3. Crie `<pasta-temporária>` com permissão `700` e restaure:
+   `restic restore latest --target <pasta-temporária> --verify`.
+4. Confira: o mundo, o `Server` e o `db` existem; a quantidade e o tamanho dos arquivos batem com
+   o snapshot (`restic ls`); a cópia do banco do dashboard abre e passa no
+   `PRAGMA integrity_check`.
+5. Apague `<pasta-temporária>`. Se o restic avisar de trava (backup rodando), pare e tente em
+   outro horário.
+
+O repositório é indicado por `<repositório-restic>` (com `-r` ou `RESTIC_REPOSITORY`) e a senha vem
+do arquivo ou da variável que o script já usa; nenhum valor real vai para o Git.
+
+### O que foi validado
+
+Com o repositório local, em 2026-12-17:
+
+- o backup terminou com `success` e o resultado e o histórico foram escritos como de costume;
+- `restic check --read-data` leu todos os dados do repositório, sem erro;
+- a restauração do último snapshot numa pasta temporária foi comparada com os arquivos reais do
+  jogo (mundo, `Server` e `db`), sem nenhuma diferença;
+- a pasta temporária foi apagada.
+
+Ainda não foi testada a restauração a partir do Drive: repetir este roteiro quando o destino
+voltar a ser o Drive.
+
 ## O que a VPS mostra, para calibrar o alerta
 
 Medido no `backup.log` real (primeiros dias de operação):
