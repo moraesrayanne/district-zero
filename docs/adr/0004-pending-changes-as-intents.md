@@ -18,8 +18,8 @@ arquivos (§6.2.3).
 - Uma pendência é uma **intenção**, não conteúdo de arquivo: `mod.install {workshopId, title,
 modIds, maps, requires}`, `mod.remove {workshopId, title, modIds, maps}` (os Mod IDs e os mapas
   são guardados na criação, a partir da lista de instalados, para aplicar não precisar ler a pasta
-  da Workshop e para a tela mostrar o que vai sair), `sandbox.set {key, value, expectedPrevious}`
-  (F2).
+  da Workshop e para a tela mostrar o que vai sair), `sandbox.set {key, value, expectedPrevious, name, valueText, previousText}`
+  (um por chave; o pedido do Mundo entra todo no mesmo grupo, ver "Rever" abaixo).
 - As mudanças pertencem a um **grupo de mudanças** (change set): o grupo aberto reúne as
   pendências; aplicar fecha o grupo e registra, **por chave e no grupo** (`applied_keys`), o valor
   que estava no arquivo logo antes da gravação (`previous`) e o que foi gravado (`applied`), porque
@@ -75,13 +75,14 @@ lógica de aplicação, mas são só três, e essa lógica fica no `core/`, puro
   de conflitos.
 - Fica mais difícil: a ordem de dependências precisa ser recalculada a partir do arquivo atual a
   cada aplicação.
-- Rever: quando a F2 trouxer a tela Mundo, avaliar se o `sandbox.set` precisa de agrupamento para
-  edições grandes.
+- Resolvido na E12: o `sandbox.set` fica **um por chave**, no mesmo grupo de mudanças, e um pedido
+  do Mundo com várias opções entra todo ou nada. A chave aplicada (`AppliedKey`) leva o arquivo
+  (`serverIni` ou `sandboxVars`), e a Atividade resume o pedido numa linha.
 
 ## Itens de ação
 
 1. [ ] Modelar as tabelas `change_sets` e `changes`.
 2. [ ] Implementar aplicar e inverter para `mod.install` e `mod.remove` no `core/` (F1);
-       `sandbox.set` na F2.
+       `sandbox.set` na E12 (feito).
 3. [ ] Testes: aplicar depois de uma edição externa numa linha não relacionada; depois de o jogo
        reescrever o arquivo; descartar uma de duas pendências; desfazer.

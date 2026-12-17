@@ -134,11 +134,11 @@ apps/api/src/
 │   ├── alerts/                     cálculo dos alertas, "marcar como visto", consulta da versão do jogo
 │   ├── backup/                     trava, resultado e histórico do backup: `history-file.ts` (lê o `backup-history.jsonl`), `history-reader.ts`, `runs-service.ts` (junta histórico e resultado) e `routes.ts` (`GET /api/backups`)
 │   ├── auto-shutdown/              (F2) configuração (`settings`), rotas e o agendador do desligamento automático: reúne os dados da rodada, pede a decisão ao `core` e o desligamento ao executor
-│   └── world/                      (F2) SandboxVars
+│   └── world/                      esquema e valores do SandboxVars.lua; `catalog/` guarda o catálogo pt-BR das opções e a tabela dos mods
 │
 ├── core/                           regras puras: sem disco, sem rede, sem banco
 │   ├── ini/                        lê o district.ini e troca só Mods=, WorkshopItems=, Map=
-│   ├── lua/                        (F2) lê e grava o SandboxVars.lua
+│   ├── lua/                        lê e grava o SandboxVars.lua
 │   ├── mod-order/                  ordem por dependência, mapa antes de "Muldraugh, KY"
 │   ├── errors/                     `AppError`: erro com código, lançado pelos módulos
 │   ├── server-state/               máquina de estados (evento → estado) e o prazo de "Falhou ao ligar"
@@ -222,7 +222,7 @@ apps/web/src/
 │   ├── first-access.$step.tsx
 │   ├── index.tsx                   Painel (/)
 │   ├── mods.tsx · activity.tsx · account.tsx
-│   └── world.tsx (F2) · backups.tsx · log.tsx (F3)
+│   └── world.tsx · backups.tsx · log.tsx
 │
 ├── features/                       uma pasta por funcionalidade (espelha os módulos da API)
 │   ├── mods/                       (exemplo completo de uma feature)
@@ -244,7 +244,7 @@ apps/web/src/
 │   ├── dashboard/                  o Painel; `auto-shutdown/` guarda a API, os hooks, o cache do evento e a conta da contagem do cartão (o cartão em si é `shared/ui/AutoShutdownCard`)
 │   ├── activity/                   ActivityItem, linha do tempo
 │   ├── account/                    senha, 2FA, sessões
-│   └── world/                      (F2) CategoryNav, SettingRow, ReviewDialog
+│   └── world/                      CategoryNav, SettingRow, ReviewDialog, ModGroupHeader
 │
 ├── shared/
 │   ├── ui/
