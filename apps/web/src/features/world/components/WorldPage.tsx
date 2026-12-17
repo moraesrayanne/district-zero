@@ -1,9 +1,9 @@
-import { WORLD_CATEGORY_INFO } from '@dz/shared';
+import { SettingValueInvalidDetails, WORLD_CATEGORY_INFO } from '@dz/shared';
 import { useLocation } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 
 import { AlertArea } from '@/app/layout/AlertArea';
-import { isApiError } from '@/shared/api/errors';
+import { ERROR_MESSAGES, isApiError } from '@/shared/api/errors';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { Button } from '@/shared/ui/primitives/button';
 import { Skeleton } from '@/shared/ui/primitives/skeleton';
@@ -17,10 +17,12 @@ import {
   applyEdit,
   describeEdits,
   isChanged,
+  isLinkedEdit,
   isNumeric,
   matchesQuery,
   numberError,
   plural,
+  problemMessage,
   settingsOf,
   visibleGroups,
   type Edits,
@@ -33,6 +35,9 @@ import { ReviewDialog } from './ReviewDialog';
 import { SettingRow } from './SettingRow';
 
 const WHEN = 'valem na próxima vez que o jogo ligar';
+const SAVED_TEXT = 'As mudanças valem na próxima vez que o jogo ligar.';
+// The server was on: the change is kept as pending and the Painel lists it.
+const PENDING_TEXT = `${SAVED_TEXT} Ficam nas pendências do Painel até o servidor desligar ou reiniciar.`;
 
 // The two causes the API names when the files cannot be read are told as they are; any other
 // failure is a server that does not answer.
@@ -84,6 +89,11 @@ export function WorldPage() {
   // Values of other administrators the person chose to keep, and conflicts already decided.
   const [accepted, setAccepted] = useState<Record<string, string>>({});
   const [decided, setDecided] = useState<ReadonlySet<string>>(new Set());
+  // What the server refused: by option (a value that does not fit) or as a whole (a reason that is
+  // not about one option). The edits stay in both cases.
+  const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
+  const [saveError, setSaveError] = useState<string>();
+  const focusAfterClose = useRef<string | null>(null);
 
   const catalog: WorldCatalog | undefined = catalogQuery.data;
   const loaded = catalog !== undefined;
@@ -107,10 +117,12 @@ export function WorldPage() {
 
   const diff = describeEdits(settings, saved, edits);
   const changedCount = settings.filter((setting) => isChanged(setting, valueOf(setting))).length;
-  const hasInvalid = settings.some((setting) => {
-    const edit = edits[setting.key];
-    return edit !== undefined && isNumeric(setting) && numberError(setting, edit) !== null;
-  });
+  const hasInvalid =
+    Object.keys(serverErrors).length > 0 ||
+    settings.some((setting) => {
+      const edit = edits[setting.key];
+      return edit !== undefined && isNumeric(setting) && numberError(setting, edit) !== null;
+    });
   const filtering = query.trim() !== '' || onlyChanged;
   const matches = (setting: WorldSetting) =>
     matchesQuery(setting, query) && (!onlyChanged || isChanged(setting, valueOf(setting)));
@@ -124,6 +136,42 @@ export function WorldPage() {
 
   const change = (setting: WorldSetting, value: SettingValue) => {
     setEdits((current) => applyEdit(settings, saved, current, setting.key, value));
+    const touched = [setting.key, setting.drives?.key];
+    setServerErrors((current) => {
+      if (!touched.some((key) => key !== undefined && key in current)) return current;
+      return Object.fromEntries(Object.entries(current).filter(([key]) => !touched.includes(key)));
+    });
+  };
+
+  const focusOption = (key: string) => {
+    const row = contentRef.current?.querySelector<HTMLElement>(`[data-setting="${key}"]`);
+    const field =
+      row?.querySelector<HTMLElement>('[aria-invalid="true"]') ??
+      row?.querySelector<HTMLElement>('input, button[role="combobox"], button[role="switch"]');
+    field?.focus();
+    field?.scrollIntoView?.({ block: 'center' });
+  };
+
+  // The server named the options whose value does not fit: each gets its message, the dialog
+  // closes and the focus goes to the first of them in the order of the list.
+  const showProblems = (details: unknown): boolean => {
+    const parsed = SettingValueInvalidDetails.safeParse(details);
+    if (!parsed.success) return false;
+
+    const errors: Record<string, string> = {};
+    for (const { key, reason } of parsed.data.problems) {
+      const setting = settings.find((candidate) => candidate.key === key);
+      if (setting && errors[key] === undefined) errors[key] = problemMessage(setting, reason);
+    }
+    const first = settings.find((setting) => errors[setting.key] !== undefined);
+    if (!first) return false;
+
+    setServerErrors(errors);
+    setSaveError(undefined);
+    clearFilters();
+    focusAfterClose.current = first.key;
+    setReviewOpen(false);
+    return true;
   };
 
   const keepTheirs = ({ key, value }: WorldConflict) => {
@@ -141,15 +189,24 @@ export function WorldPage() {
 
   const saveEdits = () => {
     const count = diff.length;
+    if (save.isPending) return;
     save.mutate(
       { settings, edits },
       {
-        onSuccess: () => {
+        onSuccess: ({ result }) => {
           setEdits({});
+          setServerErrors({});
+          setSaveError(undefined);
           setReviewOpen(false);
           toast.success(plural(count, 'opção salva', 'opções salvas'), {
-            description: 'Valem na próxima vez que o jogo ligar.',
+            description: result === 'pending' ? PENDING_TEXT : SAVED_TEXT,
           });
+        },
+        onError: (error) => {
+          if (isApiError(error) && error.code === 'SETTING_VALUE_INVALID') {
+            if (showProblems(error.details)) return;
+          }
+          setSaveError(isApiError(error) ? error.message : ERROR_MESSAGES.INTERNAL_ERROR);
         },
       },
     );
@@ -252,11 +309,8 @@ export function WorldPage() {
                   value={valueOf(setting)}
                   saved={saved(setting)}
                   conflict={conflicts.get(setting.key)}
-                  autoLinked={
-                    driver !== undefined &&
-                    edits[driver.key] !== undefined &&
-                    edits[driver.key] !== driver.exceptValue
-                  }
+                  autoLinked={driver !== undefined && isLinkedEdit(setting, edits)}
+                  serverError={serverErrors[setting.key]}
                   onChange={(value) => {
                     change(setting, value);
                   }}
@@ -337,6 +391,7 @@ export function WorldPage() {
               className="ml-auto"
               onClick={() => {
                 setEdits({});
+                setServerErrors({});
                 setReviewOpen(false);
               }}
             >
@@ -345,7 +400,9 @@ export function WorldPage() {
             <Button
               aria-disabled={hasInvalid || undefined}
               onClick={() => {
-                if (!hasInvalid) setReviewOpen(true);
+                if (hasInvalid) return;
+                setSaveError(undefined);
+                setReviewOpen(true);
               }}
             >
               Revisar e salvar
@@ -370,6 +427,14 @@ export function WorldPage() {
         diff={diff}
         conflicts={conflicts}
         saving={save.isPending}
+        error={saveError}
+        onCloseAutoFocus={(event) => {
+          const key = focusAfterClose.current;
+          if (key === null) return;
+          focusAfterClose.current = null;
+          event.preventDefault();
+          focusOption(key);
+        }}
         onKeepTheirs={keepTheirs}
         onUseMine={useMine}
         onSave={() => {

@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 
-import { SwapIcon } from '@/shared/ui/icons';
+import { ErrorMarkIcon, SwapIcon } from '@/shared/ui/icons';
 import { Button } from '@/shared/ui/primitives/button';
 import {
   Dialog,
@@ -25,6 +25,10 @@ interface ReviewDialogProps {
   // Conflicts still to decide, by option key.
   conflicts: Map<string, WorldConflict>;
   saving: boolean;
+  // What the server refused for a reason that is not about one option; the edits stay.
+  error?: string;
+  // Where the focus goes when the dialog closes, if not back to the button that opened it.
+  onCloseAutoFocus?: (event: Event) => void;
   onKeepTheirs: (conflict: WorldConflict) => void;
   onUseMine: (conflict: WorldConflict) => void;
   onSave: () => void;
@@ -38,6 +42,8 @@ export function ReviewDialog({
   diff,
   conflicts,
   saving,
+  error,
+  onCloseAutoFocus,
   onKeepTheirs,
   onUseMine,
   onSave,
@@ -51,6 +57,7 @@ export function ReviewDialog({
       {open && (
         <DialogContent
           className="top-24 w-[680px]"
+          onCloseAutoFocus={onCloseAutoFocus}
           onOpenAutoFocus={(event) => {
             event.preventDefault();
             backRef.current?.focus();
@@ -59,15 +66,17 @@ export function ReviewDialog({
           <DialogHeader className="pb-1.5">
             <DialogTitle>Revisar {count}</DialogTitle>
             <DialogDescription>
-              O servidor está desligado, então as mudanças ficam gravadas e valem na próxima vez que
-              o jogo ligar.
+              As mudanças valem na próxima vez que o jogo ligar. Com o servidor ligado, elas ficam
+              nas pendências do Painel até ele desligar ou reiniciar.
             </DialogDescription>
           </DialogHeader>
 
           <div
             role="table"
             aria-label="Alterações"
-            className="mx-[22px] mt-3 overflow-hidden rounded-md border border-border"
+            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be reachable by keyboard
+            tabIndex={0}
+            className="mx-[22px] mt-3 max-h-[min(50dvh,440px)] overflow-y-auto rounded-md border border-border"
           >
             <div
               role="row"
@@ -80,7 +89,7 @@ export function ReviewDialog({
               <span role="columnheader">Antes → depois</span>
               <span role="columnheader">Quem</span>
             </div>
-            {diff.map(({ key, name, before, after }) => {
+            {diff.map(({ key, name, before, after, linked }) => {
               const conflict = conflicts.get(key);
 
               return (
@@ -95,6 +104,11 @@ export function ReviewDialog({
                     <div role="cell">
                       <p className="text-[13.5px] font-medium">{name}</p>
                       <p className="font-mono text-[11.5px] text-text-faint">{key}</p>
+                      {linked && (
+                        <p className="mt-0.5 text-[11.5px] font-medium text-mark-changed-fg">
+                          alterada junto
+                        </p>
+                      )}
                     </div>
                     <div role="cell" className="flex flex-wrap items-center gap-2 text-[13px]">
                       <span className="text-text-muted line-through decoration-text-subtle">
@@ -144,6 +158,16 @@ export function ReviewDialog({
               );
             })}
           </div>
+
+          {error && (
+            <p
+              role="alert"
+              className="mx-[22px] mt-3 flex items-start gap-2 rounded-[8px] border border-danger px-3 py-2.5 text-[13px] leading-[1.45] font-medium text-state-fault-fg"
+            >
+              <ErrorMarkIcon size={14} className="mt-0.5 flex-none" />
+              {error}
+            </p>
+          )}
 
           <DialogFooter className="items-center">
             <span className="mr-auto text-[12.5px] text-text-muted">

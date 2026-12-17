@@ -11,6 +11,8 @@ export interface DiffEntry {
   name: string;
   before: string;
   after: string;
+  // The value moved because another option moved (the multiplier follows the population).
+  linked: boolean;
 }
 
 const MAX_DECIMALS = 3;
@@ -50,6 +52,35 @@ export function rangeText(setting: WorldSetting): string {
   const { min, max } = setting;
   if (min === undefined || max === undefined) return setting.hint ?? '';
   return `Entre ${formatBound(setting, min)} e ${formatBound(setting, max)}`;
+}
+
+// The value follows another option the person just changed to something that is not the usual one.
+export function isLinkedEdit(setting: WorldSetting, edits: Edits): boolean {
+  const driver = setting.drivenBy;
+  if (!driver || edits[setting.key] === undefined) return false;
+  return edits[driver.key] !== undefined && edits[driver.key] !== driver.exceptValue;
+}
+
+// What the API says is wrong with a value (its `reason`), in the words of the screen.
+export function problemMessage(setting: WorldSetting, reason: string): string {
+  const { min, max } = setting;
+  const range =
+    min !== undefined && max !== undefined
+      ? `Use um valor entre ${formatBound(setting, min)} e ${formatBound(setting, max)}.`
+      : null;
+
+  if (reason === 'min' || reason === 'max') {
+    if (range) return range;
+    return reason === 'min'
+      ? 'O valor é menor do que o jogo aceita.'
+      : 'O valor é maior do que o jogo aceita.';
+  }
+  if (reason === 'decimals') {
+    return setting.kind === 'int' ? 'Use um número inteiro.' : 'Use menos casas decimais.';
+  }
+  if (reason === 'choice') return 'Escolha um dos valores da lista.';
+  if (reason === 'text') return 'Esse texto tem caracteres que o jogo não aceita.';
+  return 'O jogo não aceita esse valor para esta opção.';
 }
 
 // The message under a number that cannot be saved, or null when it can.
@@ -118,6 +149,7 @@ export function describeEdits(
         name: setting.name,
         before: formatValue(setting, saved(setting)),
         after: formatValue(setting, after),
+        linked: isLinkedEdit(setting, edits),
       },
     ];
   });
