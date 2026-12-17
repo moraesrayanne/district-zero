@@ -166,7 +166,29 @@ arquivos sintéticos em `<pasta-run>` (os exemplos de `apps/api/test/fixtures/ba
 | Log: passos 6 a 10                       | Compose local       | a conferir |      |        |
 | Log: passo 11 (teclado e leitor de tela) | Janela de validação | a conferir |      |        |
 
-## 7. Resultados já registrados
+## 7. Conferência manual: tela Mundo (épico E12)
+
+Só o navegador mostra isto (ADR-0013). Rode com o simulador e, no fim, na janela de validação (E12-25).
+
+1. Teclado: percorra a tela sem mouse (categorias, busca, filtro, cada tipo de campo, "Restaurar padrão", "Revisar e salvar"). Esperado: foco visível em todos, em ordem lógica.
+2. Diálogo de revisão: foco preso dentro, `Esc` fecha e o foco volta ao botão; com lista longa, ela rola e o "Salvar" continua visível.
+3. Leitor de tela (NVDA ou VoiceOver): uma opção de cada tipo. Esperado: nome, ajuda, valor e estado ("alterado", "não recomendado", "somente leitura"); o resultado do salvar e o conflito são anunciados.
+4. Contraste: texto e marcas (ponto de "alterado", cadeado, octógono) com pelo menos 4,5:1 no tema escuro, em densidade compacta e confortável.
+5. Duas pessoas, dois navegadores: uma altera uma opção com o servidor ligado. Esperado: a outra vê a pendência sem recarregar; os dois caminhos do conflito ("Manter a dela" e "Usar a minha") funcionam.
+6. Servidor desligado: salvar e ver o valor mudar. Ligado: salvar, ver a pendência no Painel, desligar e ver aplicar.
+7. "Falhou ao ligar" com mudanças do Mundo: o prévio do "Desfazer" lista as opções; desfazer e ligar.
+8. 330 opções: rolagem fluida, busca sem travar, âncoras das categorias.
+9. Celular (até 767 px): aviso "Esta área só está disponível no computador"; o item some do menu; as pendências do Mundo aparecem só para leitura no Painel.
+10. Navegadores: as duas últimas versões de Chrome, Firefox, Safari e Edge no computador (PRD §9).
+11. Movimento reduzido ativado: nada anima além do necessário.
+
+Metas do Mundo: gravar em até 2 s está na seção 1 (medido na E12-18). O tamanho do pacote da rota `/world` ainda não foi medido: registre aqui no próximo build de release.
+
+| Verificação          | Onde                                | Resultado  | Data | Versão |
+| -------------------- | ----------------------------------- | ---------- | ---- | ------ |
+| Mundo: passos 1 a 11 | Compose local e janela de validação | a conferir |      |        |
+
+## 8. Resultados já registrados
 
 | Data       | Meta                                     | Resultado                                                                                                                                                      | Como                                                             |
 | ---------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
