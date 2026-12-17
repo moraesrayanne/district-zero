@@ -1,4 +1,5 @@
 import type { StartFailure } from '@dz/shared';
+import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
 import { useCopyToClipboard } from '@/shared/hooks/useCopyToClipboard';
@@ -23,7 +24,7 @@ interface StartFailurePanelProps {
 }
 
 // What the person needs to get out of "Falhou ao ligar" without SSH (PRD 4): why, what the log
-// said and the whole log of the attempt, and the undo of the last changes when it is given.
+// said, the whole text of the attempt and the live log, and the undo of the last changes when it is given.
 export function StartFailurePanel({ failure, undo }: StartFailurePanelProps) {
   const { copied, copy } = useCopyToClipboard();
   const lines = failure?.lines ?? [];
@@ -75,6 +76,16 @@ export function StartFailurePanel({ failure, undo }: StartFailurePanelProps) {
             Ver o log completo
             <span className="sr-only"> (abre em outra aba)</span>
           </a>
+          {/* This panel is only in the layout of the computer, as the Log screen is. */}
+          <Link
+            to="/log"
+            className={cn(
+              buttonVariants({ variant: 'secondary', size: 'sm' }),
+              'px-3 py-1.5 text-[12.5px]',
+            )}
+          >
+            Abrir o log ao vivo
+          </Link>
           <span role="status" className="min-h-4 text-xs text-text-muted">
             {copied ? 'Linhas copiadas' : ''}
           </span>

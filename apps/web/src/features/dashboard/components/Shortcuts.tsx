@@ -1,8 +1,9 @@
 import { Link } from '@tanstack/react-router';
 
-import { isScreenOpen, type GatedScreen } from '@/app/features';
 import { summarizeActivity, useLatestActivity } from '@/features/activity';
+import { useWorldPendingCount } from '@/features/changes';
 import { useInstalledMods } from '@/features/mods';
+import { useWorldSummary } from '@/features/world';
 import { NavIcon } from '@/shared/ui/icons';
 import { formatRelative } from '@/shared/utils/datetime';
 
@@ -12,8 +13,6 @@ import type { DashboardSnapshot } from '../types';
 interface Shortcut {
   to: '/mods' | '/world' | '/activity';
   icon: 'mods' | 'mundo' | 'atividade';
-  // The door stays shut while this screen is outside the first version.
-  screen?: GatedScreen;
   title: string;
   sub: string;
 }
@@ -26,14 +25,26 @@ function describeMods(installed: number, downloadOnStart: number): string {
   return `${count} · ${downloadOnStart} ${downloadOnStart === 1 ? 'será baixado' : 'serão baixados'} ao ligar`;
 }
 
-// Mundo is not connected to the server yet: in the real mode its line is a dash. The Mods line is
-// the installed list (`modsLine`) and the Atividade line is the newest action the server recorded
-// (`latest`); each is a dash only while there is nothing to say yet.
-function shortcutsOf(snapshot: DashboardSnapshot, modsLine: string, latest: string): Shortcut[] {
+function describeWorld(options: number, changed: number, pending: number): string {
+  const base = `${options} opções · ${changed} ${changed === 1 ? 'alterada' : 'alteradas'} do padrão`;
+  if (pending === 0) return base;
+  return `${base} · ${pending} ${pending === 1 ? 'pendente' : 'pendentes'}`;
+}
+
+// In the real mode each line comes from the server: the Mods line is the installed list
+// (`modsLine`), the Mundo line is the options of the file and how many are not the default
+// (`worldLine`) and the Atividade line is the newest action the server recorded (`latest`). Each
+// is a dash only while there is nothing to say yet.
+function shortcutsOf(
+  snapshot: DashboardSnapshot,
+  modsLine: string,
+  worldLine: string,
+  latest: string,
+): Shortcut[] {
   if (!DASHBOARD_MOCK) {
     return [
       { to: '/mods', icon: 'mods', title: 'Mods', sub: modsLine },
-      { to: '/world', icon: 'mundo', screen: 'world', title: 'Mundo', sub: NO_DATA },
+      { to: '/world', icon: 'mundo', title: 'Mundo', sub: worldLine },
       { to: '/activity', icon: 'atividade', title: 'Atividade', sub: latest },
     ];
   }
@@ -50,7 +61,6 @@ function shortcutsOf(snapshot: DashboardSnapshot, modsLine: string, latest: stri
     {
       to: '/world',
       icon: 'mundo',
-      screen: 'world',
       title: 'Mundo',
       sub: `${world.options} opções · ${world.changedFromDefault} alteradas do padrão`,
     },
@@ -76,6 +86,11 @@ export function Shortcuts({ snapshot }: { snapshot: DashboardSnapshot }) {
         installed.data.items.filter((mod) => mod.status === 'pending_download').length,
       )
     : NO_DATA;
+  const world = useWorldSummary({ enabled: !DASHBOARD_MOCK });
+  const worldPending = useWorldPendingCount({ enabled: !DASHBOARD_MOCK });
+  const worldLine = world.data
+    ? describeWorld(world.data.options, world.data.changedFromDefault, worldPending)
+    : NO_DATA;
   const latestLine =
     latest.data === undefined
       ? NO_DATA
@@ -85,7 +100,7 @@ export function Shortcuts({ snapshot }: { snapshot: DashboardSnapshot }) {
 
   return (
     <nav aria-label="Atalhos" className="grid grid-cols-3 gap-(--dz-gap)">
-      {shortcutsOf(snapshot, modsLine, latestLine).map(({ to, icon, screen, title, sub }) => {
+      {shortcutsOf(snapshot, modsLine, worldLine, latestLine).map(({ to, icon, title, sub }) => {
         const content = (
           <>
             <span className="grid size-[34px] flex-none place-items-center rounded-[8px] bg-surface-3">
@@ -97,15 +112,6 @@ export function Shortcuts({ snapshot }: { snapshot: DashboardSnapshot }) {
             </span>
           </>
         );
-
-        if (screen && !isScreenOpen(screen)) {
-          return (
-            <div key={to} aria-disabled="true" className={CARD}>
-              {content}
-              <span className="text-[11.5px] text-text-faint">Em breve</span>
-            </div>
-          );
-        }
 
         return (
           <Link

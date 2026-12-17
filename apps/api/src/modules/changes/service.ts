@@ -1,18 +1,30 @@
 import {
-  type ChangeIntent,
+  ChangeIntent,
   ModChangeIntent,
+  WORLD_CHANGES_MAX,
   targetOf,
   titleOf,
   type Author,
+  type ChangeTarget,
   type ChangeWarning,
   type ModInstallIntent,
   type PendingChange,
+  type AppliedKey as StoredKey,
+  type PendingSetting,
+  type SandboxSetIntent,
   type ServerIniAppliedKey,
   type SubmitResult,
   type UndoPreviewResponse,
 } from '@dz/shared';
 import { AppError } from '../../core/errors/app-error';
 import { IniError, readModLines, replaceModLines, type ModLines } from '../../core/ini';
+import {
+  LuaError,
+  readSandboxVars,
+  replaceSandboxValues,
+  restoreSandboxLiterals,
+  type LuaEntry,
+} from '../../core/lua';
 import { applyIntents, ModOrderError, type ModIntent } from '../../core/mod-order';
 import { type Logger } from '../../platform/logger';
 import { type ActivityService } from '../activity';
@@ -24,9 +36,17 @@ import {
 } from '../server';
 import { type EventBus } from '../../platform/events';
 import { type AppliedSet, type ChangeRecord, type ChangesRepository } from './repository';
-import { type FileCopy, type ServerCycle, type ServerFiles, type UserNames } from './ports';
+import {
+  type ConfigFileContent,
+  type ConfigFileName,
+  type SandboxValidator,
+  type ServerCycle,
+  type ServerFiles,
+  type UserNames,
+} from './ports';
 
 const FILE = 'serverIni';
+const SANDBOX_FILE = 'sandboxVars';
 // What goes into the Atividade is a summary: the list of a big set does not fit its 4 KB.
 const DETAILS_LIST_MAX = 25;
 // A discard lists the changes with their titles: fewer and shorter, to stay under the 4 KB.
@@ -52,7 +72,31 @@ export interface SubmitOptions {
   replace?: boolean;
 }
 
+export interface SubmitManyOptions {
+  // The targets whose pending change of another person the request takes the place of, instead of
+  // being refused with CHANGE_CONFLICT.
+  replace?: readonly ChangeTarget[];
+}
+
+// `discarded`: the request only took back pending changes of the same person (a removal of what an
+// install of theirs still waited to put there); `changeIds` are the discarded ones.
+export interface SubmitManyResult {
+  result: SubmitResult['result'];
+  changeIds: number[];
+  warnings: ChangeWarning[];
+  copyCreatedAt?: string;
+}
+
 export interface ChangesService {
+  // Several changes in one request, all or none: written now in one operation of the executor with
+  // the server off, or kept as pending in any other state. A conflict on any target refuses the
+  // whole request: CHANGE_CONFLICT with all of them, and nothing is created or written.
+  submitMany(
+    intents: readonly ChangeIntent[],
+    actor: Author,
+    ip?: string,
+    options?: SubmitManyOptions,
+  ): Promise<SubmitManyResult>;
   // Writes now with the server off, or keeps the change as pending in any other state. A write
   // that fails saves nothing: the change is discarded and the error is the one of the operation.
   // A pending change of another person on the same target is CHANGE_CONFLICT (with the author)
@@ -95,6 +139,14 @@ export interface ChangesService {
   resume(): Promise<void>;
   // For the alerts (E9-03).
   hasPending(): Promise<boolean>;
+  // What the Mundo screen shows next to each option: the pending `sandbox.set` of anyone and the
+  // last one that was applied, by key. Read only.
+  sandboxOverview(): Promise<SandboxOverview>;
+}
+
+export interface SandboxOverview {
+  pending: Map<string, PendingSetting>;
+  lastChange: Map<string, { author: Author; at: string }>;
 }
 
 export interface ChangesServiceDeps {
@@ -108,14 +160,26 @@ export interface ChangesServiceDeps {
   activity: Pick<ActivityService, 'record'>;
   events: Pick<EventBus, 'publish'>;
   logger: Pick<Logger, 'info' | 'warn' | 'error'>;
+  // The world module's check of the values, run again against the file of the moment of writing.
+  validateSandbox: SandboxValidator;
 }
 
 type AppliedKey = ServerIniAppliedKey;
 
-// The options of the world are written by their own task (E12-15); until then this service only
-// plans and writes what changes the district.ini.
 function modIntentsOf(changes: readonly ChangeRecord[]): ModChangeIntent[] {
   return changes.flatMap(({ intent }) => (intent.type === 'sandbox.set' ? [] : [intent]));
+}
+
+const modChangesOf = (changes: readonly ChangeRecord[]) =>
+  changes.filter(({ intent }) => intent.type !== 'sandbox.set');
+
+// The `sandbox.set` of the group, the newest one of each key (the oldest first in the list).
+function sandboxIntentsOf(changes: readonly ChangeRecord[]): SandboxSetIntent[] {
+  const newest = new Map<string, SandboxSetIntent>();
+  for (const { intent } of changes) {
+    if (intent.type === 'sandbox.set') newest.set(intent.key, intent);
+  }
+  return [...newest.values()];
 }
 
 // What the Atividade keeps to say what a change was about.
@@ -172,6 +236,24 @@ function fileProblem(error: unknown): unknown {
       details: { reason: error.code, ...error.details },
     });
   }
+  if (error instanceof LuaError) {
+    const refused = ['LUA_INVALID_VALUE', 'LUA_TYPE_MISMATCH', 'LUA_KEY_MISSING'];
+    if (refused.includes(error.code)) {
+      return new AppError(
+        'PENDING_CHANGES_INVALID',
+        'A pending change has a value the file refuses',
+        {
+          details: {
+            reason: error.code,
+            keys: error.details.key === undefined ? [] : [error.details.key],
+          },
+        },
+      );
+    }
+    return new AppError('SANDBOX_VARS_INVALID', 'The world options file cannot be changed safely', {
+      details: { reason: error.code, ...error.details },
+    });
+  }
   if (error instanceof ModOrderError) {
     return new AppError('PENDING_CHANGES_INVALID', error.message, {
       details: { reason: error.code, workshopIds: error.workshopIds },
@@ -218,50 +300,160 @@ function summaryOf(change: ChangeRecord) {
   };
 }
 
+// The name of each option of the world that the sets changed, as the person saw it.
+function optionNames(sets: readonly AppliedSet[]): Map<string, string> {
+  const names = new Map<string, string>();
+  for (const { intent } of sets.flatMap((set) => set.changes)) {
+    if (intent.type === 'sandbox.set') names.set(intent.key, intent.name);
+  }
+  return names;
+}
+
+interface UndoKey {
+  file: ConfigFileName;
+  key: string;
+  // The value of before the cycle (the oldest `previous`) and the last one written.
+  restore: string;
+  lastApplied: string;
+}
+
 interface UndoPlan {
   sets: AppliedSet[];
-  // Per key: the value of before the cycle (the oldest `previous`) and the last one written.
-  keys: { key: AppliedKey['key']; restore: string; lastApplied: string }[];
+  keys: UndoKey[];
 }
 
 const KEY_NAMES: AppliedKey['key'][] = ['Mods', 'WorkshopItems', 'Map'];
 
-// Pure. An undo set in the cycle means that one was done already: it is not undone.
+// Pure. Per file and key: the oldest `previous` and the last `applied` of the sets of the cycle. An
+// undo set in the cycle means that one was done already: it is not undone.
 function undoPlanOf(sets: readonly AppliedSet[]): UndoPlan | null {
   if (sets.some((set) => set.kind === 'undo')) return null;
   const touching = sets.filter((set) => set.appliedKeys.length > 0);
-  const keys = KEY_NAMES.flatMap((name) => {
-    const values = touching.flatMap((set) =>
-      set.appliedKeys.filter((key) => key.file === FILE && key.key === name),
-    );
-    const oldest = values[0];
-    const newest = values.at(-1);
-    return oldest && newest
-      ? [{ key: name, restore: oldest.previous, lastApplied: newest.applied }]
-      : [];
-  });
+  const grouped = new Map<string, UndoKey>();
+  for (const key of touching.flatMap((set) => set.appliedKeys)) {
+    const id = `${key.file}:${key.key}`;
+    const restore = grouped.get(id)?.restore ?? key.previous;
+    grouped.set(id, { file: key.file, key: key.key, restore, lastApplied: key.applied });
+  }
+  const keys = [
+    ...KEY_NAMES.flatMap((name) => grouped.get(`${FILE}:${name}`) ?? []),
+    ...[...grouped.values()].filter((key) => key.file === SANDBOX_FILE),
+  ];
   return keys.length === 0 ? null : { sets: [...touching], keys };
 }
 
 type Placed =
-  | { kind: 'added'; changeId: number; warnings: ChangeWarning[] }
-  | { kind: 'cancelled'; changeId: number };
+  | { kind: 'cancelled'; changeIds: number[] }
+  | { kind: 'added'; changeIds: number[]; intents: ChangeIntent[]; warnings: ChangeWarning[] };
 
-interface Plan {
-  keys: AppliedKey[];
+// What one file gets from the pending changes. Pure: the same file and the same changes give the
+// same plan.
+interface FilePlan {
+  name: ConfigFileName;
+  read: ConfigFileContent;
+  // The file after the changes; the same as `read.text` when nothing changes.
   text: string;
+  keys: StoredKey[];
   warnings: ChangeWarning[];
+  // The keys whose value in the file was not the one the person saw (edited outside the panel).
+  outsideEdits: string[];
+  // Whether the file already has the value that a saved key says was written.
+  holds(key: StoredKey): boolean;
 }
 
-// Pure: the same file and the same changes give the same plan.
-function plan(text: string, pending: readonly ChangeRecord[]): Plan {
+function planIni(read: ConfigFileContent, pending: readonly ChangeRecord[]): FilePlan {
   try {
-    const current = readModLines(text);
+    const current = readModLines(read.text);
     const { lines, warnings } = applyIntents(current, modIntentsOf(pending).map(toModIntent));
-    return { keys: changedKeys(current, lines), text: replaceModLines(text, lines), warnings };
+    return {
+      name: FILE,
+      read,
+      text: replaceModLines(read.text, lines),
+      keys: changedKeys(current, lines),
+      warnings,
+      outsideEdits: [],
+      holds: (key) => key.file === FILE && join(current[LIST_OF_KEY[key.key]]) === key.applied,
+    };
   } catch (error) {
     throw fileProblem(error);
   }
+}
+
+const NUMBER_LITERAL = /^-?\d+(?:\.\d+)?$/;
+
+// `1` and `1.0` are the same value; the game writes the file again in its own way.
+function sameLiteral(found: string | undefined, expected: string): boolean {
+  if (found === undefined) return false;
+  if (found === expected) return true;
+  return (
+    NUMBER_LITERAL.test(found) &&
+    NUMBER_LITERAL.test(expected) &&
+    Number(found) === Number(expected)
+  );
+}
+
+function planSandbox(
+  read: ConfigFileContent,
+  wanted: readonly SandboxSetIntent[],
+  validate: SandboxValidator,
+): FilePlan {
+  let entries: LuaEntry[];
+  try {
+    entries = readSandboxVars(read.text);
+  } catch (error) {
+    throw fileProblem(error);
+  }
+
+  const requested = wanted.map(({ key, value }) => ({ key, value }));
+  const problems = validate(requested, entries);
+  if (problems.length > 0) {
+    throw new AppError(
+      'PENDING_CHANGES_INVALID',
+      'A pending change does not fit the file as it is',
+      {
+        details: { problems },
+      },
+    );
+  }
+
+  let replaced: ReturnType<typeof replaceSandboxValues>;
+  try {
+    replaced = replaceSandboxValues(
+      read.text,
+      requested.map(({ key, value }) => ({ path: key, value })),
+    );
+  } catch (error) {
+    throw fileProblem(error);
+  }
+
+  const byKey = new Map(entries.map((entry) => [entry.path, entry]));
+  return {
+    name: SANDBOX_FILE,
+    read,
+    text: replaced.text,
+    keys: replaced.applied.flatMap(({ path, previous, applied }) =>
+      previous === applied ? [] : [{ file: SANDBOX_FILE, key: path, previous, applied } as const],
+    ),
+    warnings: [],
+    // A value that is already the new one was applied by an attempt that was interrupted.
+    outsideEdits: wanted.flatMap(({ key, value, expectedPrevious }) => {
+      const found = byKey.get(key)?.value;
+      return found !== expectedPrevious && found !== value ? [key] : [];
+    }),
+    holds: (key) =>
+      key.file === SANDBOX_FILE && sameLiteral(byKey.get(key.key)?.literal, key.applied),
+  };
+}
+
+// The keys that were written already keep their oldest `previous`, so an undo still gives back the
+// value of before the first attempt; the new plan only moves `applied`.
+function mergeKeys(written: readonly StoredKey[], planned: readonly StoredKey[]): StoredKey[] {
+  const merged = new Map<string, StoredKey>(written.map((key) => [`${key.file}:${key.key}`, key]));
+  for (const key of planned) {
+    const id = `${key.file}:${key.key}`;
+    merged.set(id, { ...key, previous: merged.get(id)?.previous ?? key.previous });
+  }
+  return [...merged.values()];
 }
 
 export function createChangesService({
@@ -275,6 +467,7 @@ export function createChangesService({
   activity,
   events,
   logger,
+  validateSandbox,
 }: ChangesServiceDeps): ChangesService {
   // One decision at a time: two requests never both see "no one has this target" and add it.
   let tail: Promise<unknown> = Promise.resolve();
@@ -293,11 +486,37 @@ export function createChangesService({
     );
   }
 
-  async function conflictOf(change: ChangeRecord): Promise<AppError> {
-    const author = (await authorsOf([change.authorUserId])).get(change.authorUserId);
-    return new AppError('CHANGE_CONFLICT', 'Another person already has a pending change here', {
-      details: { changeId: change.id, author },
+  // One change of a mod: who has it and which one it is. Several of the options of the world: all of
+  // them, each with the value the other person left, so the screen can ask about every one.
+  async function conflictOf(conflicts: readonly ChangeRecord[]): Promise<AppError> {
+    const authors = await authorsOf(conflicts.map((change) => change.authorUserId));
+    const message = 'Another person already has a pending change here';
+    const settings = conflicts.flatMap((change) =>
+      change.intent.type === 'sandbox.set' ? [{ change, intent: change.intent }] : [],
+    );
+    const [first] = conflicts;
+    if (settings.length === 0 && first) {
+      return new AppError('CHANGE_CONFLICT', message, {
+        details: { changeId: first.id, author: authors.get(first.authorUserId) },
+      });
+    }
+    return new AppError('CHANGE_CONFLICT', message, {
+      details: {
+        conflicts: settings.map(({ change, intent }) => ({
+          key: intent.key,
+          author: authors.get(change.authorUserId),
+          changeId: change.id,
+          value: intent.value,
+        })),
+      },
     });
+  }
+
+  async function assertNoConflict(decisions: readonly Decision[]) {
+    const conflicts = decisions.flatMap((decision) =>
+      decision.kind === 'conflict' ? [decision.with] : [],
+    );
+    if (conflicts.length > 0) throw await conflictOf(conflicts);
   }
 
   async function recordDiscarded(actor: UserAuthor, discarded: readonly ChangeRecord[]) {
@@ -346,36 +565,105 @@ export function createChangesService({
     }
   }
 
-  type Attempt = { done: Plan & { wrote: boolean; copyCreatedAt?: Date } } | { fileChanged: true };
+  interface Applied {
+    keys: StoredKey[];
+    warnings: ChangeWarning[];
+    wrote: boolean;
+    // The district.ini was written: that write already made the copy of the cycle.
+    wroteIni: boolean;
+    copyCreatedAt?: Date;
+    outsideEdits: string[];
+  }
+  type Attempt = { done: Applied } | { fileChanged: true };
 
+  // The files the pending changes are about, planned from what they have now.
+  async function planFiles(pending: readonly ChangeRecord[]): Promise<FilePlan[]> {
+    const plans: FilePlan[] = [];
+    if (modIntentsOf(pending).length > 0) {
+      plans.push(planIni(await files.readConfigFile(FILE), pending));
+    }
+    const wanted = sandboxIntentsOf(pending);
+    if (wanted.length > 0) {
+      plans.push(planSandbox(await files.readConfigFile(SANDBOX_FILE), wanted, validateSandbox));
+    }
+    return plans;
+  }
+
+  // Every plan is made before any file is written, so a change that does not fit one file stops
+  // the whole group with nothing written. The files go one at a time, the district.ini first: if
+  // the second one fails the first stays written and the group stays `applying` with its keys, so
+  // the next attempt (or the resume) finishes it and an undo still has the value of before.
   async function attemptApply(
     context: OperationContext,
     pending: readonly ChangeRecord[],
   ): Promise<Attempt> {
-    const file = await files.readConfigFile(FILE);
-    const result = plan(file.text, pending);
+    const plans = await planFiles(pending);
     // All the pending changes are in the one open set.
     const setId = (pending[0] as ChangeRecord).changeSetId;
+    const open = await repository.getOpenSet();
+
+    // What an earlier attempt wrote is still in the files: those keys keep their `previous`.
+    const written = (open?.appliedKeys ?? []).filter((key) =>
+      plans.some((plan) => plan.name === key.file && plan.holds(key)),
+    );
+    const keys = mergeKeys(
+      written,
+      plans.flatMap((plan) => plan.keys),
+    );
 
     // Marked before the write: a restart of the API in between finds the set `applying`, with the
-    // keys, and compares them with the file.
-    if (!(await repository.markApplying(setId, result.keys, context.operationId))) {
+    // keys, and compares them with the files.
+    const saved =
+      open?.status === 'applying'
+        ? await repository.updateApplying(setId, keys, context.operationId)
+        : await repository.markApplying(setId, keys, context.operationId);
+    if (!saved) {
       throw new AppError('CONFLICT', 'The pending changes were taken by another application');
     }
-    if (result.keys.length === 0) return { done: { ...result, wrote: false } };
 
-    let copy: FileCopy;
-    try {
-      copy = await files.replaceConfigFile(FILE, {
-        expectedSha256: file.sha256,
-        text: result.text,
-      });
-    } catch (error) {
-      await reopen(setId);
-      if (error instanceof AppError && error.code === 'FILE_CHANGED') return { fileChanged: true };
-      throw error;
+    const warnings = plans.flatMap((plan) => plan.warnings);
+    const outsideEdits = plans.flatMap((plan) => plan.outsideEdits);
+    const toWrite = plans.filter((plan) => plan.text !== plan.read.text);
+    if (toWrite.length === 0)
+      return { done: { keys, warnings, outsideEdits, wrote: false, wroteIni: false } };
+
+    let copyCreatedAt: Date | undefined;
+    for (const plan of toWrite) {
+      try {
+        const copy = await files.replaceConfigFile(plan.name, {
+          expectedSha256: plan.read.sha256,
+          text: plan.text,
+        });
+        copyCreatedAt ??= copy.createdAt;
+      } catch (error) {
+        // Back to pending only when nothing was written, in this attempt or in an earlier one.
+        if (copyCreatedAt === undefined && written.length === 0) await reopen(setId);
+        if (error instanceof AppError && error.code === 'FILE_CHANGED')
+          return { fileChanged: true };
+        throw error;
+      }
     }
-    return { done: { ...result, wrote: true, copyCreatedAt: copy.createdAt } };
+    return {
+      done: {
+        keys,
+        warnings,
+        outsideEdits,
+        wrote: true,
+        wroteIni: toWrite.some((plan) => plan.name === FILE),
+        ...(copyCreatedAt ? { copyCreatedAt } : {}),
+      },
+    };
+  }
+
+  // What the Atividade keeps of the options of the world: few items and short texts, to stay under
+  // its 4 KB. The names and the values are the ones the person saw, kept in the intent.
+  function settingsOf(intents: readonly SandboxSetIntent[]) {
+    return intents.slice(0, DISCARD_LIST_MAX).map((intent) => ({
+      key: intent.key.slice(0, DISCARD_TITLE_MAX * 2),
+      name: intent.name.slice(0, DISCARD_TITLE_MAX),
+      before: intent.previousText.slice(0, DISCARD_TITLE_MAX),
+      after: intent.valueText.slice(0, DISCARD_TITLE_MAX),
+    }));
   }
 
   async function applyPending(
@@ -392,131 +680,200 @@ export function createChangesService({
       return { warnings: [] };
     }
 
-    // The game or a person may have changed the file between the read and the write: once more
+    // The game or a person may have changed a file between the read and the write: once more
     // from the new content, as the pending changes are intents and not text.
     let attempt = await attemptApply(context, pending);
     if ('fileChanged' in attempt) attempt = await attemptApply(context, pending);
     if ('fileChanged' in attempt) {
       throw new AppError('FILE_CHANGED', 'The file changed again while it was being written');
     }
-    const { wrote, keys, warnings, copyCreatedAt } = attempt.done;
+    const { wrote, wroteIni, keys, warnings, copyCreatedAt, outsideEdits } = attempt.done;
 
     const setId = (pending[0] as ChangeRecord).changeSetId;
     if (!(await repository.markApplied(setId, context.operationId))) {
       throw new Error('the change set was not applying when it was closed');
     }
-    // A write already made a copy of the old content.
-    if (snapshot && !wrote) await files.snapshot(FILE, 'restart');
+    // A write of the district.ini already made a copy of the old content; one of the other file
+    // did not make the copy of the cycle.
+    if (snapshot && !wroteIni) await files.snapshot(FILE, 'restart');
 
     logger.info({ operationId: context.operationId, changes: pending.length, wrote }, 'applied');
+    const actor = context.requestedBy.kind === 'user' ? context.requestedBy.id : 'system';
+    const settings = settingsOf(sandboxIntentsOf(pending));
     await record({
-      actor: context.requestedBy.kind === 'user' ? context.requestedBy.id : 'system',
+      actor,
       action: 'changes.applied',
       details: {
         operationId: context.operationId,
         changes: pending.length,
-        keys: keys.map((key) => key.key),
-        mods: pending
+        keys: keys.filter((key) => key.file === FILE).map((key) => key.key),
+        mods: modChangesOf(pending)
           .slice(0, DETAILS_LIST_MAX)
           .map((change) => ({ ...aboutOf(change.intent), type: change.intent.type })),
+        ...(settings.length === 0 ? {} : { settings }),
         authors: [...new Set(pending.map((change) => change.authorUserId))].slice(
           0,
           DETAILS_LIST_MAX,
         ),
       },
     });
+    if (outsideEdits.length > 0) {
+      await record({
+        actor,
+        action: 'changes.outside_edit',
+        details: {
+          operationId: context.operationId,
+          keys: outsideEdits.slice(0, DETAILS_LIST_MAX),
+        },
+      });
+    }
     await publishCount();
     return { warnings, ...(copyCreatedAt ? { copyCreatedAt } : {}) };
   }
 
-  function place(intent: ChangeIntent, actor: UserAuthor, replace: boolean): Promise<Placed> {
+  // The intents of a request with the person's decision on each: `replace` has the targets whose
+  // pending change of someone else is taken over.
+  function decideAll(
+    intents: readonly ChangeIntent[],
+    actor: UserAuthor,
+    replace: ReadonlySet<ChangeTarget>,
+    pending: readonly ChangeRecord[],
+  ): Decision[] {
+    return intents.map((intent) =>
+      decide(intent, actor.id, replace.has(targetOf(intent)), pending),
+    );
+  }
+
+  function placeAll(
+    intents: readonly ChangeIntent[],
+    actor: UserAuthor,
+    replace: ReadonlySet<ChangeTarget>,
+  ): Promise<Placed> {
     return exclusive(async () => {
       const pending = await repository.listPending();
-      const decision = decide(intent, actor.id, replace, pending);
-      if (decision.kind === 'conflict') throw await conflictOf(decision.with);
+      const decisions = decideAll(intents, actor, replace, pending);
+      await assertNoConflict(decisions);
 
-      if (decision.kind === 'cancel') {
-        const ids = decision.changes.map((change) => change.id);
+      const cancelled = decisions.flatMap((decision) =>
+        decision.kind === 'cancel' ? decision.changes : [],
+      );
+      if (cancelled.length > 0) {
+        const ids = cancelled.map((change) => change.id);
         if ((await repository.markDiscarded(ids, actor.id)) === 0) {
           throw new AppError('CONFLICT', 'The pending changes are being applied');
         }
-        await recordDiscarded(actor, decision.changes);
-        await publishCount();
-        return { kind: 'cancelled', changeId: decision.changes[0].id };
+        await recordDiscarded(actor, cancelled);
       }
 
-      const { changeId, replaced } = await repository.addChange(
-        intent,
+      const adding = intents.flatMap((intent, index) => {
+        const decision = decisions[index];
+        return decision?.kind === 'add' ? [{ intent, replaces: decision.replaces }] : [];
+      });
+      if (adding.length === 0) {
+        await publishCount();
+        return { kind: 'cancelled', changeIds: cancelled.map((change) => change.id) };
+      }
+
+      const { added } = await repository.addChanges(
+        adding.map(({ intent, replaces }) => ({
+          intent,
+          replaces: replaces.map((change) => change.id),
+        })),
         actor.id,
-        decision.replaces.map((change) => change.id),
       );
-      for (const old of decision.replaces) {
-        // Taking the place of one's own pending change is not worth a line in the Atividade.
-        if (!replaced.includes(old.id) || old.authorUserId === actor.id) continue;
-        await record({
-          actor: actor.id,
-          action: 'changes.replaced',
-          details: {
-            replaced: summaryOf(old),
-            replacedBy: {
-              id: changeId,
-              ...aboutOf(intent),
-              type: intent.type,
-              title: titleOf(intent).slice(0, DISCARD_TITLE_MAX),
-              authorId: actor.id,
+      const replacedIds = new Set(added.flatMap((entry) => entry.replaced));
+      for (const [index, entry] of adding.entries()) {
+        const changeId = added[index]?.changeId;
+        if (changeId === undefined) continue;
+        for (const old of entry.replaces) {
+          // Taking the place of one's own pending change is not worth a line in the Atividade.
+          if (!added[index]?.replaced.includes(old.id) || old.authorUserId === actor.id) continue;
+          await record({
+            actor: actor.id,
+            action: 'changes.replaced',
+            details: {
+              replaced: summaryOf(old),
+              replacedBy: {
+                id: changeId,
+                ...aboutOf(entry.intent),
+                type: entry.intent.type,
+                title: titleOf(entry.intent).slice(0, DISCARD_TITLE_MAX),
+                authorId: actor.id,
+              },
             },
-          },
-        });
+          });
+        }
       }
 
       const otherIds = pending
-        .filter((change) => change.authorUserId !== actor.id && !replaced.includes(change.id))
+        .filter((change) => change.authorUserId !== actor.id && !replacedIds.has(change.id))
         .map((change) => change.authorUserId);
       const authors = [...(await authorsOf(otherIds)).values()];
       const [first, ...rest] = authors;
       const warnings: ChangeWarning[] = first
         ? [{ code: 'OTHER_USER_PENDING', authors: [first, ...rest] }]
         : [];
-      return { kind: 'added', changeId, warnings };
+      return {
+        kind: 'added',
+        changeIds: added.map((entry) => entry.changeId),
+        intents: adding.map(({ intent }) => intent),
+        warnings,
+      };
     });
+  }
+
+  // One line for the request, not one for each option: "Ray changed 3 options".
+  async function recordCreated(actor: UserAuthor, intents: readonly ChangeIntent[], ids: number[]) {
+    const settings = intents.flatMap((intent) => (intent.type === 'sandbox.set' ? [intent] : []));
+    if (settings.length > 0) {
+      await record({
+        actor: actor.id,
+        action: 'changes.created',
+        details: { type: 'sandbox.set', count: settings.length, settings: settingsOf(settings) },
+      });
+    }
+    for (const [index, intent] of intents.entries()) {
+      const changeId = ids[index];
+      if (intent.type === 'sandbox.set' || changeId === undefined) continue;
+      await record({
+        actor: actor.id,
+        action: 'changes.created',
+        details: {
+          changeId,
+          type: intent.type,
+          ...aboutOf(intent),
+          title: titleOf(intent),
+        },
+      });
+    }
   }
 
   async function savePending(
-    intent: ChangeIntent,
+    intents: readonly ChangeIntent[],
     actor: UserAuthor,
-    replace: boolean,
-  ): Promise<SubmitResult> {
-    const placed = await place(intent, actor, replace);
+    replace: ReadonlySet<ChangeTarget>,
+  ): Promise<SubmitManyResult> {
+    const placed = await placeAll(intents, actor, replace);
     if (placed.kind === 'cancelled') {
-      return { result: 'discarded', changeId: placed.changeId, warnings: [] };
+      return { result: 'discarded', changeIds: placed.changeIds, warnings: [] };
     }
-    await record({
-      actor: actor.id,
-      action: 'changes.created',
-      details: {
-        changeId: placed.changeId,
-        type: intent.type,
-        ...aboutOf(intent),
-        title: titleOf(intent),
-      },
-    });
+    await recordCreated(actor, placed.intents, placed.changeIds);
     await publishCount();
-    return { result: 'pending', changeId: placed.changeId, warnings: placed.warnings };
+    return { result: 'pending', changeIds: placed.changeIds, warnings: placed.warnings };
   }
 
   async function writeNow(
-    intent: ChangeIntent,
+    intents: readonly ChangeIntent[],
     actor: UserAuthor,
     ip: string | undefined,
-    replace: boolean,
-  ): Promise<SubmitResult> {
+    replace: ReadonlySet<ChangeTarget>,
+  ): Promise<SubmitManyResult> {
     // Refused before the slot is taken, so a conflict does not leave a failed operation behind.
-    const early = decide(intent, actor.id, replace, await repository.listPending());
-    if (early.kind === 'conflict') throw await conflictOf(early.with);
+    await assertNoConflict(decideAll(intents, actor, replace, await repository.listPending()));
 
     const state: {
-      changeId?: number;
-      cancelledId?: number;
+      changeIds?: number[];
+      cancelledIds?: number[];
       failure?: unknown;
       warnings: ChangeWarning[];
       copyCreatedAt?: Date;
@@ -529,12 +886,13 @@ export function createChangesService({
           name: 'write',
           run: async (context) => {
             try {
-              const placed = await place(intent, actor, replace);
+              const placed = await placeAll(intents, actor, replace);
               if (placed.kind === 'cancelled') {
-                state.cancelledId = placed.changeId;
+                state.cancelledIds = placed.changeIds;
                 return;
               }
-              state.changeId = placed.changeId;
+              state.changeIds = placed.changeIds;
+              await recordCreated(actor, placed.intents, placed.changeIds);
               const applied = await applyPending(context);
               state.warnings = [...placed.warnings, ...applied.warnings];
               state.copyCreatedAt = applied.copyCreatedAt;
@@ -548,21 +906,21 @@ export function createChangesService({
     );
     const outcome = await handle.finished;
 
-    if (outcome.status === 'succeeded' && state.cancelledId !== undefined) {
-      return { result: 'discarded', changeId: state.cancelledId, warnings: [] };
+    if (outcome.status === 'succeeded' && state.cancelledIds !== undefined) {
+      return { result: 'discarded', changeIds: state.cancelledIds, warnings: [] };
     }
-    if (outcome.status === 'succeeded' && state.changeId !== undefined) {
+    if (outcome.status === 'succeeded' && state.changeIds !== undefined) {
       return {
         result: 'applied',
-        changeId: state.changeId,
+        changeIds: state.changeIds,
         warnings: state.warnings,
         ...(state.copyCreatedAt ? { copyCreatedAt: state.copyCreatedAt.toISOString() } : {}),
       };
     }
-    // A request that fails saves nothing: the change does not stay behind as a pending one.
-    if (state.changeId !== undefined) {
-      await repository.markDiscarded([state.changeId], actor.id).catch((error: unknown) => {
-        logger.error({ err: error }, 'could not discard the change of a write that failed');
+    // A request that fails saves nothing: the changes do not stay behind as pending ones.
+    if (state.changeIds !== undefined) {
+      await repository.markDiscarded(state.changeIds, actor.id).catch((error: unknown) => {
+        logger.error({ err: error }, 'could not discard the changes of a write that failed');
       });
       await publishCount();
     }
@@ -574,36 +932,30 @@ export function createChangesService({
     return undoPlanOf(await repository.listAppliedSets(await cycle.lastReachedOn()));
   }
 
-  // With the container stopped: the lines go back to what they were before the cycle, whatever
-  // they are now (an edit made outside is recorded, not refused).
-  async function restoreLines(context: OperationContext) {
-    await assertStopped();
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      const plan = await planUndo();
-      if (!plan) throw new AppError('NOTHING_TO_UNDO', 'There is nothing to undo');
-      const file = await files.readConfigFile(FILE);
+  interface Restored {
+    keys: StoredKey[];
+    skipped: { key: string; reason: string }[];
+    externalEdit: boolean;
+  }
 
+  // The lines of the district.ini go back to what they were before the cycle, whatever they are now.
+  async function restoreIni(keys: readonly UndoKey[]): Promise<Restored> {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const file = await files.readConfigFile(FILE);
       let text: string;
       let current: ModLines;
       try {
         current = readModLines(file.text);
         const next = { ...current };
-        for (const { key, restore } of plan.keys) {
-          next[LIST_OF_KEY[key]] = restore === '' ? [] : restore.split(';');
+        for (const { key, restore } of keys) {
+          next[LIST_OF_KEY[key as AppliedKey['key']]] = restore === '' ? [] : restore.split(';');
         }
         text = replaceModLines(file.text, next);
       } catch (error) {
         throw fileProblem(error);
       }
 
-      const valueOf = (key: AppliedKey['key']) => join(current[LIST_OF_KEY[key]]);
-      const appliedKeys = plan.keys.flatMap(({ key, restore }) =>
-        valueOf(key) === restore
-          ? []
-          : [{ file: FILE, key, previous: valueOf(key), applied: restore } as const],
-      );
-      const externalEdit = plan.keys.some(({ key, lastApplied }) => valueOf(key) !== lastApplied);
-
+      const valueOf = (key: string) => join(current[LIST_OF_KEY[key as AppliedKey['key']]]);
       if (text !== file.text) {
         try {
           await files.replaceConfigFile(FILE, { expectedSha256: file.sha256, text });
@@ -612,25 +964,147 @@ export function createChangesService({
           throw error;
         }
       }
-      await repository.createUndoSet({
-        undoOf: plan.sets.map((set) => set.id),
-        appliedKeys,
-        operationId: context.operationId,
-      });
-      await record({
-        actor: context.requestedBy.kind === 'user' ? context.requestedBy.id : 'system',
-        action: 'changes.undone',
-        details: {
-          operationId: context.operationId,
-          keys: plan.keys.map(({ key }) => key),
-          sets: plan.sets.slice(0, DETAILS_LIST_MAX).map((set) => set.id),
-          changes: plan.sets.reduce((total, set) => total + set.changes.length, 0),
-          ...(externalEdit ? { externalEdit: true } : {}),
-        },
-      });
-      return;
+      return {
+        keys: keys.flatMap(({ key, restore }) =>
+          valueOf(key) === restore
+            ? []
+            : [{ file: FILE, key, previous: valueOf(key), applied: restore } as StoredKey],
+        ),
+        skipped: [],
+        externalEdit: keys.some(({ key, lastApplied }) => valueOf(key) !== lastApplied),
+      };
     }
     throw new AppError('FILE_CHANGED', 'The file changed again while it was being written');
+  }
+
+  // The options of the SandboxVars.lua go back with the literal they had, byte for byte. An option
+  // the game took out of the file, or a literal that is not readable, is left out and listed: the
+  // person is in a failed start without a shell, so what can go back goes back.
+  async function restoreSandbox(keys: readonly UndoKey[]): Promise<Restored> {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const file = await files.readConfigFile(SANDBOX_FILE);
+      let found: Map<string, string>;
+      let result: ReturnType<typeof restoreSandboxLiterals>;
+      try {
+        found = new Map(readSandboxVars(file.text).map((entry) => [entry.path, entry.literal]));
+        result = restoreSandboxLiterals(
+          file.text,
+          keys.map(({ key, restore }) => ({ path: key, literal: restore })),
+        );
+      } catch (error) {
+        throw fileProblem(error);
+      }
+
+      if (result.text !== file.text) {
+        try {
+          await files.replaceConfigFile(SANDBOX_FILE, {
+            expectedSha256: file.sha256,
+            text: result.text,
+          });
+        } catch (error) {
+          if (error instanceof AppError && error.code === 'FILE_CHANGED' && attempt === 0) continue;
+          throw error;
+        }
+      }
+      const back = new Set(result.restored);
+      const skipped = new Set(result.skipped.map(({ path }) => path));
+      return {
+        keys: keys.flatMap(({ key, restore }) => {
+          const now = found.get(key);
+          return back.has(key) && now !== undefined && now !== restore
+            ? [{ file: SANDBOX_FILE, key, previous: now, applied: restore }]
+            : [];
+        }),
+        skipped: result.skipped.map(({ path, reason }) => ({ key: path, reason })),
+        // Only an option that was there and was not put back by something else.
+        externalEdit: keys.some(
+          ({ key, lastApplied }) => !skipped.has(key) && !sameLiteral(found.get(key), lastApplied),
+        ),
+      };
+    }
+    throw new AppError('FILE_CHANGED', 'The file changed again while it was being written');
+  }
+
+  // With the container stopped: the keys of the last cycle go back to what they were before it,
+  // in each file that has some (the one that has none is not even read), whatever they are now (an
+  // edit made outside is recorded, not refused). The district.ini goes first. If the second file
+  // fails, the first stays restored and doing it again finishes: what is already back is not
+  // touched.
+  async function restoreFiles(context: OperationContext) {
+    await assertStopped();
+    const plan = await planUndo();
+    if (!plan) throw new AppError('NOTHING_TO_UNDO', 'There is nothing to undo');
+
+    const appliedKeys: StoredKey[] = [];
+    const skipped: Restored['skipped'] = [];
+    let externalEdit = false;
+    for (const [name, restoreFile] of [
+      [FILE, restoreIni],
+      [SANDBOX_FILE, restoreSandbox],
+    ] as const) {
+      const keys = plan.keys.filter((key) => key.file === name);
+      if (keys.length === 0) continue;
+      const restored = await restoreFile(keys);
+      appliedKeys.push(...restored.keys);
+      skipped.push(...restored.skipped);
+      externalEdit ||= restored.externalEdit;
+    }
+
+    await repository.createUndoSet({
+      undoOf: plan.sets.map((set) => set.id),
+      appliedKeys,
+      operationId: context.operationId,
+    });
+    const names = optionNames(plan.sets);
+    const settings = plan.keys
+      .filter((key) => key.file === SANDBOX_FILE)
+      .slice(0, DISCARD_LIST_MAX)
+      .map(({ key }) => ({
+        key: key.slice(0, DISCARD_TITLE_MAX * 2),
+        name: (names.get(key) ?? key).slice(0, DISCARD_TITLE_MAX),
+      }));
+    await record({
+      actor: context.requestedBy.kind === 'user' ? context.requestedBy.id : 'system',
+      action: 'changes.undone',
+      details: {
+        operationId: context.operationId,
+        keys: plan.keys.slice(0, DISCARD_LIST_MAX).map(({ key }) => key),
+        sets: plan.sets.slice(0, DETAILS_LIST_MAX).map((set) => set.id),
+        changes: plan.sets.reduce((total, set) => total + set.changes.length, 0),
+        ...(settings.length === 0 ? {} : { settings }),
+        ...(skipped.length === 0
+          ? {}
+          : {
+              skipped: skipped
+                .slice(0, DISCARD_LIST_MAX)
+                .map(({ key, reason }) => ({ key, reason })),
+            }),
+        ...(externalEdit ? { externalEdit: true } : {}),
+      },
+    });
+  }
+
+  async function submitMany(
+    input: readonly ChangeIntent[],
+    actor: Author,
+    ip?: string,
+    options: SubmitManyOptions = {},
+  ): Promise<SubmitManyResult> {
+    if (actor.kind !== 'user') throw new AppError('FORBIDDEN', 'Only a person asks for a change');
+    if (input.length === 0 || input.length > WORLD_CHANGES_MAX) {
+      throw new AppError('VALIDATION_ERROR', 'The request has no changes or too many');
+    }
+    const parsed = input.map((intent) => ChangeIntent.safeParse(intent));
+    const intents = parsed.flatMap((result) => (result.success ? [result.data] : []));
+    const targets = new Set(intents.map(targetOf));
+    if (intents.length !== input.length || targets.size !== intents.length) {
+      throw new AppError('VALIDATION_ERROR', 'The changes are not valid');
+    }
+
+    // Writing only with the server off; any other state, pending changes, with no file read.
+    const replace = new Set(options.replace);
+    if (supervisor.state().status !== 'off') return savePending(intents, actor, replace);
+    return writeNow(intents, actor, ip, replace);
   }
 
   return {
@@ -643,7 +1117,11 @@ export function createChangesService({
       const authors = await authorsOf(changes.map(({ change }) => change.authorUserId));
       return {
         available: true,
-        keys: plan.keys.map(({ key }) => ({ file: FILE, key })),
+        keys: plan.keys.map(({ file, key }) =>
+          file === FILE
+            ? { file: FILE, key: key as AppliedKey['key'] }
+            : { file: SANDBOX_FILE, key },
+        ),
         changes: changes.flatMap(({ set, change }) => {
           const author = authors.get(change.authorUserId);
           return author
@@ -674,22 +1152,26 @@ export function createChangesService({
         { author: actor, ...(ip === undefined ? {} : { ip }) },
         {
           name: 'restore',
-          run: restoreLines,
+          run: restoreFiles,
         },
       );
       return { operationId: handle.operation.id };
     },
 
+    submitMany,
+
     async submit(input, actor, ip, options = {}) {
       const parsed = ModChangeIntent.safeParse(input);
       if (!parsed.success) throw new AppError('VALIDATION_ERROR', 'The change is not valid');
-      if (actor.kind !== 'user') throw new AppError('FORBIDDEN', 'Only a person asks for a change');
 
-      // Writing only with the server off; any other state, a pending change, with no file read.
-      if (supervisor.state().status !== 'off') {
-        return savePending(parsed.data, actor, options.replace === true);
-      }
-      return writeNow(parsed.data, actor, ip, options.replace === true);
+      const target = targetOf(parsed.data);
+      const many = await submitMany([parsed.data], actor, ip, {
+        replace: options.replace === true ? [target] : [],
+      });
+      const [changeId] = many.changeIds;
+      if (changeId === undefined) throw new AppError('INTERNAL_ERROR', 'The change was not saved');
+      const { result, warnings, copyCreatedAt } = many;
+      return { result, changeId, warnings, ...(copyCreatedAt ? { copyCreatedAt } : {}) };
     },
 
     async installedModIdsSince(since) {
@@ -725,6 +1207,33 @@ export function createChangesService({
       });
     },
 
+    async sandboxOverview() {
+      const [pending, applied] = await Promise.all([
+        repository.listPending(),
+        repository.listLastSandboxApplied(),
+      ]);
+      const authors = await authorsOf([...pending, ...applied].map((c) => c.authorUserId));
+      const overview: SandboxOverview = { pending: new Map(), lastChange: new Map() };
+
+      for (const change of applied) {
+        const author = authors.get(change.authorUserId);
+        if (change.intent.type !== 'sandbox.set' || !author) continue;
+        const at = (change.resolvedAt ?? change.createdAt).toISOString();
+        overview.lastChange.set(change.intent.key, { author, at });
+      }
+      for (const change of pending) {
+        const author = authors.get(change.authorUserId);
+        if (change.intent.type !== 'sandbox.set' || !author) continue;
+        overview.pending.set(change.intent.key, {
+          changeId: change.id,
+          value: change.intent.value,
+          author,
+          createdAt: change.createdAt.toISOString(),
+        });
+      }
+      return overview;
+    },
+
     async discard(changeId, actor) {
       const change = await repository.getChange(changeId);
       if (!change) throw new AppError('NOT_FOUND', 'There is no such change');
@@ -757,15 +1266,21 @@ export function createChangesService({
       const open = await repository.getOpenSet();
       if (open?.status !== 'applying') return;
 
-      let done = false;
+      // Per file: has it the values that the interrupted application was going to write?
+      const saved = open.appliedKeys ?? [];
+      let written: StoredKey[] = [];
       try {
-        const current = readModLines((await files.readConfigFile(FILE)).text);
-        done = (open.appliedKeys ?? []).every(
-          (entry) => entry.file !== FILE || join(current[LIST_OF_KEY[entry.key]]) === entry.applied,
-        );
+        for (const name of new Set(saved.map((key) => key.file))) {
+          const content = await files.readConfigFile(name);
+          const plan =
+            name === FILE ? planIni(content, []) : planSandbox(content, [], validateSandbox);
+          written = written.concat(saved.filter((key) => key.file === name && plan.holds(key)));
+        }
       } catch (error) {
-        logger.warn({ err: error }, 'could not compare the file with the interrupted application');
+        written = [];
+        logger.warn({ err: error }, 'could not compare the files with the interrupted application');
       }
+      const done = written.length === saved.length;
 
       if (
         done &&
@@ -779,8 +1294,14 @@ export function createChangesService({
           details: { operationId: open.operationId, resumed: true },
         });
       } else {
+        // What was written stays saved, so the next attempt keeps the value of before.
         logger.info({ setId: open.id }, 'the interrupted application was not written: pending');
-        await reopen(open.id);
+        await repository.reopen(open.id, written).catch((error: unknown) => {
+          logger.error(
+            { err: error, setId: open.id },
+            'could not take the change set back to pending',
+          );
+        });
       }
       await publishCount();
     },

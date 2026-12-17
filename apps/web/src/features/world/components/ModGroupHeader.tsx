@@ -13,10 +13,11 @@ export function ModGroupHeader({ group }: { group: WorldGroup }) {
         <a
           href={`https://steamcommunity.com/sharedfiles/filedetails/?id=${group.workshopId}`}
           target="_blank"
-          rel="noreferrer noopener"
+          rel="noopener noreferrer"
+          aria-label={`Ver ${group.name} na Workshop (abre em outra aba)`}
           className="ml-auto flex items-center gap-1.5 text-[12.5px] text-text-muted hover:text-text"
         >
-          Workshop
+          Ver na Workshop
           <ExternalLinkIcon className="size-3" />
         </a>
       )}

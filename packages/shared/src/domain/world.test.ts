@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { WORLD_CATEGORY_IDS, WorldCategory, WorldGroup, WorldSetting, SettingValue } from './world';
+import {
+  WORLD_CATEGORY_IDS,
+  WORLD_CATEGORY_INFO,
+  WorldCategory,
+  WorldGroup,
+  WorldSetting,
+  SettingValue,
+} from './world';
 
 const setting = {
   key: 'ZombieConfig.PopulationMultiplier',
@@ -141,5 +148,12 @@ describe('WorldGroup and WorldCategory', () => {
     expect(WorldCategory.parse(category)).toEqual(category);
     expect(WorldCategory.safeParse({ ...category, id: 'other' }).success).toBe(false);
     expect(WorldCategory.safeParse({ ...category, count: -1 }).success).toBe(false);
+  });
+});
+
+describe('WORLD_CATEGORY_INFO', () => {
+  it('names the 15 categories in the order of the ids', () => {
+    expect(WORLD_CATEGORY_INFO.map(({ id }) => id)).toEqual([...WORLD_CATEGORY_IDS]);
+    expect(WORLD_CATEGORY_INFO.every(({ name }) => name.length > 0)).toBe(true);
   });
 });

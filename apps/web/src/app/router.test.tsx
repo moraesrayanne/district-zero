@@ -15,15 +15,11 @@ const MENU = [
   { name: 'Mods', path: '/mods', title: 'Mods' },
   { name: 'Mundo', path: '/world', title: 'Mundo' },
   { name: 'Atividade', path: '/activity', title: 'Atividade' },
-];
-
-// Backups and Log sit under "Em breve" in the menu, so they are not part of the main list.
-const LATER_MENU = [
   { name: 'Backups', path: '/backups', title: 'Backups' },
   { name: 'Log', path: '/log', title: 'Log do servidor' },
 ];
 
-const ROUTES_OUTSIDE_MENU = [{ path: '/account', title: 'Conta' }, ...LATER_MENU];
+const ROUTES_OUTSIDE_MENU = [{ path: '/account', title: 'Conta' }];
 
 // `signedOut` and `awaitingCode` set the session the simulated API answers with.
 const ROUTES: { path: string; title: string; before?: () => void }[] = [
@@ -66,9 +62,7 @@ describe('SideNav', () => {
     const nav = screen.getByRole('navigation', { name: 'Principal' });
     const links = within(nav).getAllByRole('link');
 
-    expect(links.map((link) => link.textContent)).toEqual(
-      [...MENU, ...LATER_MENU].map(({ name }) => name),
-    );
+    expect(links.map((link) => link.textContent)).toEqual(MENU.map(({ name }) => name));
     expect(within(nav).getByRole('link', { name: 'Mods' })).toHaveAttribute('aria-current', 'page');
     expect(within(nav).getByRole('link', { name: 'Painel' })).not.toHaveAttribute('aria-current');
   });
@@ -83,19 +77,6 @@ describe('SideNav', () => {
       'page',
     );
     expect(within(nav).getByRole('link', { name: 'Mods' })).not.toHaveAttribute('aria-current');
-  });
-
-  it('keeps the areas of a later phase under "Em breve", and opens them with the sample screens on', async () => {
-    await renderApp('/');
-
-    const nav = screen.getByRole('navigation', { name: 'Principal' });
-    const soon = within(nav).getByText('Em breve');
-
-    for (const { name, path } of LATER_MENU) {
-      const link = within(nav).getByRole('link', { name });
-      expect(link).toHaveAttribute('href', path);
-      expect(soon.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    }
   });
 
   it('marks the account while it is open and signs out from the footer', async () => {

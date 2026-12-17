@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 
-import { SwapIcon } from '@/shared/ui/icons';
+import { ErrorMarkIcon, SwapIcon } from '@/shared/ui/icons';
 import { Button } from '@/shared/ui/primitives/button';
 import {
   Dialog,
@@ -12,6 +12,7 @@ import {
 } from '@/shared/ui/primitives/dialog';
 import { authorName } from '@/shared/utils/author';
 import { cn } from '@/shared/utils/cn';
+import { formatRelative } from '@/shared/utils/datetime';
 
 import { plural, type DiffEntry } from '../logic';
 import type { WorldConflict } from '../types';
@@ -24,10 +25,20 @@ interface ReviewDialogProps {
   diff: DiffEntry[];
   // Conflicts still to decide, by option key.
   conflicts: Map<string, WorldConflict>;
-  administrators: string[];
+  // Conflicts the person decided to win ("Usar a minha"), by option key: they replace the other's.
+  replacing: Map<string, WorldConflict>;
+  // How many of the options with someone else's change are decided, shown from three on.
+  progress: { done: number; total: number };
+  // What changed while the dialog was open, read out by screen readers.
+  announcement: string;
   saving: boolean;
+  // What the server refused for a reason that is not about one option; the edits stay.
+  error?: string;
+  // Where the focus goes when the dialog closes, if not back to the button that opened it.
+  onCloseAutoFocus?: (event: Event) => void;
   onKeepTheirs: (conflict: WorldConflict) => void;
   onUseMine: (conflict: WorldConflict) => void;
+  onDecideAgain: (conflict: WorldConflict) => void;
   onSave: () => void;
 }
 
@@ -38,10 +49,15 @@ export function ReviewDialog({
   onOpenChange,
   diff,
   conflicts,
-  administrators,
+  replacing,
+  progress,
+  announcement,
   saving,
+  error,
+  onCloseAutoFocus,
   onKeepTheirs,
   onUseMine,
+  onDecideAgain,
   onSave,
 }: ReviewDialogProps) {
   const backRef = useRef<HTMLButtonElement>(null);
@@ -53,6 +69,7 @@ export function ReviewDialog({
       {open && (
         <DialogContent
           className="top-24 w-[680px]"
+          onCloseAutoFocus={onCloseAutoFocus}
           onOpenAutoFocus={(event) => {
             event.preventDefault();
             backRef.current?.focus();
@@ -61,15 +78,20 @@ export function ReviewDialog({
           <DialogHeader className="pb-1.5">
             <DialogTitle>Revisar {count}</DialogTitle>
             <DialogDescription>
-              O servidor está desligado, então as mudanças ficam gravadas e valem na próxima vez que
-              o jogo ligar.
+              As mudanças valem na próxima vez que o jogo ligar. Com o servidor ligado, elas ficam
+              nas pendências do Painel até ele desligar ou reiniciar.
             </DialogDescription>
           </DialogHeader>
+          <p aria-live="polite" className="sr-only">
+            {announcement}
+          </p>
 
           <div
             role="table"
             aria-label="Alterações"
-            className="mx-[22px] mt-3 overflow-hidden rounded-md border border-border"
+            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be reachable by keyboard
+            tabIndex={0}
+            className="mx-[22px] mt-3 max-h-[min(50dvh,440px)] overflow-y-auto rounded-md border border-border"
           >
             <div
               role="row"
@@ -82,8 +104,9 @@ export function ReviewDialog({
               <span role="columnheader">Antes → depois</span>
               <span role="columnheader">Quem</span>
             </div>
-            {diff.map(({ key, name, before, after }) => {
+            {diff.map(({ key, name, before, after, linked }) => {
               const conflict = conflicts.get(key);
+              const replaced = replacing.get(key);
 
               return (
                 <div
@@ -97,6 +120,11 @@ export function ReviewDialog({
                     <div role="cell">
                       <p className="text-[13.5px] font-medium">{name}</p>
                       <p className="font-mono text-[11.5px] text-text-faint">{key}</p>
+                      {linked && (
+                        <p className="mt-0.5 text-[11.5px] font-medium text-mark-changed-fg">
+                          alterada junto
+                        </p>
+                      )}
                     </div>
                     <div role="cell" className="flex flex-wrap items-center gap-2 text-[13px]">
                       <span className="text-text-muted line-through decoration-text-subtle">
@@ -113,33 +141,64 @@ export function ReviewDialog({
                       Você
                     </span>
                   </div>
-                  {conflict && (
-                    <div className="mx-3.5 mb-3 flex items-center gap-2.5 rounded-[8px] border border-mark-changed bg-conflict-bg px-3 py-2.5 text-[13px] leading-[1.45] text-pending-action">
-                      <SwapIcon size={16} />
-                      <span className="flex-1">
-                        <b className="font-semibold text-text">Conflito:</b>{' '}
-                        {authorName(conflict.author)} salvou &quot;{conflict.value}&quot; neste
-                        campo há {conflict.minutesAgo} min, depois que você abriu a página.
-                      </span>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        className="border-pending-action-border px-2.5 py-1.5 text-[12.5px]"
-                        onClick={() => {
-                          onKeepTheirs(conflict);
-                        }}
-                      >
-                        Manter a do {authorName(conflict.author)}
-                      </Button>
-                      <Button
-                        size="sm"
-                        className="px-2.5 py-1.5 text-[12.5px]"
-                        onClick={() => {
-                          onUseMine(conflict);
-                        }}
-                      >
-                        Usar a minha
-                      </Button>
+                  {(replaced || conflict) && (
+                    <div role="row">
+                      <div role="cell">
+                        {replaced && (
+                          <div className="mx-3.5 mb-3 flex items-center gap-2.5 text-[12.5px] text-text-muted">
+                            <SwapIcon size={14} />
+                            <span className="flex-1">
+                              Vai substituir a mudança de {authorName(replaced.author)} (&quot;
+                              {replaced.value}&quot;).
+                            </span>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="px-2 py-1 text-[12.5px]"
+                              aria-label={`Decidir de novo o conflito de ${name}`}
+                              onClick={() => {
+                                onDecideAgain(replaced);
+                              }}
+                            >
+                              Decidir de novo
+                            </Button>
+                          </div>
+                        )}
+                        {conflict && (
+                          <div
+                            role="group"
+                            aria-label={`Conflito em ${name}`}
+                            className="mx-3.5 mb-3 flex items-center gap-2.5 rounded-[8px] border border-mark-changed bg-conflict-bg px-3 py-2.5 text-[13px] leading-[1.45] text-pending-action"
+                          >
+                            <SwapIcon size={16} />
+                            <span className="flex-1">
+                              <b className="font-semibold text-text">Conflito:</b>{' '}
+                              {authorName(conflict.author)} já alterou esta opção para &quot;
+                              {conflict.value}&quot; {formatRelative(conflict.at)}, e você também
+                              mexeu nela.
+                            </span>
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              className="border-pending-action-border px-2.5 py-1.5 text-[12.5px]"
+                              onClick={() => {
+                                onKeepTheirs(conflict);
+                              }}
+                            >
+                              Manter a de {authorName(conflict.author)}
+                            </Button>
+                            <Button
+                              size="sm"
+                              className="px-2.5 py-1.5 text-[12.5px]"
+                              onClick={() => {
+                                onUseMine(conflict);
+                              }}
+                            >
+                              Usar a minha
+                            </Button>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -147,11 +206,23 @@ export function ReviewDialog({
             })}
           </div>
 
+          {error && (
+            <p
+              role="alert"
+              className="mx-[22px] mt-3 flex items-start gap-2 rounded-[8px] border border-danger px-3 py-2.5 text-[13px] leading-[1.45] font-medium text-state-fault-fg"
+            >
+              <ErrorMarkIcon size={14} className="mt-0.5 flex-none" />
+              {error}
+            </p>
+          )}
+
           <DialogFooter className="items-center">
             <span className="mr-auto text-[12.5px] text-text-muted">
               {blocked
-                ? 'Resolva o conflito para salvar.'
-                : `${administrators.join(' e ')} veem quem alterou cada opção.`}
+                ? progress.total >= 3
+                  ? `Resolva os conflitos para salvar: ${progress.done} de ${progress.total} resolvidos.`
+                  : 'Resolva o conflito para salvar.'
+                : 'A Atividade guarda quem alterou cada opção.'}
             </span>
             <Button
               ref={backRef}

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createFakeClock, type FakeClock } from '../../platform/clock';
 import { activity as activityTable, alertAcks } from '../../platform/db/schema';
 import { createTestDatabase, type TestDatabase } from '../../platform/db/test-database';
-import { createAlertsFixture, failedStatus, okStatus } from './test-support';
+import { createAlertsFixture, failedStatus, GAME_UPDATE, okStatus } from './test-support';
 
 let database: TestDatabase;
 let clock: FakeClock;
@@ -187,5 +187,55 @@ describe('the event alerts', () => {
     await Promise.resolve();
 
     expect(fixture.published).toEqual([]);
+  });
+});
+
+describe('the new version of the game', () => {
+  it('is in the list while the builds differ, and leaves when they match', async () => {
+    fixture.state.gameUpdate = GAME_UPDATE;
+
+    expect(await fixture.alerts.list()).toEqual([
+      { kind: 'game.update_available', id: 'game.update_available', data: GAME_UPDATE },
+    ]);
+
+    fixture.state.gameUpdate = { ...GAME_UPDATE, installedBuildId: GAME_UPDATE.latestBuildId };
+
+    expect(await kinds()).toEqual([]);
+  });
+
+  it('publishes when the watcher says its answer changed, and only then', async () => {
+    await fixture.alerts.start();
+    fixture.published.length = 0;
+
+    fixture.state.gameUpdate = GAME_UPDATE;
+    fixture.gameUpdateChanged();
+    await fixture.alerts.refresh();
+
+    expect(fixture.published).toHaveLength(1);
+    expect(fixture.published[0]).toMatchObject({
+      data: { alerts: [{ kind: 'game.update_available' }] },
+    });
+
+    fixture.gameUpdateChanged();
+    await fixture.alerts.refresh();
+
+    expect(fixture.published).toHaveLength(1);
+  });
+
+  it('does not take the other alerts down when its source fails', async () => {
+    fixture.state.pending = [{ author: ana }];
+    fixture.state.gameUpdateFails = true;
+
+    expect(await kinds()).toEqual(['changes.pending']);
+    expect(fixture.lines().some((line) => line.source === 'game update')).toBe(true);
+  });
+
+  it('cannot be marked as seen', async () => {
+    fixture.state.gameUpdate = GAME_UPDATE;
+
+    await expect(fixture.alerts.acknowledge('game.update_available', 1)).rejects.toMatchObject({
+      code: 'CONFLICT',
+    });
+    expect(await database.db.select().from(activityTable)).toEqual([]);
   });
 });

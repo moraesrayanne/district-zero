@@ -6,6 +6,7 @@ import { EventBus } from '../../platform/events';
 import { createCapturedLogger } from '../../platform/logger';
 import { createActivity } from '../activity';
 import { type BackupStatus } from '../backup';
+import { type GameUpdate } from './game-update';
 import { createAlertAcksRepository } from './repository';
 import { createAlertsService } from './service';
 
@@ -18,6 +19,12 @@ export const failedStatus = (startedAt = RUN_START): BackupStatus => ({
   lastSuccessAt: new Date('2026-12-08T06:05:00.000Z'),
   occurrenceKey: `run:${startedAt.toISOString()}`,
 });
+
+export const GAME_UPDATE: GameUpdate = {
+  branch: 'example-branch',
+  installedBuildId: '1000001',
+  latestBuildId: '1000002',
+};
 
 export const okStatus = (): BackupStatus => ({
   state: 'ok',
@@ -34,8 +41,18 @@ export function createAlertsFixture(db: Db, clock: Clock) {
     pending: { author: Author }[];
     externalStart: boolean;
     backupFails: boolean;
-  } = { backup: okStatus(), pending: [], externalStart: false, backupFails: false };
+    gameUpdate: GameUpdate | null;
+    gameUpdateFails: boolean;
+  } = {
+    backup: okStatus(),
+    pending: [],
+    externalStart: false,
+    backupFails: false,
+    gameUpdate: null,
+    gameUpdateFails: false,
+  };
   const listeners = new Set<(status: BackupStatus) => void>();
+  const gameListeners = new Set<() => void>();
   const events = new EventBus();
   const published: DzEvent[] = [];
   events.subscribe((event) => {
@@ -53,6 +70,16 @@ export function createAlertsFixture(db: Db, clock: Clock) {
     },
     changes: { list: () => Promise.resolve(state.pending) },
     server: { externalStart: () => state.externalStart },
+    gameUpdate: {
+      current: () => {
+        if (state.gameUpdateFails) throw new Error('memory');
+        return state.gameUpdate;
+      },
+      onChange: (listener) => {
+        gameListeners.add(listener);
+        return () => gameListeners.delete(listener);
+      },
+    },
     acks: createAlertAcksRepository(db),
     activity: createActivity(db, { clock, events, logger }),
     events,
@@ -69,6 +96,10 @@ export function createAlertsFixture(db: Db, clock: Clock) {
     // The backup service tells that its status changed.
     backupChanged() {
       for (const listener of listeners) listener(state.backup);
+    },
+    // The watcher of the game build tells that its answer changed.
+    gameUpdateChanged() {
+      for (const listener of gameListeners) listener();
     },
   };
 }

@@ -28,6 +28,7 @@ documento à parte.
 10. [Problemas comuns](#10-problemas-comuns)
 11. [Limpeza](#11-limpeza)
 12. [Ensaio na máquina local](#12-ensaio-na-máquina-local)
+13. [Conferência manual no navegador](#13-conferência-manual-no-navegador)
 
 ## Convenções deste documento
 
@@ -682,3 +683,124 @@ bastam: publicar a primeira, depois a segunda, e voltar da segunda para a primei
    primeira tag voltou, e apague as tags de teste: `git tag -d v0.0.0-test.1 v0.0.0-test.2`.
 
 Corrija este documento com o que não funcionou.
+
+## 13. Conferência manual no navegador
+
+Não há testes de ponta a ponta de navegador ([ADR-0013](../adr/0013-defer-e2e-tests.md)): o que só se
+vê numa tela vira um roteiro, rodado **na máquina local, com o simulador**, antes de cada release que
+mexe nessa tela. Quem percorre não precisa ler o código. Nada aqui toca a VPS.
+
+Cada função tem a sua subseção, no formato: o que fazer e o que deve acontecer. Marque cada item; se
+algum falhar, abra uma issue com o número do item e uma captura de tela.
+
+### 13.1 Desligamento automático
+
+**Preparar (uma vez)**
+
+1. Crie `apps/web/.env.development.local` com o login de verdade e o servidor real da API local (o
+   Git ignora este arquivo):
+
+   ```
+   VITE_DEV_FAKE_SESSION=false
+   VITE_DASHBOARD_MOCK=false
+   ```
+
+2. Crie dois administradores (a senha temporária aparece uma vez; anote), e faça o primeiro acesso
+   de cada um (troca de senha e 2FA), um num navegador e o outro numa janela anônima, para as duas
+   sessões existirem ao mesmo tempo:
+
+   ```powershell
+   yarn workspace @dz/api cli create-user ana
+   yarn workspace @dz/api cli create-user bea
+   ```
+
+3. Suba tudo e abra `http://localhost:5173` (use Chrome ou Firefox, ver o README):
+
+   ```powershell
+   yarn dev
+   ```
+
+4. Os comandos abaixo rodam na raiz do repositório, em outro terminal. A pasta de exemplo dos jogadores
+   é `apps/api/.dev-data/Logs`. Para "colocar" um jogador no servidor simulado, escreva a linha de
+   entrada que o jogo escreveria (e a de saída para ele sair):
+
+   ```powershell
+   $agora = [DateTime]::UtcNow.ToString('dd-MM-yy HH:mm:ss.fff')
+   Add-Content apps/api/.dev-data/Logs/dev_user.txt "[$agora] 76561190000000001 `"Jogador1`" fully connected (1,2,0)."
+   ```
+
+   ```powershell
+   $agora = [DateTime]::UtcNow.ToString('dd-MM-yy HH:mm:ss.fff')
+   Add-Content apps/api/.dev-data/Logs/dev_user.txt "[$agora] 76561190000000001 `"Jogador1`" disconnected player (1,2,0)."
+   ```
+
+**Roteiro** (o tempo mínimo é 10 minutos; ao ver a contagem, o desligamento de verdade acontece ao
+fim dela, no simulador)
+
+- [ ] **Desativado de fábrica.** Com a conta `ana`, o cartão "Desligamento automático" do Painel diz
+      "Desativado" e o campo de minutos está bloqueado. Nunca aparece "Ainda não ativo".
+- [ ] **Esqueleto na carga.** Recarregue com a rede lenta (DevTools, Rede, "Slow 3G"): no lugar do
+      cartão há o esqueleto cinza, nunca o texto "Desativado" antes da resposta.
+- [ ] **Ativar e mudar o tempo (duas abas).** Com `ana` e `bea` abertas ao mesmo tempo, `ana` liga o
+      interruptor e põe 10 minutos: o cartão de `bea` muda sozinho, sem recarregar. Depois `bea` muda para
+      15: o de `ana` acompanha.
+- [ ] **Valores inválidos.** No campo de minutos, digite 5, 33 e 300: aparece "Use um valor entre 10
+      e 240 minutos, de 5 em 5." junto ao campo, em vermelho com o ícone, e nada é salvo (recarregue para
+      ver o valor antigo).
+- [ ] **Servidor desligado.** Com o servidor "Desligado" e a função ativa, o cartão diz "Ativo" e
+      "Quando ligar, desliga após N min sem jogadores".
+- [ ] **Contagem no computador.** Ligue o servidor pelo Painel e espere ficar "Ligado". O cartão passa a
+      dizer "Desliga em N min se ninguém entrar", com a hora de início e a barra descendo. O número só
+      muda quando muda o minuto.
+- [ ] **Contagem no celular.** Com as ferramentas do navegador (DevTools, modo celular, menos de 768
+      px), o Painel mostra só a linha "Desliga em N min se ninguém entrar", sem interruptor nem campo.
+- [ ] **Jogador entra.** Escreva a linha de entrada (passo 4). Em até uns 10 segundos o cartão vira
+      "Pausado: 1 jogador online" e a contagem some, nos dois tamanhos. Escreva a de saída: a contagem
+      volta **do zero**.
+- [ ] **Em espera: leitura dos jogadores.** Trave o arquivo de jogadores e espere uns 10 segundos: o
+      cartão diz "Em espera" com o ícone de aviso e "Não foi possível confirmar quem está jogando", e
+      **nunca** "Desliga em N min". No celular: "Desligamento automático em espera: sem confirmar os
+      jogadores". Solte a trava e a contagem volta do zero.
+
+  ```powershell
+  $trava = [System.IO.File]::Open("$PWD\apps\api\.dev-data\Logs\dev_user.txt", 'Open', 'Read', 'None')
+  # confira o cartão e depois solte:
+  $trava.Close()
+  ```
+
+  Se o Windows não deixar travar assim, confira o mesmo "Em espera" com o item seguinte.
+
+- [ ] **Em espera: backup.** Simule o script de backup com a trava dele e confira "Em espera" e
+      "Backup em andamento." (e as ações de energia bloqueadas). Solte e a contagem volta do zero.
+
+  ```powershell
+  New-Item -ItemType Directory apps/api/.dev-data/run/backup.lock
+  ```
+
+  ```powershell
+  Remove-Item -Recurse apps/api/.dev-data/run/backup.lock
+  ```
+
+- [ ] **Desativar.** Desligue o interruptor no meio da contagem: o cartão vira "Desativado" na hora,
+      nas duas abas, e o servidor não desliga mesmo depois dos minutos.
+- [ ] **Desligamento.** Deixe a contagem chegar a zero com o servidor vazio: ele passa por "Desligando"
+      e fica "Desligado". A linha sob o selo diz "há N min · desligou por inatividade". Ligar de novo e
+      desligar pelo botão mostra "desligado pelo painel".
+- [ ] **Atividade.** Na tela Atividade aparecem, com horário e autor: "ana ativou o desligamento
+      automático (10 min)", "bea mudou o desligamento automático de 10 para 15 min", "ana desativou o
+      desligamento automático", "Sistema não conseguiu confirmar se há jogadores; desligamento
+      automático em espera" (uma linha só, mesmo depois de muitos minutos), "Sistema voltou a contar o
+      desligamento automático" e "Sistema desligou o servidor por inatividade" (uma vez só, com o avatar
+      quadrado tracejado do Sistema).
+- [ ] **Leitor de tela.** Com o Narrador do Windows (Ctrl + Win + Enter) ligado e o foco fora do
+      cartão, ele anuncia "Desliga em N min se ninguém entrar" **só quando o minuto muda**, e anuncia a
+      mudança de "Pausado" e de "Em espera"; não repete a cada atualização. A barra de progresso não é
+      lida.
+- [ ] **Teclado, foco e contraste.** Com Tab chega-se ao interruptor e ao campo de minutos, nessa
+      ordem, e o foco é bem visível nos dois. O texto de erro, o motivo da espera e o subtítulo do cartão
+      passam no contraste (DevTools, Acessibilidade ou a extensão de contraste: mínimo 4,5 para texto). O
+      motivo da espera e o erro estão escritos; não dependem de cor.
+- [ ] **Relógio do computador.** Mude o relógio do Windows em 1 hora para a frente e para trás: a
+      contagem continua certa (ela usa o horário do servidor). Volte o relógio.
+- [ ] **API reiniciada.** Pare e suba de novo o `yarn dev` no meio da contagem: a contagem recomeça do
+      zero e a configuração (ativo e minutos) continua.

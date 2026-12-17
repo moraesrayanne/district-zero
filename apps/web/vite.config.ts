@@ -8,7 +8,6 @@ const proxy = { '/api': 'http://127.0.0.1:3000' };
 
 export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, fileURLToPath(new URL('.', import.meta.url)), 'VITE_');
-  const sampleScreens = env.VITE_SAMPLE_SCREENS === 'true';
   const sampleDashboard = env.VITE_DASHBOARD_MOCK === 'true';
 
   return {
@@ -25,11 +24,10 @@ export default defineConfig(({ command, mode }) => {
     ],
     resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
     // The build turns the switch of the sample screens (src/app/features.ts) into a literal: with
-    // it off, the code and the sample data of Mods and Mundo do not reach the bundle at all.
+    // it off, the code and the sample data of Backups and Log do not reach the bundle at all.
     define:
       command === 'build'
         ? {
-            'import.meta.env.VITE_SAMPLE_SCREENS': JSON.stringify(String(sampleScreens)),
             // The build shows the real server unless it is asked, on purpose, for the sample.
             'import.meta.env.VITE_DASHBOARD_MOCK': JSON.stringify(String(sampleDashboard)),
           }
