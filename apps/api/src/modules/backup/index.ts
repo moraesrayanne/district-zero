@@ -7,6 +7,8 @@ export {
 } from './lock';
 export { createBackupService, type BackupService, type BackupServiceDeps } from './service';
 export { createResultReader, type ResultReader } from './reader';
+export { createHistoryReader, type HistoryRead, type HistoryReader } from './history-reader';
+export { parseHistoryFile, type HistoryRun, type ParsedHistory } from './history-file';
 export { createBackupRunsRepository } from './repository';
 export {
   computeBackupStatus,
