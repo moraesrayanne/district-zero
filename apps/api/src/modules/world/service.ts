@@ -3,7 +3,8 @@ import { AppError } from '../../core/errors/app-error';
 import { LuaError, readSandboxVars, type LuaEntry } from '../../core/lua';
 import { buildWorld } from './build';
 import { catalog } from './catalog';
-import { NO_RULES, type ChangesOverview, type WorldFiles, type WorldRules } from './ports';
+import { type ChangesOverview, type WorldFiles, type WorldRules } from './ports';
+import { WORLD_RULES } from './rules';
 
 export interface WorldService {
   // The whole Mundo screen as data. Reads the file on every call and keeps nothing: reading is
@@ -33,7 +34,7 @@ function parse(text: string): LuaEntry[] {
 export function createWorldService({
   files,
   changes,
-  rules = NO_RULES,
+  rules = WORLD_RULES,
 }: WorldServiceDeps): WorldService {
   return {
     async getWorld() {
