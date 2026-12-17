@@ -1,0 +1,78 @@
+import { and, asc, desc, inArray, isNull, lt, lte, eq } from 'drizzle-orm';
+import { type Db } from '../../platform/db';
+import { playerSessions } from './schema';
+
+export const PURGE_BATCH_SIZE = 500;
+
+export interface PlayerSessionsRepository {
+  // False when the same (name, joinedAt) is already there: the write can be repeated.
+  open(session: { name: string; joinedAt: Date }): Promise<boolean>;
+  // Closes the latest open visit of the name that started at or before `leftAt`. False when there
+  // is none (a log cut in the middle, or a leave already applied): no orphan row is created.
+  close(session: { name: string; leftAt: Date }): Promise<boolean>;
+  // Deletes the visits that started before the cutoff, in small batches. Says how many.
+  purgeBefore(cutoff: Date, batchSize?: number): Promise<number>;
+}
+
+const yieldToEventLoop = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+export function createPlayerSessionsRepository(db: Db): PlayerSessionsRepository {
+  return {
+    async open({ name, joinedAt }) {
+      const result = await db
+        .insert(playerSessions)
+        .values({ name, joinedAt, leftAt: null })
+        .onConflictDoNothing();
+      return result.changes > 0;
+    },
+
+    close({ name, leftAt }) {
+      // The driver is synchronous, so is the body of the transaction.
+      return new Promise((resolve) => {
+        resolve(
+          db.transaction((tx) => {
+            const open = tx
+              .select({ id: playerSessions.id })
+              .from(playerSessions)
+              .where(
+                and(
+                  eq(playerSessions.name, name),
+                  isNull(playerSessions.leftAt),
+                  lte(playerSessions.joinedAt, leftAt),
+                ),
+              )
+              .orderBy(desc(playerSessions.joinedAt))
+              .limit(1)
+              .get();
+            if (!open) return false;
+            tx.update(playerSessions).set({ leftAt }).where(eq(playerSessions.id, open.id)).run();
+            return true;
+          }),
+        );
+      });
+    },
+
+    async purgeBefore(cutoff, batchSize = PURGE_BATCH_SIZE) {
+      let deleted = 0;
+      for (;;) {
+        const rows = await db
+          .select({ id: playerSessions.id })
+          .from(playerSessions)
+          .where(lt(playerSessions.joinedAt, cutoff))
+          .orderBy(asc(playerSessions.id))
+          .limit(batchSize);
+        if (rows.length === 0) return deleted;
+        await db.delete(playerSessions).where(
+          inArray(
+            playerSessions.id,
+            rows.map((row) => row.id),
+          ),
+        );
+        deleted += rows.length;
+        if (rows.length < batchSize) return deleted;
+        // The next batch waits for the other work of the process.
+        await yieldToEventLoop();
+      }
+    },
+  };
+}
