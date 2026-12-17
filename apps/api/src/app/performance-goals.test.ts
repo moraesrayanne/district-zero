@@ -16,6 +16,7 @@ import { createApp } from './composition-root';
 // 0.5 s of each for the screen. The ceilings are not raised to quiet a flaky run: find the cause.
 const STATE_BUDGET_MS = 4_500;
 const WRITE_BUDGET_MS = 1_500;
+const SANDBOX_VARS_FIXTURE = new URL('../../test/fixtures/lua/sandbox-vars.lua', import.meta.url);
 const INI_FIXTURE = new URL('../../test/fixtures/ini/district.ini', import.meta.url);
 
 let dataDir: string;
@@ -101,6 +102,7 @@ async function startApp(): Promise<RunningApp> {
   for (const folder of Object.values(folders)) mkdirSync(folder);
   const iniPath = path.join(folders.server ?? '', 'district.ini');
   cpSync(INI_FIXTURE, iniPath);
+  cpSync(SANDBOX_VARS_FIXTURE, path.join(folders.server ?? '', 'district_SandboxVars.lua'));
   cpSync(WORKSHOP_FIXTURES, folders.workshop ?? '', { recursive: true });
   const result = loadConfig({
     NODE_ENV: 'test',

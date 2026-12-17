@@ -1,7 +1,6 @@
 // The game files the dashboard may read and write, by logical name. No path ever comes from a
-// request: the adapter (platform/files) turns the name into the file of the server. The F2 adds
-// `sandboxVars`.
-export const CONFIG_FILE_NAMES = ['serverIni'] as const;
+// request: the adapter (platform/files) turns the name into the file of the server.
+export const CONFIG_FILE_NAMES = ['serverIni', 'sandboxVars'] as const;
 export type ConfigFileName = (typeof CONFIG_FILE_NAMES)[number];
 
 // What the changes ask of the users module: only its service (ADR-0002).
@@ -32,7 +31,7 @@ export interface FileCopy {
 // Reads and writes the files of the game (ADR-0004: nothing else touches them). The errors are
 // AppError: WRITES_BLOCKED, FILE_CHANGED, FILE_WRITE_FAILED and INI_UNREADABLE.
 export interface ServerFiles {
-  // INI_UNREADABLE when the file is missing, is not a regular file or is not valid UTF-8.
+  // INI_UNREADABLE (for any of the files) when the file is missing, is not a regular file or is not valid UTF-8.
   readConfigFile(name: ConfigFileName): Promise<ConfigFileContent>;
   // A copy of the file as it is now, without writing the file (the restart cycle, architecture
   // §7.4). `reason` only goes to the log.
