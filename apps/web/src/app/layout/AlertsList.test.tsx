@@ -9,7 +9,6 @@ import { setViewportWidth } from '@/test/match-media';
 import {
   alertsState,
   changesState,
-  delay,
   http,
   HttpResponse,
   makePendingChange,
@@ -88,18 +87,29 @@ const send = (queryClient: ReturnType<typeof createTestQueryClient>, alerts: Ale
     handleServerEvent({ type: 'alerts', data: { alerts } }, queryClient);
   });
 
-// Marks the failure as seen and waits until the button shows "Marcando…", so the test pushes the
-// event only after the click was handled; the slow answer keeps the request pending until then.
-async function markFailureAsSeen(user: ReturnType<typeof userEvent.setup>) {
+// Holds the answer of the mark until the test lets it go: a timer would let the answer arrive
+// before a slow machine got to look at the "Marcando…" state.
+function holdAckAnswers() {
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   server.use(
     http.post('/api/alerts/:id/ack', async ({ params }) => {
-      await delay(60);
+      await gate;
       const id = decodeURIComponent(String(params.id));
       alertsState.acks().push(id);
       alertsState.set(alertsState.alerts().filter((alert) => alert.id !== id));
       return new HttpResponse(null, { status: 204 });
     }),
   );
+  return release;
+}
+
+// Marks the failure as seen and waits until the button shows "Marcando…", so the test pushes the
+// event only after the click was handled; the held answer keeps the request pending until then.
+async function markFailureAsSeen(user: ReturnType<typeof userEvent.setup>) {
+  holdAckAnswers();
   await user.click(await screen.findByRole('button', { name: 'Marcar como visto' }));
   return screen.findByRole('button', { name: 'Marcando…' });
 }
@@ -154,13 +164,7 @@ describe('the failure of the backup', () => {
 
   it('marks it as seen: loading, then it goes away with the event, and the mark is sent', async () => {
     const user = userEvent.setup();
-    server.use(
-      http.post('/api/alerts/:id/ack', async ({ params }) => {
-        await delay(60);
-        alertsState.acks().push(decodeURIComponent(String(params.id)));
-        return new HttpResponse(null, { status: 204 });
-      }),
-    );
+    const release = holdAckAnswers();
     const { queryClient } = await open([FAILED]);
 
     await user.click(await screen.findByRole('button', { name: 'Marcar como visto' }));
@@ -171,6 +175,7 @@ describe('the failure of the backup', () => {
     );
     expect(screen.getByRole('alert')).toBeInTheDocument();
     send(queryClient, []);
+    release();
     await waitFor(() => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });

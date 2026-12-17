@@ -9,6 +9,7 @@ import { activityHandlers } from './activity';
 import { healthHandlers } from './health';
 import { metricsHandlers } from './metrics';
 import { modsHandlers } from './mods';
+import { playersHistoryHandlers } from './players-history';
 import { serverHandlers } from './server';
 import { worldHandlers } from './world';
 
@@ -20,6 +21,7 @@ export const defaultHandlers = [
   ...healthHandlers,
   ...serverHandlers,
   ...metricsHandlers,
+  ...playersHistoryHandlers,
   ...activityHandlers,
   ...changesHandlers,
   ...alertsHandlers,

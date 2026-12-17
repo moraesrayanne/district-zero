@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
 import { InfoCircleIcon } from '@/shared/ui/icons';
@@ -137,6 +138,12 @@ export function PlayersCard({ snapshot, layout, footer }: PlayersCardProps) {
           {hint && <p className="mt-0.5 text-[12.5px] leading-normal text-text-muted">{hint}</p>}
         </>
       )}
+      <Link
+        to="/players/history"
+        className="mt-3.5 inline-block text-[12.5px] font-medium text-text-muted underline underline-offset-2 hover:text-text"
+      >
+        Ver histórico
+      </Link>
     </section>
   );
 }

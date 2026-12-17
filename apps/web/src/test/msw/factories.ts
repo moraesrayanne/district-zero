@@ -8,6 +8,8 @@ import {
   MetricsHistoryResponse,
   OnlinePlayers,
   PendingChange,
+  PlayerHistoryPage,
+  PlayerSession,
   PowerOperationResponse,
   ServerState,
   SessionInfo,
@@ -206,6 +208,29 @@ export function makeActivityPage(
   nextCursor: string | null = null,
 ) {
   return ActivityPage.parse({ items, nextCursor });
+}
+
+// A visit of a player who is online now (no leave); the name and the time are invented.
+export const makePlayerSession = defineFactory(
+  PlayerSession,
+  () =>
+    ({
+      name: 'Jogador1',
+      joinedAt: new Date().toISOString(),
+      leftAt: null,
+    }) as const,
+);
+
+export function makePlayerHistoryPage(
+  items: z.input<typeof PlayerSession>[] = [],
+  nextCursor: string | null = null,
+) {
+  return PlayerHistoryPage.parse({
+    items,
+    nextCursor,
+    serverNow: new Date().toISOString(),
+    retentionDays: 90,
+  });
 }
 
 let nextChangeId = 1;
