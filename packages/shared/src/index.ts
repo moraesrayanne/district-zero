@@ -10,6 +10,7 @@ export * from './api/metrics';
 export * from './api/mods';
 export * from './api/players';
 export * from './api/server';
+export * from './api/server-log';
 export * from './api/world';
 export * from './csrf';
 export * from './domain/activity';

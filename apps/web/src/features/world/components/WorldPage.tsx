@@ -3,6 +3,7 @@ import { useLocation } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 
 import { AlertArea } from '@/app/layout/AlertArea';
+import { useSessionUser } from '@/features/auth';
 import { ERROR_MESSAGES, isApiError } from '@/shared/api/errors';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { Button } from '@/shared/ui/primitives/button';
@@ -10,6 +11,7 @@ import { Skeleton } from '@/shared/ui/primitives/skeleton';
 import { toast } from '@/shared/ui/primitives/sonner';
 import { PageTitle } from '@/shared/ui/PageTitle';
 import { SearchField } from '@/shared/ui/SearchField';
+import { authorName } from '@/shared/utils/author';
 import { cn } from '@/shared/utils/cn';
 
 import { useSaveWorld, useWorldCatalog } from '../hooks/useWorld';
@@ -17,6 +19,7 @@ import {
   applyEdit,
   describeEdits,
   isChanged,
+  conflictOf,
   isLinkedEdit,
   isNumeric,
   matchesQuery,
@@ -37,6 +40,8 @@ import { SettingRow } from './SettingRow';
 const WHEN = 'valem na próxima vez que o jogo ligar';
 const SAVED_TEXT = 'As mudanças valem na próxima vez que o jogo ligar.';
 // The server was on: the change is kept as pending and the Painel lists it.
+const CONFLICT_TEXT =
+  'Outra pessoa alterou opções que você também mudou. Decida cada conflito marcado e salve de novo. Nada foi gravado.';
 const PENDING_TEXT = `${SAVED_TEXT} Ficam nas pendências do Painel até o servidor desligar ou reiniciar.`;
 
 // The two causes the API names when the files cannot be read are told as they are; any other
@@ -86,9 +91,13 @@ export function WorldPage() {
   const [query, setQuery] = useState('');
   const [onlyChanged, setOnlyChanged] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
-  // Values of other administrators the person chose to keep, and conflicts already decided.
-  const [accepted, setAccepted] = useState<Record<string, string>>({});
-  const [decided, setDecided] = useState<ReadonlySet<string>>(new Set());
+  // The decisions about the change of someone else on an option the person edited: keep theirs
+  // (the edit is dropped and their value shows) or use mine (the key goes in `replace`).
+  const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
+  const [replacing, setReplacing] = useState<ReadonlySet<string>>(new Set());
+  const [announcement, setAnnouncement] = useState('');
+  const [announced, setAnnounced] = useState('');
+  const me = useSessionUser()?.id ?? null;
   // What the server refused: by option (a value that does not fit) or as a whole (a reason that is
   // not about one option). The edits stay in both cases.
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
@@ -107,13 +116,41 @@ export function WorldPage() {
   const subtitle = catalog
     ? `${plural(optionCount, 'opção', 'opções')} em ${plural(catalog.categories.length, 'categoria', 'categorias')} · ${WHEN}`
     : `Opções do jogo · ${WHEN}`;
-  const saved = (setting: WorldSetting): SettingValue => accepted[setting.key] ?? setting.value;
+  // Who this person is comes from the session, never from comparing names. The server stays the
+  // authority: a refusal with CHANGE_CONFLICT reads the options again and the same rule applies.
+  const saved = (setting: WorldSetting): SettingValue =>
+    kept.has(setting.key) && setting.pending ? setting.pending.value : setting.value;
   const valueOf = (setting: WorldSetting): SettingValue => edits[setting.key] ?? saved(setting);
-  const conflicts = new Map<string, WorldConflict>(
-    (catalog?.conflicts ?? [])
-      .filter((conflict) => !decided.has(conflict.key))
-      .map((conflict) => [conflict.key, conflict]),
+  const contested = new Map<string, WorldConflict>(
+    settings.flatMap((setting) => {
+      const conflict = conflictOf(setting, edits, me);
+      return conflict ? [[setting.key, conflict] as const] : [];
+    }),
   );
+  const conflicts = new Map([...contested].filter(([key]) => !replacing.has(key)));
+  const replacingMap = new Map([...contested].filter(([key]) => replacing.has(key)));
+
+  // The live text: said when someone else's change appears on an option the person edited, or
+  // goes away. What the person decides on their own is not news.
+  const contestedKeys = [...contested.keys()].join('|');
+  if (announced !== contestedKeys) {
+    const before = new Set(announced === '' ? [] : announced.split('|'));
+    const added = [...contested.values()].filter(({ key }) => !before.has(key));
+    const gone = [...before].filter((key) => {
+      const pending = settings.find((setting) => setting.key === key)?.pending;
+      return !pending || (pending.author.kind === 'user' && pending.author.id === me);
+    });
+    setAnnounced(contestedKeys);
+    if (added.length > 0) {
+      setAnnouncement(
+        added
+          .map((c) => `${authorName(c.author)} alterou ${c.name} enquanto você revisava.`)
+          .join(' '),
+      );
+    } else if (gone.length > 0) {
+      setAnnouncement('Um conflito deixou de existir: a outra mudança saiu das pendências.');
+    }
+  }
 
   const diff = describeEdits(settings, saved, edits);
   const changedCount = settings.filter((setting) => isChanged(setting, valueOf(setting))).length;
@@ -174,29 +211,39 @@ export function WorldPage() {
     return true;
   };
 
-  const keepTheirs = ({ key, value }: WorldConflict) => {
+  const keepTheirs = ({ key }: WorldConflict) => {
+    const driven = settings.find((setting) => setting.key === key)?.drives?.key;
     setEdits((current) => {
       const next = { ...current };
       delete next[key];
+      if (driven) delete next[driven];
       return next;
     });
-    setAccepted((current) => ({ ...current, [key]: value }));
-    setDecided((current) => new Set(current).add(key));
+    setKept((current) => new Set(current).add(key));
   };
   const useMine = ({ key }: WorldConflict) => {
-    setDecided((current) => new Set(current).add(key));
+    setReplacing((current) => new Set(current).add(key));
   };
+  const decideAgain = ({ key }: WorldConflict) => {
+    setReplacing((current) => new Set([...current].filter((other) => other !== key)));
+  };
+
+  // Only the keys that still have a change of someone else waiting go in `replace`.
+  const replaceKeys = () =>
+    [...replacing].filter((key) => replacingMap.has(key) && edits[key] !== undefined);
 
   const saveEdits = () => {
     const count = diff.length;
     if (save.isPending) return;
     save.mutate(
-      { settings, edits },
+      { settings, edits, replace: replaceKeys() },
       {
         onSuccess: ({ result }) => {
           setEdits({});
           setServerErrors({});
           setSaveError(undefined);
+          setKept(new Set());
+          setReplacing(new Set());
           setReviewOpen(false);
           toast.success(plural(count, 'opção salva', 'opções salvas'), {
             description: result === 'pending' ? PENDING_TEXT : SAVED_TEXT,
@@ -205,6 +252,10 @@ export function WorldPage() {
         onError: (error) => {
           if (isApiError(error) && error.code === 'SETTING_VALUE_INVALID') {
             if (showProblems(error.details)) return;
+          }
+          if (isApiError(error) && error.code === 'CHANGE_CONFLICT') {
+            setSaveError(CONFLICT_TEXT);
+            return;
           }
           setSaveError(isApiError(error) ? error.message : ERROR_MESSAGES.INTERNAL_ERROR);
         },
@@ -392,6 +443,8 @@ export function WorldPage() {
               onClick={() => {
                 setEdits({});
                 setServerErrors({});
+                setKept(new Set());
+                setReplacing(new Set());
                 setReviewOpen(false);
               }}
             >
@@ -402,6 +455,7 @@ export function WorldPage() {
               onClick={() => {
                 if (hasInvalid) return;
                 setSaveError(undefined);
+                setAnnouncement('');
                 setReviewOpen(true);
               }}
             >
@@ -426,6 +480,12 @@ export function WorldPage() {
         onOpenChange={setReviewOpen}
         diff={diff}
         conflicts={conflicts}
+        replacing={replacingMap}
+        progress={{
+          done: replacingMap.size,
+          total: contested.size,
+        }}
+        announcement={announcement}
         saving={save.isPending}
         error={saveError}
         onCloseAutoFocus={(event) => {
@@ -437,6 +497,7 @@ export function WorldPage() {
         }}
         onKeepTheirs={keepTheirs}
         onUseMine={useMine}
+        onDecideAgain={decideAgain}
         onSave={() => {
           if (diff.some(({ key }) => conflicts.has(key))) return;
           saveEdits();
