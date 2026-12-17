@@ -159,9 +159,10 @@ jobs:
           } >> "$GITHUB_ENV"
       - run: docker compose -f deploy/compose.yaml config --quiet
       # With nothing but the .env.example: it has to list every variable the compose file asks for.
-      - name: Check the compose file (socket, ports, hardening and game folders)
+      - name: Check the compose file (socket, ports, hardening and game folders) and the backup history functions
         run: |
           node --test deploy/check-compose.test.mjs
+          node --test deploy/backup/history.test.mjs
           env -i PATH="$PATH" HOME="$HOME" docker compose --env-file deploy/.env.example -f deploy/compose.yaml config --format json | node deploy/check-compose.mjs
       - name: Build the web image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
