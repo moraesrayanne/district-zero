@@ -68,9 +68,14 @@ export interface ChangesRepository {
   // pending -> applying, with the keys the application will change and the operation that does it
   // (a restart of the API finds it there). False if it is not pending.
   markApplying(setId: number, appliedKeys: AppliedKey[], operationId: number): Promise<boolean>;
-  // applying -> pending, when the application did not happen or has to be redone. False if it was
-  // not applying.
-  reopen(setId: number): Promise<boolean>;
+  // Saves the keys of an application that is being redone (a first attempt wrote one file and not
+  // the other): applying -> applying, with the keys merged by the caller. False if it was not
+  // applying.
+  updateApplying(setId: number, appliedKeys: AppliedKey[], operationId: number): Promise<boolean>;
+  // applying -> pending, when the application did not happen or has to be redone. `keep` are the
+  // keys that were written already: they stay saved, so the next attempt keeps their `previous`.
+  // False if it was not applying.
+  reopen(setId: number, keep?: readonly AppliedKey[]): Promise<boolean>;
   // applying -> applied, and its pending changes with it. False if it was not applying.
   markApplied(setId: number, operationId: number): Promise<boolean>;
   // Discards the ones that are still pending in a set that is still pending; returns how many.
@@ -243,10 +248,23 @@ export function createChangesRepository(
       return rows.length > 0;
     },
 
-    async reopen(setId) {
+    async updateApplying(setId, appliedKeys, operationId) {
       const rows = await db
         .update(changeSets)
-        .set({ status: 'pending', appliedKeys: null, operationId: null })
+        .set({ appliedKeys, operationId })
+        .where(and(eq(changeSets.id, setId), eq(changeSets.status, 'applying')))
+        .returning({ id: changeSets.id });
+      return rows.length > 0;
+    },
+
+    async reopen(setId, keep = []) {
+      const rows = await db
+        .update(changeSets)
+        .set({
+          status: 'pending',
+          appliedKeys: keep.length === 0 ? null : [...keep],
+          operationId: null,
+        })
         .where(and(eq(changeSets.id, setId), eq(changeSets.status, 'applying')))
         .returning({ id: changeSets.id });
       return rows.length > 0;

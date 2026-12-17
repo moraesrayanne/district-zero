@@ -29,8 +29,10 @@ import {
   type OperationOutcome,
 } from '../server';
 import { createChangesHooks } from './hooks';
-import { type ServerFiles } from './ports';
+import { type ConfigFileName, type ServerFiles } from './ports';
 import { createChangesRepository } from './repository';
+import { readLuaSample } from '../../test-support/lua-samples';
+import { validateChanges } from '../world';
 import { createChangesService, type ChangesService } from './service';
 
 const START = new Date('2026-12-09T12:00:00.000Z');
@@ -44,6 +46,7 @@ const INI = [
   'Map=Muldraugh, KY',
   '',
 ].join('\n');
+const SANDBOX = readLuaSample('sandbox-vars.lua');
 const WITH_B = INI.replace('Mods=base', 'Mods=base;modB').replace(
   'WorkshopItems=100',
   'WorkshopItems=100;200',
@@ -94,6 +97,9 @@ function createRig(options: RigOptions = {}) {
   const iniPath = path.join(serverDir, 'district.ini');
   writeFileSync(iniPath, INI);
   const copiesDir = path.join(dataDir, 'file-copies', 'serverIni');
+  const sandboxPath = path.join(serverDir, 'district_SandboxVars.lua');
+  writeFileSync(sandboxPath, SANDBOX);
+  const sandboxCopiesDir = path.join(dataDir, 'file-copies', 'sandboxVars');
 
   const captured = createCapturedLogger({ env: 'test', logLevel: 'debug' });
   const events = new EventBus();
@@ -134,6 +140,10 @@ function createRig(options: RigOptions = {}) {
     logger: captured.logger,
   });
   const beforeReplace: { run?: () => void } = {};
+  // What a test does to one file just before it is replaced, and the writes that must fail.
+  const beforeReplaceFile: Partial<Record<ConfigFileName, () => void>> = {};
+  const failWrite: { name?: ConfigFileName } = {};
+  const written: ConfigFileName[] = [];
   const files: ServerFiles = {
     readConfigFile: (name) => realFiles.readConfigFile(name),
     snapshot: (name, reason) => {
@@ -145,7 +155,16 @@ function createRig(options: RigOptions = {}) {
       const run = beforeReplace.run;
       beforeReplace.run = undefined;
       run?.();
-      return realFiles.replaceConfigFile(name, change);
+      const forFile = beforeReplaceFile[name];
+      beforeReplaceFile[name] = undefined;
+      forFile?.();
+      if (failWrite.name === name) {
+        failWrite.name = undefined;
+        throw new AppError('FILE_WRITE_FAILED', 'The file could not be written');
+      }
+      const result = await realFiles.replaceConfigFile(name, change);
+      written.push(name);
+      return result;
     },
   };
 
@@ -188,6 +207,7 @@ function createRig(options: RigOptions = {}) {
     activity,
     events,
     logger: captured.logger,
+    validateSandbox: validateChanges,
   });
   const executor: Executor = createExecutor({
     controller,
@@ -247,6 +267,18 @@ function createRig(options: RigOptions = {}) {
     recorded,
     published,
     beforeReplace,
+    beforeReplaceFile,
+    failWrite,
+    written,
+    sandboxText: () => readFileSync(sandboxPath, 'utf8'),
+    writeSandbox: (text: string) => writeFileSync(sandboxPath, text),
+    sandboxCopies: () => {
+      try {
+        return readdirSync(sandboxCopiesDir).length;
+      } catch {
+        return 0;
+      }
+    },
     advance,
     advanceUntil,
     outcomeOf,
@@ -605,6 +637,292 @@ describe('applyPending', () => {
   });
 });
 
+const sandbox = (
+  key: string,
+  value: SandboxSetIntent['value'],
+  expectedPrevious: SandboxSetIntent['value'],
+): SandboxSetIntent => ({
+  type: 'sandbox.set',
+  key,
+  value,
+  expectedPrevious,
+  name: `Opção ${key}`,
+  valueText: String(value),
+  previousText: String(expectedPrevious),
+});
+
+const OPERATION = { operationId: 1, kind: 'write', requestedBy: ANA } as const;
+
+function changedLines(before: string, after: string): string[] {
+  const a = before.split('\n');
+  const b = after.split('\n');
+  expect(b).toHaveLength(a.length);
+  return a.flatMap((line, index) =>
+    line === b[index] ? [] : [`${line.trim()} -> ${b[index]?.trim()}`],
+  );
+}
+
+const appliedKeys = async (rig: Rig) =>
+  (await rig.repository.listAppliedSets(null)).flatMap((set) => set.appliedKeys);
+
+describe('applyPending with the options of the world', () => {
+  it('changes only that value of the SandboxVars.lua, with a copy, and keeps the literals', async () => {
+    const rig = createRig();
+    // The district.ini is not even read when nothing in the group is about it.
+    rig.writeIni('');
+    await rig.repository.addChange(sandbox('Zombies', 2, 4), BIA.id);
+    await rig.repository.addChange(sandbox('HoursForCorpseRemoval', 72, 216), BIA.id);
+
+    const result = await rig.changes.applyPending(OPERATION);
+
+    expect(changedLines(SANDBOX, rig.sandboxText())).toEqual([
+      'Zombies = 4, -> Zombies = 2,',
+      'HoursForCorpseRemoval = 216.0, -> HoursForCorpseRemoval = 72.0,',
+    ]);
+    expect(rig.sandboxCopies()).toBe(1);
+    expect(rig.written).toEqual(['sandboxVars']);
+    expect(result.copyCreatedAt).toBeInstanceOf(Date);
+    expect(await appliedKeys(rig)).toEqual([
+      { file: 'sandboxVars', key: 'Zombies', previous: '4', applied: '2' },
+      { file: 'sandboxVars', key: 'HoursForCorpseRemoval', previous: '216.0', applied: '72.0' },
+    ]);
+    expect(await rig.repository.getOpenSet()).toBeNull();
+  });
+
+  it('writes the district.ini first and then the SandboxVars.lua, one copy of each', async () => {
+    const rig = createRig();
+    await rig.repository.addChange(installB(), BIA.id);
+    await rig.repository.addChange(sandbox('ZombieMigrate', false, true), BIA.id);
+
+    await rig.changes.applyPending(OPERATION);
+
+    expect(rig.written).toEqual(['serverIni', 'sandboxVars']);
+    expect(rig.iniText()).toBe(WITH_B);
+    expect(rig.sandboxText()).toBe(
+      SANDBOX.replace('ZombieMigrate = true', 'ZombieMigrate = false'),
+    );
+    expect(rig.copies()).toBe(1);
+    expect(rig.sandboxCopies()).toBe(1);
+  });
+
+  it('says in the Atividade which options changed, with short texts', async () => {
+    const rig = createRig();
+    const long = 'x'.repeat(100);
+    await rig.repository.addChange(
+      { ...sandbox('Zombies', 2, 4), name: long, valueText: long, previousText: long },
+      BIA.id,
+    );
+
+    await rig.changes.applyPending(OPERATION);
+
+    const [entry] = activityOf(rig, 'changes.applied');
+    expect(entry?.details).toMatchObject({
+      keys: [],
+      mods: [],
+      settings: [
+        { key: 'Zombies', name: 'x'.repeat(40), before: 'x'.repeat(40), after: 'x'.repeat(40) },
+      ],
+    });
+  });
+
+  it('keeps the newest of two changes of the same key', async () => {
+    const rig = createRig();
+    await rig.repository.addChange(sandbox('Zombies', 2, 4), BIA.id);
+    await rig.repository.addChange(sandbox('Zombies', 5, 4), ANA.id);
+
+    await rig.changes.applyPending(OPERATION);
+
+    expect(rig.sandboxText()).toBe(SANDBOX.replace('Zombies = 4,', 'Zombies = 5,'));
+  });
+
+  it('writes nothing, not even a copy, when the value is the one the file already has', async () => {
+    const rig = createRig();
+    await rig.repository.addChange(sandbox('Zombies', 4, 4), BIA.id);
+
+    const result = await rig.changes.applyPending(OPERATION);
+
+    expect(rig.written).toEqual([]);
+    expect(rig.sandboxCopies()).toBe(0);
+    expect(result.copyCreatedAt).toBeUndefined();
+    expect(await rig.repository.getOpenSet()).toBeNull();
+  });
+
+  it('applies a value that changed outside the panel, and tells the Atividade', async () => {
+    const rig = createRig();
+    await rig.repository.addChange(sandbox('Zombies', 2, 3), BIA.id);
+
+    await rig.changes.applyPending(OPERATION);
+
+    expect(rig.sandboxText()).toBe(SANDBOX.replace('Zombies = 4,', 'Zombies = 2,'));
+    expect(activityOf(rig, 'changes.outside_edit')).toEqual([
+      expect.objectContaining({ details: { operationId: 1, keys: ['Zombies'] } }),
+    ]);
+  });
+
+  it('does not tell it when only the way of writing the number is different', async () => {
+    const rig = createRig();
+    await rig.repository.addChange(sandbox('HoursForCorpseRemoval', 72, 216), BIA.id);
+    await rig.repository.addChange(sandbox('FoodLootNew', 1.5, 0.8), BIA.id);
+
+    await rig.changes.applyPending(OPERATION);
+
+    expect(activityOf(rig, 'changes.outside_edit')).toEqual([]);
+  });
+
+  it.each([
+    [
+      'a value above the limit of the file now',
+      sandbox('ZombieConfig.PopulationPeakDay', 999, 28),
+      'max',
+    ],
+    ['an option that is gone', sandbox('Gone', 1, 1), 'unknown'],
+    ['a value of another type', sandbox('Zombies', 'two', 4), 'type'],
+  ])('refuses %s, writes nothing and keeps the group pending', async (_name, intent, reason) => {
+    const rig = createRig();
+    await rig.repository.addChange(installB(), BIA.id);
+    await rig.repository.addChange(intent, BIA.id);
+
+    const error = await failure(rig.changes.applyPending(OPERATION));
+
+    expect(error.code).toBe('PENDING_CHANGES_INVALID');
+    expect(error.details).toEqual({ problems: [{ key: intent.key, reason }] });
+    expect(rig.written).toEqual([]);
+    expect(rig.iniText()).toBe(INI);
+    expect((await rig.repository.getOpenSet())?.status).toBe('pending');
+  });
+
+  it('says the file is invalid, without values, when the SandboxVars.lua cannot be read safely', async () => {
+    const rig = createRig();
+    rig.writeSandbox('SandboxVars = {\n    Password = "senha-senha-senha" .. "x",\n}\n');
+    await rig.repository.addChange(sandbox('Zombies', 2, 4), BIA.id);
+
+    const error = await failure(rig.changes.applyPending(OPERATION));
+
+    expect(error.code).toBe('SANDBOX_VARS_INVALID');
+    expect(JSON.stringify([error.message, error.details])).not.toContain('senha-senha-senha');
+    expect(rig.written).toEqual([]);
+  });
+
+  it('writes neither file with the container running', async () => {
+    const rig = createRig();
+    await rig.start();
+    await rig.repository.addChange(installB(), BIA.id);
+    await rig.repository.addChange(sandbox('Zombies', 2, 4), BIA.id);
+    await rig.simulator.start();
+
+    const error = await failure(rig.changes.applyPending(OPERATION));
+
+    expect(error.code).toBe('SERVER_NOT_STOPPED');
+    expect(rig.written).toEqual([]);
+    expect(rig.sandboxText()).toBe(SANDBOX);
+    expect(rig.iniText()).toBe(INI);
+  });
+
+  it('reads again and writes when the district.ini changed after it was read', async () => {
+    const rig = createRig();
+    await rig.repository.addChange(installB(), BIA.id);
+    await rig.repository.addChange(sandbox('Zombies', 2, 4), BIA.id);
+    rig.beforeReplaceFile.serverIni = () => rig.writeIni(`${INI}# edited by the game\n`);
+
+    await rig.changes.applyPending(OPERATION);
+
+    expect(rig.iniText()).toContain('# edited by the game');
+    expect(rig.iniText()).toContain('Mods=base;modB');
+    expect(rig.sandboxText()).toContain('Zombies = 2,');
+    expect(rig.written).toEqual(['serverIni', 'sandboxVars']);
+  });
+
+  it('reads again and writes when the SandboxVars.lua changed after it was read', async () => {
+    const rig = createRig();
+    await rig.repository.addChange(installB(), BIA.id);
+    await rig.repository.addChange(sandbox('Zombies', 2, 4), BIA.id);
+    rig.beforeReplaceFile.sandboxVars = () =>
+      rig.writeSandbox(SANDBOX.replace('ZombieMigrate = true', 'ZombieMigrate = false'));
+
+    await rig.changes.applyPending(OPERATION);
+
+    expect(rig.sandboxText()).toContain('ZombieMigrate = false');
+    expect(rig.sandboxText()).toContain('Zombies = 2,');
+    // The district.ini was written once, in the first attempt.
+    expect(rig.written).toEqual(['serverIni', 'sandboxVars']);
+    expect(rig.iniText()).toBe(WITH_B);
+    const keys = await appliedKeys(rig);
+    expect(keys.find((key) => key.key === 'Mods')).toMatchObject({ previous: 'base' });
+    expect(keys.find((key) => key.key === 'Zombies')).toMatchObject({
+      previous: '4',
+      applied: '2',
+    });
+  });
+
+  it('fails with FILE_CHANGED when a file changes again on the second attempt too', async () => {
+    const rig = createRig();
+    await rig.repository.addChange(sandbox('Zombies', 2, 4), BIA.id);
+    let count = 0;
+    const touch = () => {
+      count += 1;
+      rig.writeSandbox(`${rig.sandboxText()}-- edit ${count}\n`);
+      rig.beforeReplaceFile.sandboxVars = count < 2 ? touch : undefined;
+    };
+    rig.beforeReplaceFile.sandboxVars = touch;
+
+    const error = await failure(rig.changes.applyPending(OPERATION));
+
+    expect(error.code).toBe('FILE_CHANGED');
+    expect(rig.written).toEqual([]);
+    expect((await rig.repository.getOpenSet())?.status).toBe('pending');
+  });
+});
+
+describe('a write that stops between the two files', () => {
+  it('keeps the first file written and the group applying, and the next attempt finishes it', async () => {
+    const rig = createRig();
+    await rig.repository.addChange(installB(), BIA.id);
+    await rig.repository.addChange(sandbox('Zombies', 2, 4), BIA.id);
+    rig.failWrite.name = 'sandboxVars';
+
+    const error = await failure(rig.changes.applyPending(OPERATION));
+
+    expect(error.code).toBe('FILE_WRITE_FAILED');
+    expect(rig.iniText()).toBe(WITH_B);
+    expect(rig.sandboxText()).toBe(SANDBOX);
+    const open = await rig.repository.getOpenSet();
+    expect(open?.status).toBe('applying');
+    expect(open?.appliedKeys?.map((key) => `${key.file}:${key.key}`)).toEqual([
+      'serverIni:Mods',
+      'serverIni:WorkshopItems',
+      'sandboxVars:Zombies',
+    ]);
+
+    await rig.changes.applyPending({ ...OPERATION, operationId: 2 });
+
+    expect(rig.sandboxText()).toBe(SANDBOX.replace('Zombies = 4,', 'Zombies = 2,'));
+    expect(rig.written).toEqual(['serverIni', 'sandboxVars']);
+    expect(await rig.repository.getOpenSet()).toBeNull();
+    // The undo still has the value of before the first attempt.
+    expect(await appliedKeys(rig)).toEqual([
+      { file: 'serverIni', key: 'Mods', previous: 'base', applied: 'base;modB' },
+      { file: 'serverIni', key: 'WorkshopItems', previous: '100', applied: '100;200' },
+      { file: 'sandboxVars', key: 'Zombies', previous: '4', applied: '2' },
+    ]);
+  });
+
+  it('goes back to pending when the first file is the one that fails: nothing was written', async () => {
+    const rig = createRig();
+    await rig.repository.addChange(installB(), BIA.id);
+    await rig.repository.addChange(sandbox('Zombies', 2, 4), BIA.id);
+    rig.failWrite.name = 'serverIni';
+
+    const error = await failure(rig.changes.applyPending(OPERATION));
+
+    expect(error.code).toBe('FILE_WRITE_FAILED');
+    expect(rig.written).toEqual([]);
+    expect(await rig.repository.getOpenSet()).toMatchObject({
+      status: 'pending',
+      appliedKeys: null,
+    });
+  });
+});
+
 describe('resume', () => {
   const keys = [
     { file: 'serverIni', key: 'Mods', previous: 'base', applied: 'base;modB' },
@@ -642,6 +960,85 @@ describe('resume', () => {
     expect(await rig.repository.getOpenSet()).toMatchObject({ id: setId, status: 'pending' });
     expect(await rig.repository.listPending()).toHaveLength(1);
     expect(rig.published.at(-1)).toEqual({ type: 'changes', data: { pendingCount: 1 } });
+  });
+
+  const sandboxKey = {
+    file: 'sandboxVars',
+    key: 'Zombies',
+    previous: '4',
+    applied: '2',
+  } as const;
+
+  async function leaveApplyingBoth(rig: Rig) {
+    await rig.repository.addChange(installB(), BIA.id);
+    const { setId } = await rig.repository.addChange(sandbox('Zombies', 2, 4), BIA.id);
+    await rig.repository.markApplying(setId, [keys[0], sandboxKey], 7);
+    return setId;
+  }
+
+  it('closes the set when both files already have what was going to be written', async () => {
+    const rig = createRig();
+    rig.writeIni(WITH_B);
+    rig.writeSandbox(SANDBOX.replace('Zombies = 4,', 'Zombies = 2,'));
+    await leaveApplyingBoth(rig);
+
+    await rig.changes.resume();
+
+    expect(await rig.repository.getOpenSet()).toBeNull();
+  });
+
+  it('takes the set back to pending, keeping nothing, when neither file was written', async () => {
+    const rig = createRig();
+    const setId = await leaveApplyingBoth(rig);
+
+    await rig.changes.resume();
+
+    expect(await rig.repository.getOpenSet()).toMatchObject({
+      id: setId,
+      status: 'pending',
+      appliedKeys: null,
+    });
+  });
+
+  it('keeps the keys of the file that was written when only the first one was', async () => {
+    const rig = createRig();
+    rig.writeIni(WITH_B);
+    await leaveApplyingBoth(rig);
+
+    await rig.changes.resume();
+
+    expect(await rig.repository.getOpenSet()).toMatchObject({
+      status: 'pending',
+      appliedKeys: [keys[0]],
+    });
+
+    // The next attempt writes the other file and keeps the value of before.
+    await rig.changes.applyPending(OPERATION);
+    expect(rig.written).toEqual(['sandboxVars']);
+    expect(await appliedKeys(rig)).toEqual([
+      keys[0],
+      expect.objectContaining({ file: 'sandboxVars', key: 'Zombies', previous: '4', applied: '2' }),
+    ]);
+  });
+
+  it('counts a number written another way as the same value', async () => {
+    const rig = createRig();
+    rig.writeSandbox(
+      SANDBOX.replace('HoursForCorpseRemoval = 216.0,', 'HoursForCorpseRemoval = 72,'),
+    );
+    const { setId } = await rig.repository.addChange(
+      sandbox('HoursForCorpseRemoval', 72, 216),
+      BIA.id,
+    );
+    await rig.repository.markApplying(
+      setId,
+      [{ file: 'sandboxVars', key: 'HoursForCorpseRemoval', previous: '216.0', applied: '72.0' }],
+      7,
+    );
+
+    await rig.changes.resume();
+
+    expect(await rig.repository.getOpenSet()).toBeNull();
   });
 
   it('does nothing when there is no set being applied', async () => {

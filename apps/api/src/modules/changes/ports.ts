@@ -1,3 +1,5 @@
+import { type SandboxValue } from '@dz/shared';
+import { type LuaEntry } from '../../core/lua';
 // The game files the dashboard may read and write, by logical name. No path ever comes from a
 // request: the adapter (platform/files) turns the name into the file of the server.
 export const CONFIG_FILE_NAMES = ['serverIni', 'sandboxVars'] as const;
@@ -20,6 +22,13 @@ export interface ConfigFileContent {
   // Of the bytes of the file.
   sha256: string;
 }
+
+// Checks the values of a `sandbox.set` against the file as it is now (the world module's
+// validateChanges: it is handed in, so the two modules do not import each other).
+export type SandboxValidator = (
+  requested: readonly { key: string; value: SandboxValue }[],
+  entries: readonly LuaEntry[],
+) => { key: string; reason: string }[];
 
 export interface FileCopy {
   // Short id of the copy; it is part of the name of the copy and orders the copies by time.
