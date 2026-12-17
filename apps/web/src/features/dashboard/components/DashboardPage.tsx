@@ -8,7 +8,6 @@ import { ShellFooter } from '@/app/layout/ShellFooter';
 import { useIsMobile } from '@/shared/hooks/useIsMobile';
 import { useConnectionStatus } from '@/shared/hooks/useServerEvents';
 import { markPanelReady } from '@/shared/utils/performance';
-import { AutoShutdownCard } from '@/shared/ui/AutoShutdownCard';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import type { MetricId } from '@/shared/ui/metrics';
@@ -19,8 +18,9 @@ import { PowerControls } from '@/shared/ui/PowerControls';
 import type { BlockedReason } from '@/shared/ui/power';
 import { authorName } from '@/shared/utils/author';
 
-import { formatPlayTime, isLive } from '../format';
+import { formatPlayTime } from '../format';
 import { DASHBOARD_MOCK } from '../config';
+import { AutoShutdownSection } from '../auto-shutdown/AutoShutdownSection';
 import {
   useDashboardActions,
   useDashboardSnapshot,
@@ -175,7 +175,6 @@ export function DashboardPage() {
   const blocked = blockedOf(snapshot, !DASHBOARD_MOCK && connection === 'offline');
   const blockedReason = blocked?.reason;
   const blockedMessage = blocked?.message;
-  const live = isLive(status);
   const clock = new Date(snapshot.now);
   const busy = actions.start.isPending || actions.stop.isPending || actions.restart.isPending;
 
@@ -263,17 +262,7 @@ export function DashboardPage() {
   }));
 
   const autoShutdown = (
-    <AutoShutdownCard
-      layout={isMobile ? 'line' : 'card'}
-      enabled={snapshot.autoShutdown.enabled}
-      minutes={snapshot.autoShutdown.minutes}
-      remainingMin={status === 'on' ? (snapshot.autoShutdown.remainingMin ?? undefined) : undefined}
-      countdownStartedAt={snapshot.autoShutdown.countdownStartedAt ?? undefined}
-      playersOnline={live ? players.length : 0}
-      unavailable={!DASHBOARD_MOCK}
-      onEnabledChange={(enabled) => actions.setAutoShutdown.mutate({ enabled })}
-      onMinutesChange={(minutes) => actions.setAutoShutdown.mutate({ minutes })}
-    />
+    <AutoShutdownSection layout={isMobile ? 'line' : 'card'} snapshot={snapshot} />
   );
 
   const dialogs = (

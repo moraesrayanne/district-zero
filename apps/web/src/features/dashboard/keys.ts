@@ -15,3 +15,7 @@ export const metricsKeys = {
   current: () => [...metricsKeys.all, 'current'] as const,
   history: (range: MetricsRange) => [...metricsKeys.all, 'history', range] as const,
 };
+
+export const autoShutdownKeys = {
+  state: () => ['auto-shutdown'] as const,
+};

@@ -8,6 +8,7 @@ import { installEventSource } from './event-source';
 import { installMatchMedia } from './match-media';
 import { accountState } from './msw/handlers/account';
 import { alertsState } from './msw/handlers/alerts';
+import { autoShutdownState } from './msw/handlers/auto-shutdown';
 import { authState } from './msw/handlers/auth';
 import { changesState } from './msw/handlers/changes';
 import { modsState } from './msw/handlers/mods';
@@ -70,6 +71,7 @@ afterEach(() => {
   accountState.reset();
   changesState.reset();
   alertsState.reset();
+  autoShutdownState.reset();
   modsState.reset();
   assertNoUnhandledRequests();
 });

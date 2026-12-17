@@ -1,5 +1,6 @@
 import type { DashboardRepository } from './repository';
 import { serverApi } from './api';
+import { autoShutdownApi } from './auto-shutdown/api';
 import { snapshotFromApi } from './from-api';
 
 function notYet(what: string): Promise<never> {
@@ -29,6 +30,8 @@ export function createApiRepository(): DashboardRepository {
     },
     discardPending: () => notYet('Discarding a pending change'),
     discardAllPending: () => notYet('Discarding the pending changes'),
-    setAutoShutdown: () => notYet('The automatic shutdown'),
+    async setAutoShutdown(change) {
+      await autoShutdownApi.update(change);
+    },
   };
 }

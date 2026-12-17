@@ -7,6 +7,7 @@ export const DashboardPage = lazy(() =>
 );
 export { usePendingCount } from './hooks/useDashboard';
 export { DASHBOARD_MOCK } from './config';
+export { applyAutoShutdown } from './auto-shutdown/cache';
 
 // The stream handlers load the code that maps the state when the first event arrives, so the first
 // load of every route does not carry it.

@@ -1,6 +1,7 @@
 import { accountHandlers } from './account';
 import { alertsHandlers } from './alerts';
 import { authHandlers } from './auth';
+import { autoShutdownHandlers } from './auto-shutdown';
 import { changesHandlers } from './changes';
 import { eventsHandlers } from './events';
 import { activityHandlers } from './activity';
@@ -20,6 +21,7 @@ export const defaultHandlers = [
   ...activityHandlers,
   ...changesHandlers,
   ...alertsHandlers,
+  ...autoShutdownHandlers,
   ...modsHandlers,
   ...eventsHandlers,
 ];

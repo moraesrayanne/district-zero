@@ -1,13 +1,18 @@
+import {
+  AUTO_SHUTDOWN_MAX_MINUTES as MAX_MINUTES,
+  AUTO_SHUTDOWN_MIN_MINUTES as MIN_MINUTES,
+  AUTO_SHUTDOWN_STEP_MINUTES as STEP_MINUTES,
+  type AutoShutdownSuspendReason,
+} from '@dz/shared';
 import { useId, useState } from 'react';
 
+import { ERROR_MESSAGES } from '@/shared/api/errors';
 import { formatTime } from '@/shared/utils/datetime';
 import { cn } from '@/shared/utils/cn';
 
+import { AUTO_SHUTDOWN_REASON_TEXT } from './auto-shutdown-reasons';
 import { ClockIcon, ErrorMarkIcon } from './icons';
 import { Switch } from './primitives/switch';
-
-const MIN_MINUTES = 5;
-const MAX_MINUTES = 240;
 
 type AutoShutdownLayout = 'card' | 'line';
 
@@ -19,24 +24,34 @@ interface AutoShutdownCardProps {
   // When the running countdown began (ISO).
   countdownStartedAt?: string;
   playersOnline: number;
-  // The feature is not connected to the server yet: no times, no controls, only the notice.
+  // Set while the function is on but doubts stop the countdown ("Em espera"): the reason is the
+  // text of the card. It wins over the countdown and over the players.
+  suspendedReason?: AutoShutdownSuspendReason;
+  // The situation could not be read: no times, no controls, only the notice.
   unavailable?: boolean;
+  // The server refused the last value typed: the message shows in the field until the next change.
+  minutesError?: string;
   onEnabledChange?: (enabled: boolean) => void;
-  // Called only with a valid value (a whole number from 5 to 240).
+  // Called only with a valid value (a multiple of 5 from 10 to 240).
   onMinutesChange?: (minutes: number) => void;
   // card is the box of the computer; line is the one-line summary of the phone.
   layout?: AutoShutdownLayout;
   className?: string;
 }
 
-type Phase = 'off' | 'paused' | 'counting' | 'idle';
+type Phase = 'off' | 'suspended' | 'paused' | 'counting' | 'idle';
 
 function phaseOf({
   enabled,
   playersOnline,
   remainingMin,
-}: Pick<AutoShutdownCardProps, 'enabled' | 'playersOnline' | 'remainingMin'>): Phase {
+  suspendedReason,
+}: Pick<
+  AutoShutdownCardProps,
+  'enabled' | 'playersOnline' | 'remainingMin' | 'suspendedReason'
+>): Phase {
   if (!enabled) return 'off';
+  if (suspendedReason !== undefined) return 'suspended';
   if (playersOnline > 0) return 'paused';
   return remainingMin === undefined ? 'idle' : 'counting';
 }
@@ -45,12 +60,17 @@ function playersText(count: number): string {
   return `${count} ${count > 1 ? 'jogadores' : 'jogador'}`;
 }
 
-// The states of the Specs: desativado, ativo, contando, pausado.
+// The states of the Specs: desativado, ativo, contando, pausado, em espera.
 function describe(props: AutoShutdownCardProps): { title: string; sub: string } {
-  const { minutes, remainingMin, playersOnline, countdownStartedAt } = props;
+  const { minutes, remainingMin, playersOnline, countdownStartedAt, suspendedReason } = props;
   switch (phaseOf(props)) {
     case 'off':
       return { title: 'Desativado', sub: 'O servidor fica ligado até alguém desligar.' };
+    case 'suspended':
+      return {
+        title: 'Em espera',
+        sub: AUTO_SHUTDOWN_REASON_TEXT[suspendedReason ?? 'players_unknown'].sub,
+      };
     case 'paused':
       return {
         title: `Pausado: ${playersText(playersOnline)} online`,
@@ -67,10 +87,12 @@ function describe(props: AutoShutdownCardProps): { title: string; sub: string } 
 }
 
 function linePhrase(props: AutoShutdownCardProps): string {
-  const { minutes, remainingMin, playersOnline } = props;
+  const { minutes, remainingMin, playersOnline, suspendedReason } = props;
   switch (phaseOf(props)) {
     case 'off':
       return 'Desligamento automático desativado';
+    case 'suspended':
+      return `Desligamento automático em espera: ${AUTO_SHUTDOWN_REASON_TEXT[suspendedReason ?? 'players_unknown'].line}`;
     case 'paused':
       return `Desligamento automático pausado: ${playersText(playersOnline)} online`;
     case 'counting':
@@ -80,22 +102,27 @@ function linePhrase(props: AutoShutdownCardProps): string {
   }
 }
 
-const UNAVAILABLE_TITLE = 'Ainda não ativo';
+const UNAVAILABLE_TITLE = 'Sem informação';
 const UNAVAILABLE_SUB =
-  'O servidor não desliga sozinho por enquanto: ele só desliga quando alguém o desliga.';
+  'Não foi possível ler a situação do desligamento automático. Recarregue a página em instantes.';
 
 function isValidMinutes(text: string): boolean {
   if (!/^\d+$/.test(text.trim())) return false;
   const value = Number(text);
-  return value >= MIN_MINUTES && value <= MAX_MINUTES;
+  return value >= MIN_MINUTES && value <= MAX_MINUTES && value % STEP_MINUTES === 0;
 }
 
 // `minutes` is null when there is no value to show: the field is empty, with a dash.
 function MinutesField({
   minutes,
   disabled,
+  error,
   onMinutesChange,
-}: Pick<AutoShutdownCardProps, 'onMinutesChange'> & { minutes: number | null; disabled: boolean }) {
+}: Pick<AutoShutdownCardProps, 'onMinutesChange'> & {
+  minutes: number | null;
+  disabled: boolean;
+  error?: string;
+}) {
   const messageId = useId();
   const [text, setText] = useState(minutes === null ? '' : String(minutes));
   const [synced, setSynced] = useState<number | null>(minutes);
@@ -107,6 +134,8 @@ function MinutesField({
   }
 
   const invalid = !disabled && !isValidMinutes(text);
+  // The message of the contract, the same for a value refused here and one refused by the server.
+  const message = invalid ? ERROR_MESSAGES.AUTO_SHUTDOWN_INVALID : disabled ? undefined : error;
 
   return (
     <>
@@ -115,18 +144,19 @@ function MinutesField({
         <span
           className={cn(
             'flex overflow-hidden rounded-sm border bg-surface-1',
-            invalid ? 'border-danger' : 'border-border-strong',
+            message ? 'border-danger' : 'border-border-strong',
           )}
         >
           <input
             type="number"
             min={MIN_MINUTES}
             max={MAX_MINUTES}
+            step={STEP_MINUTES}
             value={text}
             placeholder="—"
             disabled={disabled}
-            aria-invalid={invalid || undefined}
-            aria-describedby={invalid ? messageId : undefined}
+            aria-invalid={message ? true : undefined}
+            aria-describedby={message ? messageId : undefined}
             onChange={(event) => {
               setText(event.target.value);
               if (!isValidMinutes(event.target.value)) return;
@@ -142,14 +172,14 @@ function MinutesField({
         </span>
         sem jogadores
       </label>
-      {invalid && (
+      {message && (
         <span
           id={messageId}
           role="status"
           className="flex items-center gap-1.5 text-xs font-medium text-state-fault-fg"
         >
           <ErrorMarkIcon size={12} />
-          Use um valor entre {MIN_MINUTES} e {MAX_MINUTES} minutos.
+          {message}
         </span>
       )}
     </>
@@ -162,6 +192,7 @@ function AutoShutdownCard({
   layout = 'card',
   className,
   unavailable = false,
+  minutesError,
   onEnabledChange,
   onMinutesChange,
   ...state
@@ -175,7 +206,7 @@ function AutoShutdownCard({
         data-slot="auto-shutdown"
       >
         <ClockIcon />
-        Desligamento automático: ainda não ativo
+        Desligamento automático: sem informação
       </div>
     ) : (
       <section
@@ -213,14 +244,19 @@ function AutoShutdownCard({
         className={cn('flex items-center gap-2 text-[13px] text-text-soft', className)}
         data-slot="auto-shutdown"
       >
-        <ClockIcon />
+        {state.enabled && state.suspendedReason !== undefined ? (
+          <ErrorMarkIcon size={14} />
+        ) : (
+          <ClockIcon />
+        )}
         {linePhrase({ ...state, onEnabledChange, onMinutesChange })}
       </div>
     );
   }
 
   const { title, sub } = describe({ ...state, onEnabledChange, onMinutesChange });
-  const counting = phaseOf(state) === 'counting';
+  const phase = phaseOf(state);
+  const counting = phase === 'counting';
   const remainingShare = counting
     ? Math.min(100, Math.max(0, ((state.remainingMin ?? 0) / state.minutes) * 100))
     : 0;
@@ -247,7 +283,11 @@ function AutoShutdownCard({
         />
       </div>
       <div>
-        <p className="text-sm font-semibold">{title}</p>
+        {/* Read when the text changes: the countdown is renewed only when the minute changes. */}
+        <p role="status" className="flex items-center gap-1.5 text-sm font-semibold">
+          {phase === 'suspended' && <ErrorMarkIcon size={14} />}
+          {title}
+        </p>
         <p className="mt-0.5 text-[12.5px] leading-normal text-text-muted">{sub}</p>
       </div>
       {counting && (
@@ -258,6 +298,7 @@ function AutoShutdownCard({
       <MinutesField
         minutes={state.minutes}
         disabled={!state.enabled}
+        error={minutesError}
         onMinutesChange={onMinutesChange}
       />
     </section>
