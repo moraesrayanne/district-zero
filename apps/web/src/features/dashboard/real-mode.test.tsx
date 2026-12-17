@@ -356,7 +356,11 @@ describe('the Painel with the real server', () => {
     }
 
     const shortcuts = screen.getByRole('navigation', { name: 'Atalhos' });
-    expect(shortcuts).not.toHaveTextContent(/opções|há \d/);
+    expect(shortcuts).not.toHaveTextContent(/há \d/);
+    // The Mundo line is the file's own options, read from the server: never a made-up number.
+    expect(
+      await within(shortcuts).findByText(/^\d+ opções · \d+ alteradas? do padrão$/),
+    ).toBeInTheDocument();
 
     // No invented capacity next to the count of players.
     expect(screen.queryByText(/\/ 32/)).toBeNull();
