@@ -10,6 +10,9 @@ export interface PlayerSessionsRepository {
   // Closes the latest open visit of the name that started at or before `leftAt`. False when there
   // is none (a log cut in the middle, or a leave already applied): no orphan row is created.
   close(session: { name: string; leftAt: Date }): Promise<boolean>;
+  // Ends, at `at`, every visit that is still open and started before it: the game stopped or
+  // crashed without writing the leave. A visit that started at or after `at` is left alone. Says how many.
+  closeOpenBefore(at: Date): Promise<number>;
   // Deletes the visits that started before the cutoff, in small batches. Says how many.
   purgeBefore(cutoff: Date, batchSize?: number): Promise<number>;
 }
@@ -50,6 +53,14 @@ export function createPlayerSessionsRepository(db: Db): PlayerSessionsRepository
           }),
         );
       });
+    },
+
+    async closeOpenBefore(at) {
+      const result = await db
+        .update(playerSessions)
+        .set({ leftAt: at })
+        .where(and(isNull(playerSessions.leftAt), lt(playerSessions.joinedAt, at)));
+      return Number(result.changes);
     },
 
     async purgeBefore(cutoff, batchSize = PURGE_BATCH_SIZE) {
