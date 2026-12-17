@@ -33,6 +33,7 @@ district-zero/
 │
 ├── docs/                            PRD, arquitetura, ADRs, backlog (em pt-BR)
 │   ├── quality.md                   metas da §9: como medir (Lighthouse, navegadores, acessibilidade) e os resultados
+│   ├── releases/                    rascunho das notas e o checklist do PR de release de cada versão (`v1.0.0.md`)
 │   └── design/                      cópia do projeto de design (Specs, Design System e telas, *.dc.html)
 │
 ├── .github/
