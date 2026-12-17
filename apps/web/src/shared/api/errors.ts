@@ -24,6 +24,8 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   CONFLICT: 'Isso entra em conflito com o estado atual. Atualize a página e tente de novo.',
   LOG_STREAMS_LIMIT:
     'O log já está aberto em outras abas ou telas. Feche uma delas e tente de novo.',
+  BACKUP_TOO_SOON: 'Um backup foi pedido há pouco. Aguarde alguns minutos para pedir outro.',
+  BACKUP_ALREADY_REQUESTED: 'Já há um backup pedido, esperando para começar.',
   RATE_LIMITED: 'Muitas tentativas em pouco tempo. Aguarde um instante e tente de novo.',
   PAYLOAD_TOO_LARGE: 'O envio é grande demais.',
   UNSUPPORTED_MEDIA_TYPE: 'O formato do envio não é aceito.',

@@ -41,3 +41,11 @@ export const BackupsResponse = z.strictObject({
   historyAvailable: z.boolean(),
 });
 export type BackupsResponse = z.infer<typeof BackupsResponse>;
+
+// POST /api/backups ("Criar backup agora"): the request was left for the server to pick up. The
+// backup itself shows up in GET /api/backups once the script starts it.
+export const BackupRequestResponse = z.strictObject({
+  requestedAt: z.iso.datetime(),
+  state: z.enum(['requested']),
+});
+export type BackupRequestResponse = z.infer<typeof BackupRequestResponse>;
