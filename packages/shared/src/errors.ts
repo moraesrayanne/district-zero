@@ -56,6 +56,8 @@ export const ERROR_CODES = [
   'SETTING_VALUE_INVALID',
   'SANDBOX_VARS_INVALID',
   'LOG_STREAMS_LIMIT',
+  'BACKUP_TOO_SOON',
+  'BACKUP_ALREADY_REQUESTED',
 ] as const;
 
 export const ErrorCode = z.enum(ERROR_CODES);
