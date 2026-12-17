@@ -223,7 +223,7 @@ apps/web/src/
 │   ├── first-access.$step.tsx
 │   ├── index.tsx                   Painel (/)
 │   ├── mods.tsx · activity.tsx · account.tsx
-│   └── world.tsx · backups.tsx · log.tsx
+│   └── world.tsx · backups.tsx · log.tsx · players.history.tsx
 │
 ├── features/                       uma pasta por funcionalidade (espelha os módulos da API)
 │   ├── mods/                       (exemplo completo de uma feature)
@@ -244,6 +244,7 @@ apps/web/src/
 │   ├── alerts/                     banners do Painel
 │   ├── dashboard/                  o Painel; `auto-shutdown/` guarda a API, os hooks, o cache do evento e a conta da contagem do cartão (o cartão em si é `shared/ui/AutoShutdownCard`)
 │   ├── activity/                   ActivityItem, linha do tempo
+│   ├── players-history/            histórico de jogadores (BKP-04): a tela só do computador, a lista por dia e o hook; o link "Ver histórico" fica no cartão de jogadores do Painel
 │   ├── account/                    senha, 2FA, sessões
 │   └── world/                      CategoryNav, SettingRow, ReviewDialog, ModGroupHeader
 │

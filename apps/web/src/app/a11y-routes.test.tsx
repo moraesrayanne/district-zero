@@ -30,6 +30,7 @@ const ROUTES: RouteCase[] = [
   { route: '/activity', url: '/activity', session: SIGNED_IN },
   { route: '/backups', url: '/backups', session: SIGNED_IN },
   { route: '/log', url: '/log', session: SIGNED_IN },
+  { route: '/players/history', url: '/players/history', session: SIGNED_IN },
   { route: '/account', url: '/account', session: SIGNED_IN },
   { route: '/dev/ui', url: '/dev/ui', session: SIGNED_IN },
   { route: '/login', url: '/login', session: { state: 'anonymous' } },
