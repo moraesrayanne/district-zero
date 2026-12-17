@@ -118,6 +118,7 @@ correspondente nas tabelas das seções 2, 3 e 4, com data e versão.
 - [ ] Passada só com o teclado, zoom de 200% e 320 px (seção 4).
 - [ ] Leitor de tela no Windows (NVDA) e no iPhone (VoiceOver) (seção 4).
 - [ ] Telas Backups e Log: roteiro da seção 6, com o simulador e depois com o backup real.
+- [ ] Criar backup agora: roteiro da seção 6 (BKP-03), com o simulador e depois, na janela de validação (E15-07), com o backup real.
 
 Um resultado fora da meta vira uma issue de bug ligada à tela dona, e não uma mudança de meta.
 
@@ -141,6 +142,33 @@ arquivos sintéticos em `<pasta-run>` (os exemplos de `apps/api/test/fixtures/ba
    "O histórico completo começa depois da próxima execução do backup".
 4. Linha removida pela retenção (`removed: true`): "Removido pela retenção", sem tamanho.
 5. Não há botão de restaurar nem de excluir. No celular, a rota mostra o aviso de só computador.
+
+**Criar backup agora (BKP-03, ADR-0016)**
+
+Com o simulador (`yarn dev`), o pedido toca o próprio "backup": a API grava o `backup-result.json`
+como o script gravaria (em andamento e, uns 4 s depois, sucesso). Na VPS (depois da E15-02) o
+pedido é um arquivo `backup-request` em `<pasta-run>` que o envoltório consome.
+
+- a. Servidor desligado e intervalo cumprido: o botão "Criar backup agora" abre a confirmação
+  ("O backup leva alguns minutos e o servidor precisa estar desligado"); cancelar não pede nada;
+  confirmar mostra o aviso de pedido feito e a linha "Em andamento" com origem "Manual".
+- b. Ao terminar, a linha vira "Concluído" sozinha, e a Atividade tem "pediu um backup agora" e o
+  resultado, os dois com o nome de quem pediu.
+- c. Servidor ligado: o botão fica desativado e o texto diz "Desligue o servidor para criar um
+  backup." Ligue de novo e, com ele desligado, o botão volta em até 15 s.
+- d. Logo depois de um pedido: o botão fica desativado e diz a hora em que volta (intervalo de
+  1 hora). Na VPS, sem o envoltório instalado, o pedido fica "Aguardando o início do backup" e,
+  passados 10 minutos, vira "pediu um backup que o servidor não chegou a iniciar" na Atividade.
+- e. Com um pedido esperando, "Ligar" o servidor é recusado com a mensagem de backup em andamento.
+- f. Duas abas: pedir numa e ver o pedido pendente na outra (a lista é lida de novo sozinha).
+- g. Falha do backup pedido (troque o `backup-result.json` para `failure`): a faixa de falha da tela,
+  o alerta do Painel e a Atividade, com o autor do pedido.
+- h. Teclado e leitor de tela: o diálogo prende o foco e o devolve ao botão; o motivo da recusa é
+  lido junto com o botão.
+
+O teste de integração `apps/api/test/integration/backup-now-flow.test.ts` cobre o caminho (pedido,
+andamento, resultado, Atividade com o autor, falha, duas pessoas ao mesmo tempo e as recusas); este
+roteiro cobre o que só o navegador mostra.
 
 **Log (BKP-02)**
 
