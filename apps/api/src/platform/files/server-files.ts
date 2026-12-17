@@ -63,7 +63,10 @@ export function createServerFiles(options: ServerFilesOptions): ServerFilesAdapt
   const keepCopies = options.keepCopies ?? KEPT_COPIES;
 
   // Nothing else is written: the list is closed on purpose.
-  const fileNames: Record<ConfigFileName, string> = { serverIni: `${serverName}.ini` };
+  const fileNames: Record<ConfigFileName, string> = {
+    serverIni: `${serverName}.ini`,
+    sandboxVars: `${serverName}_SandboxVars.lua`,
+  };
   const pathOf = (name: ConfigFileName) => path.join(serverDir, fileNames[name]);
   const copiesOf = (name: ConfigFileName) => path.join(dataDir, COPIES_DIR, name);
 

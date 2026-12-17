@@ -11,7 +11,7 @@ import { AuthorAvatar } from './AuthorAvatar';
 // did what and, when there is one, the detail. Nothing here is HTML: the texts of the details are
 // plain text. Never an IP.
 export function ActivityItem({ item }: { item: TimelineItem }) {
-  const { text, detail, kind, failed } = describeActivity(item.action, item.details);
+  const { text, detail, kind, failed } = describeActivity(item.action, item.details, item.author);
 
   return (
     <li className="grid grid-cols-[52px_32px_1fr] items-start gap-3 border-b border-hover py-3">

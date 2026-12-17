@@ -1,0 +1,241 @@
+import { WORLD_CATEGORY_IDS } from '@dz/shared';
+import { describe, expect, it } from 'vitest';
+import { readSandboxVars } from '../../../core/lua';
+import { readLuaSample } from '../../../test-support/lua-samples';
+import {
+  ALLOWED_UNITS,
+  CATEGORIES,
+  COMMON_LISTS,
+  COMMON_LIST_NAMES,
+  ENTRIES_BY_CATEGORY,
+  FALLBACK_HELP,
+  catalog,
+  catalogEntryOf,
+  checkCatalog,
+  createCatalog,
+  fallbackFor,
+  labelsOf,
+  type CatalogEntry,
+  type IntegrityRule,
+} from './index';
+
+const good: CatalogEntry = {
+  key: 'ZombieConfig.PopulationMultiplier',
+  category: 'zombie-population',
+  name: 'Multiplicador de população',
+  help: 'Muda quantos zumbis existem no mundo, em relação ao normal.',
+  unit: '×',
+};
+
+const rulesOf = (entry: object, file = 'zombie-population'): IntegrityRule[] =>
+  checkCatalog({ [file]: [{ ...good, ...entry }] }).map((problem) => problem.rule);
+
+describe('the categories', () => {
+  it('are the 15 of the contract, in the order of the screen, each with a name', () => {
+    expect(CATEGORIES.map((category) => category.id)).toEqual([...WORLD_CATEGORY_IDS]);
+    expect(CATEGORIES).toHaveLength(15);
+    for (const category of CATEGORIES) expect(category.name.trim()).not.toBe('');
+  });
+
+  it('add up to the 330 options of the file', () => {
+    expect(CATEGORIES.reduce((sum, category) => sum + category.expectedCount, 0)).toBe(330);
+  });
+
+  it('have one file of entries each', () => {
+    expect(Object.keys(ENTRIES_BY_CATEGORY).sort()).toEqual([...WORLD_CATEGORY_IDS].sort());
+  });
+});
+
+describe('the integrity of the catalog', () => {
+  it('has no problem in the entries that exist', () => {
+    expect(checkCatalog(ENTRIES_BY_CATEGORY)).toEqual([]);
+  });
+
+  it('accepts a good entry, and one with a common list or its own labels', () => {
+    expect(rulesOf({})).toEqual([]);
+    expect(rulesOf({ unit: undefined, list: 'frequency' })).toEqual([]);
+    expect(rulesOf({ unit: undefined, labels: { 1: 'Um', 2: 'Dois' } })).toEqual([]);
+  });
+
+  it('refuses a repeated key, in the same file or in another', () => {
+    const twice = checkCatalog({ 'zombie-population': [good, good] });
+    expect(twice).toEqual([{ rule: 'DUPLICATE_KEY', key: good.key }]);
+    const other = { ...good, category: 'time' as const };
+    expect(
+      checkCatalog({ 'zombie-population': [good], time: [other] }).map((problem) => problem.rule),
+    ).toEqual(['DUPLICATE_KEY']);
+  });
+
+  it('refuses a key that is not a path of the file', () => {
+    expect(rulesOf({ key: 'Zombie Config' })).toEqual(['INVALID_KEY']);
+    expect(rulesOf({ key: 'A.B.C.D' })).toEqual(['INVALID_KEY']);
+  });
+
+  it('refuses a category that does not exist and an entry in the file of another category', () => {
+    expect(rulesOf({ category: 'nope' })).toContain('INVALID_CATEGORY');
+    expect(rulesOf({ category: 'time' })).toEqual(['WRONG_CATEGORY_FILE']);
+  });
+
+  it('refuses an empty name', () => {
+    expect(rulesOf({ name: '' })).toEqual(['EMPTY_NAME']);
+    expect(rulesOf({ name: '   ' })).toEqual(['EMPTY_NAME']);
+  });
+
+  it.each([
+    ['empty', ''],
+    ['without a final stop', 'Muda a população'],
+    ['with a line break', 'Muda a população.\nDe verdade.'],
+    ['with two sentences', 'Muda a população. Afeta tudo.'],
+    ['with a <', 'Vale se < 5 dias.'],
+    ['with an emoji', 'Muda a população. 🧟'],
+    ['with spaces around', ' Muda a população. '],
+  ])('refuses a help %s', (_name, help) => {
+    expect(rulesOf({ help })).toContain('INVALID_HELP');
+  });
+
+  it('accepts a help with a decimal point, a dash and a parenthesis in one sentence', () => {
+    expect(rulesOf({ help: 'Vale 0.5 por dia (ou mais) - em média.' })).toEqual([]);
+  });
+
+  it('refuses a unit that is not in the list', () => {
+    expect(rulesOf({ unit: 'metros' })).toEqual(['INVALID_UNIT']);
+    expect(ALLOWED_UNITS).toEqual(['zumbis', 'horas', 'dias', 'minutos', '×', '%']);
+    for (const unit of ALLOWED_UNITS) expect(rulesOf({ unit })).toEqual([]);
+  });
+
+  it('refuses a hint that is empty or has a line break', () => {
+    expect(rulesOf({ hint: '' })).toEqual(['INVALID_HINT']);
+    expect(rulesOf({ hint: 'a\nb' })).toEqual(['INVALID_HINT']);
+    expect(rulesOf({ hint: 'Separe por ponto e vírgula.' })).toEqual([]);
+  });
+
+  it('refuses labels that are not whole numbers, are empty or are mixed with a list', () => {
+    expect(rulesOf({ labels: { 1.5: 'Um e meio' } })).toEqual(['INVALID_LABELS']);
+    expect(rulesOf({ labels: { um: 'Um' } })).toEqual(['INVALID_LABELS']);
+    expect(rulesOf({ labels: { 1: ' ' } })).toEqual(['INVALID_LABELS']);
+    expect(rulesOf({ labels: {} })).toEqual(['INVALID_LABELS']);
+    expect(rulesOf({ labels: { 1: 'Um' }, list: 'frequency' })).toEqual(['LIST_AND_LABELS']);
+    expect(rulesOf({ list: 'nope' })).toEqual(['UNKNOWN_LIST']);
+  });
+
+  it('refuses the text that the Specs forbid, in any text of the entry', () => {
+    expect(rulesOf({ name: 'Aguardando reinício' })).toEqual(['FORBIDDEN_TEXT']);
+    expect(rulesOf({ help: 'Fica aguardando  reinicio.' })).toEqual(['FORBIDDEN_TEXT']);
+    expect(rulesOf({ hint: 'aguardando reinício' })).toEqual(['FORBIDDEN_TEXT']);
+    expect(rulesOf({ labels: { 1: 'Aguardando reinício' } })).toEqual(['FORBIDDEN_TEXT']);
+  });
+});
+
+describe('the lookup', () => {
+  it('finds an entry by the path of the key, and nothing for another', () => {
+    const entries = createCatalog([good]);
+    expect(entries.entryOf(good.key)).toBe(good);
+    expect(entries.entryOf('Zombies')).toBeUndefined();
+    expect(entries.entryOf('zombieconfig.populationmultiplier')).toBeUndefined();
+  });
+
+  it('keeps the first entry when a key is repeated', () => {
+    const second = { ...good, name: 'Outro' };
+    expect(createCatalog([good, second]).entryOf(good.key)).toBe(good);
+  });
+
+  it('uses the entries of the files for catalogEntryOf', () => {
+    expect(catalog.entries).toEqual(Object.values(ENTRIES_BY_CATEGORY).flat());
+    expect(catalogEntryOf('A.Key.That.Does.Not.Exist')).toBeUndefined();
+  });
+
+  it('gives the key as the name and a fixed help for an option without entry', () => {
+    expect(fallbackFor('Zombies')).toEqual({
+      name: 'Zombies',
+      help: 'Sem descrição em português ainda.',
+    });
+    expect(FALLBACK_HELP).toBe('Sem descrição em português ainda.');
+  });
+
+  it('gives the labels of the entry: its own, or the ones of its common list', () => {
+    expect(labelsOf({ ...good, labels: { 1: 'Um' } })).toEqual({ 1: 'Um' });
+    expect(labelsOf({ ...good, list: 'frequency' })).toBe(COMMON_LISTS.frequency);
+    expect(labelsOf(good)).toBeUndefined();
+  });
+});
+
+describe('the common lists', () => {
+  it('are numbered from 1 with a text for every number', () => {
+    for (const name of COMMON_LIST_NAMES) {
+      const numbers = Object.keys(COMMON_LISTS[name]).map(Number);
+      expect(numbers).toEqual(numbers.map((_, index) => index + 1));
+      for (const label of Object.values(COMMON_LISTS[name])) expect(label.trim()).not.toBe('');
+    }
+  });
+
+  it('follow the gender of the option: Nenhum and Nenhuma', () => {
+    expect(COMMON_LISTS.quantityMasculine[1]).toBe('Nenhum');
+    expect(COMMON_LISTS.quantityFeminine[1]).toBe('Nenhuma');
+    expect(Object.values(COMMON_LISTS.quantityMasculine)).toEqual([
+      'Nenhum',
+      'Muito baixo',
+      'Baixo',
+      'Normal',
+      'Alto',
+      'Muito alto',
+    ]);
+    expect(Object.values(COMMON_LISTS.quantityFeminine)).toEqual([
+      'Nenhuma',
+      'Muito baixa',
+      'Baixa',
+      'Normal',
+      'Alta',
+      'Muito alta',
+    ]);
+  });
+
+  it('write the frequency from Nunca to Sempre', () => {
+    expect(Object.values(COMMON_LISTS.frequency)).toEqual([
+      'Nunca',
+      'Extremamente rara',
+      'Rara',
+      'Às vezes',
+      'Frequente',
+      'Muito frequente',
+      'Sempre',
+    ]);
+  });
+});
+
+describe('the example file of the game', () => {
+  // The keys of the sample that are not of a mod and that no batch of texts describes yet. Each
+  // task that fills a category (E12-08 to E12-11) takes its keys out of this list.
+  const NOT_DESCRIBED_YET = [
+    'VERSION',
+    'Zombies',
+    'ZombieMigrate',
+    'StartYear',
+    'WaterShutModifier',
+    'FoodLootNew',
+    'RollsMultiplier',
+    'LootItemRemovalList',
+    'GeneratorSpawning',
+    'HoursForCorpseRemoval',
+    'DaysForRottenFoodRemoval',
+    'TrafficJam',
+    'AnimalMilkIncModifier',
+    'PlaceDirtAboveground',
+    'Basement.SpawnFrequency',
+    'ZombieLore.Speed',
+    'ZombieLore.DoorOpeningPercentage',
+    'ZombieConfig.PopulationMultiplier',
+    'ZombieConfig.PopulationPeakDay',
+    'ZombieConfig.ZombiesCountBeforeDelete',
+  ];
+  const MOD_TABLES = ['ExampleMod', 'ExampleLib'];
+
+  it('has an entry for every key that is not of a mod, except the ones still waiting a batch', () => {
+    const keys = readSandboxVars(readLuaSample('sandbox-vars.lua'))
+      .filter((entry) => !MOD_TABLES.includes(entry.table ?? ''))
+      .map((entry) => entry.path);
+
+    const missing = keys.filter((key) => catalogEntryOf(key) === undefined);
+
+    expect(missing).toEqual(NOT_DESCRIBED_YET);
+  });
+});

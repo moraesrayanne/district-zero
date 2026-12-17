@@ -63,7 +63,7 @@ describe('the Atividade screen', () => {
     await openActivity();
 
     const [first, second] = await findItems();
-    expect(first).toHaveTextContent('Sistema desligou o servidor');
+    expect(first).toHaveTextContent('Sistema desligou o servidor por inatividade');
     expect(first?.querySelector('[data-slot="author-avatar"]')).toHaveAttribute(
       'data-kind',
       'system',

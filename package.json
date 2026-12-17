@@ -19,6 +19,7 @@
     "dev": "yarn workspaces foreach --all --parallel --interlaced --jobs unlimited --include @dz/api --include @dz/web run dev",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "world:check": "yarn workspace @dz/api world:check",
     "test:caddy": "vitest run --config deploy/test/vitest.config.ts"
   },
   "packageManager": "yarn@4.19.0",

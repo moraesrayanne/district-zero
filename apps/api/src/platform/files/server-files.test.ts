@@ -377,6 +377,105 @@ describe('snapshot', () => {
   });
 });
 
+// The same guarantees for each file of the game: they share the folder, not the copies.
+describe.each([
+  ['serverIni', 'district.ini'],
+  ['sandboxVars', 'district_SandboxVars.lua'],
+] as const)('the %s file', (name, fileName) => {
+  const file = () => path.join(serverDir, fileName);
+  const own = () => path.join(dataDir, 'file-copies', name);
+  const LUA_ORIGINAL = 'SandboxVars = {\n    Zombies = 4,\n}\n';
+  const LUA_NEW = 'SandboxVars = {\n    Zombies = 3,\n}\n';
+  const before = name === 'sandboxVars' ? LUA_ORIGINAL : ORIGINAL;
+  const after = name === 'sandboxVars' ? LUA_NEW : NEW_TEXT;
+
+  beforeEach(() => {
+    writeFileSync(file(), before);
+  });
+
+  it('reads, replaces and reads again, keeping the old content in a copy of this file only', async () => {
+    chmodSync(file(), 0o640);
+    const modeBefore = statSync(file()).mode & 0o7777;
+    const { files } = build();
+
+    const content = await files.readConfigFile(name);
+    expect(content).toEqual({ text: before, sha256: sha(before) });
+
+    const result = await files.replaceConfigFile(name, {
+      expectedSha256: content.sha256,
+      text: after,
+    });
+
+    expect(result.sha256).toBe(sha(after));
+    expect((await files.readConfigFile(name)).text).toBe(after);
+    expect(statSync(file()).mode & 0o7777).toBe(modeBefore);
+    expect(readdirSync(serverDir).filter((entry) => entry.includes(TEMPORARY_PREFIX))).toEqual([]);
+    const kept = readdirSync(own());
+    expect(kept).toHaveLength(1);
+    expect(readFileSync(path.join(own(), kept[0] as string), 'utf8')).toBe(before);
+  });
+
+  it('says it changed, and touches nothing, when the file changed after it was read', async () => {
+    const { files } = build();
+    const { sha256 } = await files.readConfigFile(name);
+    writeFileSync(file(), 'changed by the game\n');
+
+    expect(
+      (await failure(files.replaceConfigFile(name, { expectedSha256: sha256, text: after }))).code,
+    ).toBe('FILE_CHANGED');
+    expect(readFileSync(file(), 'utf8')).toBe('changed by the game\n');
+    expect(() => readdirSync(own())).toThrow();
+  });
+
+  it('never creates the file: it is unreadable when missing', async () => {
+    const { files } = build();
+    const { sha256 } = await files.readConfigFile(name);
+    rmSync(file());
+
+    expect((await failure(files.readConfigFile(name))).code).toBe('INI_UNREADABLE');
+    expect((await failure(files.snapshot(name, 'restart'))).code).toBe('INI_UNREADABLE');
+    expect(
+      (await failure(files.replaceConfigFile(name, { expectedSha256: sha256, text: after }))).code,
+    ).toBe('FILE_CHANGED');
+    expect(readdirSync(serverDir)).not.toContain(fileName);
+  });
+
+  it('is blocked, in every operation, while the writes are blocked', async () => {
+    const { files } = build({ ok: false, failures: [{ dir: 'server', reason: 'NOT_WRITABLE' }] });
+
+    expect((await failure(files.snapshot(name, 'restart'))).code).toBe('WRITES_BLOCKED');
+    expect(
+      (await failure(files.replaceConfigFile(name, { expectedSha256: sha(before), text: after })))
+        .code,
+    ).toBe('WRITES_BLOCKED');
+    expect(readFileSync(file(), 'utf8')).toBe(before);
+  });
+
+  it('keeps the 20 most recent copies of this file and never touches the copies of the other', async () => {
+    const { files, clock } = build();
+    const other = name === 'serverIni' ? 'sandboxVars' : 'serverIni';
+    const otherFile =
+      name === 'serverIni'
+        ? path.join(serverDir, 'district_SandboxVars.lua')
+        : path.join(serverDir, 'district.ini');
+    writeFileSync(otherFile, 'other\n');
+    const otherCopy = await files.snapshot(other, 'restart');
+
+    let text = before;
+    for (let round = 0; round < 21; round += 1) {
+      const next = `${before}-- ${round}\n`;
+      await files.replaceConfigFile(name, { expectedSha256: sha(text), text: next });
+      text = next;
+      clock.advance(1000);
+    }
+
+    expect(readdirSync(own())).toHaveLength(KEPT_COPIES);
+    const others = readdirSync(path.join(dataDir, 'file-copies', other));
+    expect(others).toHaveLength(1);
+    expect(others[0]).toContain(otherCopy.copyId);
+  }, 30_000);
+});
+
 describe('removeStaleTemporaries', () => {
   it('deletes what an interrupted write left, and nothing else', async () => {
     writeFileSync(path.join(serverDir, `.district.ini${TEMPORARY_PREFIX}abc123`), 'half');
