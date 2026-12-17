@@ -12,7 +12,7 @@ import { LuaError, readSandboxVars, type LuaEntry } from '../../core/lua';
 import { type Logger } from '../../platform/logger';
 import { buildWorld } from './build';
 import { catalog, fallbackFor, labelsOf, type Catalog, type CatalogEntry } from './catalog';
-import { type WorldChanges, type WorldFiles, type WorldRules } from './ports';
+import { type InstalledMods, type WorldChanges, type WorldFiles, type WorldRules } from './ports';
 import { expandChanges, WORLD_RULES } from './rules';
 import { errorOf, validateChanges } from './validate';
 
@@ -37,7 +37,8 @@ export interface WorldService {
 export interface WorldServiceDeps {
   files: WorldFiles;
   changes: WorldChanges;
-  logger?: Pick<Logger, 'info'>;
+  logger?: Pick<Logger, 'info'> & Partial<Pick<Logger, 'warn'>>;
+  installedMods?: InstalledMods;
   rules?: WorldRules;
   catalog?: Catalog;
 }
@@ -71,10 +72,25 @@ function parse(text: string): LuaEntry[] {
   }
 }
 
+// Asked only when the catalog knows a mod; any failure leaves the groups of the file alone.
+async function installedOf(
+  source: InstalledMods | undefined,
+  logger: Partial<Pick<Logger, 'warn'>> | undefined,
+): Promise<ReadonlySet<string>> {
+  if (source === undefined) return new Set();
+  try {
+    return new Set(await source.workshopIds());
+  } catch (error) {
+    logger?.warn?.({ err: error }, 'installed mods unavailable for the Mundo screen');
+    return new Set();
+  }
+}
+
 export function createWorldService({
   files,
   changes,
   logger,
+  installedMods,
   rules = WORLD_RULES,
   catalog: described = catalog,
 }: WorldServiceDeps): WorldService {
@@ -83,7 +99,8 @@ export function createWorldService({
       const { text } = await files.readConfigFile('sandboxVars');
       const entries = parse(text);
       const overview = await changes.sandboxOverview();
-      return { categories: buildWorld(entries, described, overview, rules) };
+      const installed = await installedOf(installedMods, logger);
+      return { categories: buildWorld(entries, described, overview, rules, installed) };
     },
 
     async saveChanges({ actor, ip, request }) {
