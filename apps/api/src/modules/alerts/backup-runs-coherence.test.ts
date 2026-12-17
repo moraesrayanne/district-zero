@@ -37,6 +37,10 @@ async function listFor({ file, now, ...rest }: (typeof CASES)[number]) {
   const { runs } = await createBackupRunsService({
     history: { read: () => Promise.resolve({ kind: 'missing' }) },
     backup: { getStatus: () => Promise.resolve(status) },
+    requests: {
+      overview: () =>
+        Promise.resolve({ request: null, nextRequestAt: null, manualStartedAt: null }),
+    },
     clock: createFakeClock(date),
   }).list();
   const alert = computeAlerts({

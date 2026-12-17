@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createFakeClock } from '../../platform/clock';
 import { type HistoryRun } from './history-file';
 import { type HistoryRead } from './history-reader';
+import { type RequestOverview } from './request-service';
 import { createBackupRunsService } from './runs-service';
 import { type BackupStatus } from './status';
 
@@ -27,10 +28,18 @@ const historyRun = (day: number, overrides: Partial<HistoryRun> = {}): HistoryRu
   ...overrides,
 });
 
-function build(status: BackupStatus, history: HistoryRead, now = NOW) {
+const NO_REQUEST: RequestOverview = { request: null, nextRequestAt: null, manualStartedAt: null };
+
+function build(
+  status: BackupStatus,
+  history: HistoryRead,
+  now = NOW,
+  overview: RequestOverview = NO_REQUEST,
+) {
   return createBackupRunsService({
     history: { read: () => Promise.resolve(history) },
     backup: { getStatus: () => Promise.resolve(status) },
+    requests: { overview: () => Promise.resolve(overview) },
     clock: createFakeClock(now),
   });
 }
@@ -208,6 +217,44 @@ describe('createBackupRunsService', () => {
   it('answers an empty list, not an error, with no history and no result', async () => {
     const body = await build(idle, { kind: 'unreadable' }).list();
 
-    expect(body).toEqual({ runs: [], serverNow: NOW.toISOString(), historyAvailable: false });
+    expect(body).toEqual({
+      runs: [],
+      serverNow: NOW.toISOString(),
+      historyAvailable: false,
+      request: null,
+      nextRequestAt: null,
+    });
+  });
+
+  it('tells the request that waits and when the next one may be made', async () => {
+    const requestedAt = '2026-01-04T11:55:00.000Z';
+    const nextRequestAt = new Date('2026-01-04T12:55:00.000Z');
+    const body = await build(idle, { kind: 'unreadable' }, NOW, {
+      request: { requestedAt, expiresAt: '2026-01-04T12:05:00.000Z' },
+      nextRequestAt,
+      manualStartedAt: null,
+    }).list();
+
+    expect(body.request).toEqual({ requestedAt, expiresAt: '2026-01-04T12:05:00.000Z' });
+    expect(body.nextRequestAt).toBe(nextRequestAt.toISOString());
+  });
+
+  it('calls the run of the result file manual when the request led to it', async () => {
+    const startedAt = new Date('2026-01-04T11:58:00Z');
+    const running: BackupStatus = {
+      state: 'running',
+      reason: null,
+      lastRun: { startedAt, finishedAt: null, status: 'running', reason: null },
+      lastSuccessAt: null,
+      occurrenceKey: `run:${startedAt.toISOString()}`,
+    };
+    const manual = await build(running, { kind: 'unreadable' }, NOW, {
+      ...NO_REQUEST,
+      manualStartedAt: startedAt,
+    }).list();
+    const daily = await build(running, { kind: 'unreadable' }).list();
+
+    expect(manual.runs[0]?.origin).toBe('manual');
+    expect(daily.runs[0]?.origin).toBe('scheduled');
   });
 });

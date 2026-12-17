@@ -208,13 +208,7 @@ describe('the example file of the game', () => {
   // task that fills a category (E12-08 to E12-11) takes its keys out of this list.
   const NOT_DESCRIBED_YET = [
     'VERSION',
-    'FoodLootNew',
-    'RollsMultiplier',
-    'LootItemRemovalList',
-    'HoursForCorpseRemoval',
-    'DaysForRottenFoodRemoval',
     'TrafficJam',
-    'AnimalMilkIncModifier',
     'PlaceDirtAboveground',
     'Basement.SpawnFrequency',
   ];
@@ -312,5 +306,32 @@ describe('the first group of texts (E12-08)', () => {
       /muda sozinho quando você escolhe uma População de zumbis/,
     );
     expect(catalogEntryOf('Zombies')?.help).toMatch(/multiplicador de população/);
+  });
+});
+
+describe('the second group of texts (E12-09)', () => {
+  const COUNTS = { nature: 39, loot: 45 } as const;
+
+  it.each(Object.entries(COUNTS))(
+    'has all the options of %s, with no key repeated',
+    (id, total) => {
+      const entries = ENTRIES_BY_CATEGORY[id as keyof typeof COUNTS];
+
+      expect(entries).toHaveLength(total);
+      expect(new Set(entries.map((entry) => entry.key)).size).toBe(total);
+      expect(CATEGORIES.find((category) => category.id === id)?.expectedCount).toBe(total);
+    },
+  );
+
+  it('shares the speed list of the animals and uses the common frequency list', () => {
+    expect(catalogEntryOf('AnimalPregnancyTime')?.labels).toEqual(
+      catalogEntryOf('AnimalEggHatch')?.labels,
+    );
+    expect(catalogEntryOf('AnimalRanchChance')?.list).toBe('frequency');
+  });
+
+  it('writes the loot multipliers with the unit ×, and the removal lists with a hint', () => {
+    expect(catalogEntryOf('FoodLootNew')?.unit).toBe('×');
+    expect(catalogEntryOf('LootItemRemovalList')?.hint).toMatch(/vírgulas/);
   });
 });
