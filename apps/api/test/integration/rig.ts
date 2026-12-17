@@ -11,13 +11,33 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { type Author, type ChangeIntent } from '@dz/shared';
+import {
+  ActivityPage,
+  AutoShutdownResponse,
+  type AutoShutdownState,
+  type Author,
+  type ChangeIntent,
+} from '@dz/shared';
 import { expect } from 'vitest';
 import { buildApp } from '../../src/app/http';
 import { createSecurityFixture } from '../../src/app/test-support';
 import { createWriteGuard } from '../../src/core/write-guard';
 import { createFakePasswordConfirmation } from '../../src/modules/auth';
-import { createBackupLock } from '../../src/modules/backup';
+import { createActivity, createActivityRoutes, createTimeline } from '../../src/modules/activity';
+import {
+  createAutoShutdownRoutes,
+  createAutoShutdownScheduler,
+  createAutoShutdownSettings,
+  createSettingsRepository,
+  type AutoShutdownScheduler,
+  type AutoShutdownSettingsService,
+} from '../../src/modules/auto-shutdown';
+import {
+  createBackupLock,
+  createBackupRunsRepository,
+  createBackupService,
+  createResultReader,
+} from '../../src/modules/backup';
 import {
   createChangesHooks,
   createChangesRepository,
@@ -36,6 +56,7 @@ import {
   createExecutor,
   createObservationsRepository,
   createOperationsRepository,
+  createPlayersService,
   createServerRoutes,
   createStartFailureService,
   createSupervisor,
@@ -101,6 +122,47 @@ export function changedKeys(before: string, after: string): string[] {
 
 export interface RigOptions {
   scenario?: SimulatorScenario;
+  // The instant of the fake clock before anything is built (the sessions are made at it).
+  startAt?: Date;
+  // Adds the automatic shutdown, the real Activity and a players list the test controls.
+  autoShutdown?: boolean;
+}
+
+// The *_user.txt of the game as the test writes it: only new lines are handed over on each read.
+function createFakeUserLog(now: () => Date) {
+  const lines: string[] = [];
+  let offset = 0;
+  const control = { unreadable: false };
+  const stamp = () => {
+    const at = now();
+    const two = (value: number) => String(value).padStart(2, '0');
+    const date = `${two(at.getUTCDate())}-${two(at.getUTCMonth() + 1)}-${two(at.getUTCFullYear() % 100)}`;
+    const time = `${two(at.getUTCHours())}:${two(at.getUTCMinutes())}:${two(at.getUTCSeconds())}.000`;
+    return `[${date} ${time}]`;
+  };
+  const key = (name: string) =>
+    `7656119000000${[...name].reduce((sum, char) => sum + char.charCodeAt(0), 0)}`;
+  return {
+    control,
+    join: (name: string) =>
+      lines.push(`${stamp()} ${key(name)} "${name}" fully connected (1,2,0).`),
+    leave: (name: string) =>
+      lines.push(`${stamp()} ${key(name)} "${name}" disconnected player (1,2,0).`),
+    source: {
+      read() {
+        if (control.unreadable) return Promise.resolve({ kind: 'unreadable' as const });
+        const text = lines
+          .slice(offset)
+          .map((line) => `${line}\n`)
+          .join('');
+        offset = lines.length;
+        return Promise.resolve({ kind: 'read' as const, restarted: false, text, more: false });
+      },
+      forget() {
+        offset = 0;
+      },
+    },
+  };
 }
 
 const rigs: { writes: { running: boolean }[] }[] = [];
@@ -119,6 +181,7 @@ export function finishRigs() {
 export async function createRig(options: RigOptions = {}) {
   const fixture = createSecurityFixture();
   const clock = fixture.clock;
+  if (options.startAt) clock.set(options.startAt);
   const database = fixture.database;
   const userIds = { ana: fixture.addUser('ana'), bea: fixture.addUser('bea') };
   const cookies = {
@@ -163,18 +226,27 @@ export async function createRig(options: RigOptions = {}) {
   const captured = createCapturedLogger({ env: 'test', logLevel: 'debug' });
   const events = new EventBus();
   const recorded: { actor: unknown; action: string; details?: Record<string, unknown> }[] = [];
+  // With the automatic shutdown the records also go to the real Activity, read back by HTTP.
+  const realActivity = options.autoShutdown
+    ? createActivity(database.db, { clock, events, logger: captured.logger })
+    : null;
   const activity = {
     record: (input: { actor: unknown; action: string; details?: Record<string, unknown> }) => {
       recorded.push(input);
-      return Promise.resolve();
+      return realActivity ? realActivity.record(input as never) : Promise.resolve();
     },
   };
   const writeGuard = createWriteGuard({ ok: true });
   const calls: string[] = [];
   const writes: { running: boolean }[] = [];
 
+  // The controller that does not answer (the supervisor sees "Sem comunicação" after a few polls).
+  const unreachable = { value: false };
   const controller = {
-    getState: () => simulator.getState(),
+    getState: () =>
+      unreachable.value
+        ? Promise.reject(new Error('controller unreachable'))
+        : simulator.getState(),
     start: () => {
       calls.push('controller.start');
       return simulator.start();
@@ -297,15 +369,89 @@ export async function createRig(options: RigOptions = {}) {
     },
   });
   const passwordConfirmation = createFakePasswordConfirmation(PASSWORD);
+
+  // The automatic shutdown, built the way the composition root does, over the same pieces. The
+  // timers are replaced by calls the test makes.
+  const noRepeat = () => () => undefined;
+  const userLog = createFakeUserLog(() => clock.now());
+  const playersService = createPlayersService({
+    source: userLog.source,
+    run: { current: () => supervisor.gameRun() },
+    clock,
+    events,
+    logger: captured.logger,
+    repeat: noRepeat,
+  });
+  const backupService = createBackupService({
+    reader: createResultReader({ runDir, logger: captured.logger }),
+    lock: backupLock,
+    repository: createBackupRunsRepository(database.db),
+    activity,
+    clock,
+    logger: captured.logger,
+    repeat: noRepeat,
+  });
+  const autoShutdownState: {
+    settings: AutoShutdownSettingsService;
+    scheduler: AutoShutdownScheduler;
+  } | null = options.autoShutdown ? buildAutoShutdown() : null;
+  function buildAutoShutdown() {
+    const settings = createAutoShutdownSettings({
+      repository: createSettingsRepository(database.db),
+      events,
+      activity,
+      clock,
+      logger: captured.logger,
+    });
+    const scheduler = createAutoShutdownScheduler({
+      settings,
+      server: supervisor,
+      players: playersService,
+      executor,
+      backupLock,
+      backup: backupService,
+      writeGuard,
+      activity,
+      events,
+      clock,
+      logger: captured.logger,
+      repeat: noRepeat,
+    });
+    return { settings, scheduler };
+  }
+  const timeline = createTimeline(database.db, {
+    users: {
+      usernamesOf: (ids) => Promise.resolve(new Map(ids.map((id) => [id, names.get(id) ?? '']))),
+    },
+    logger: captured.logger,
+  });
   const app = buildApp({
     routes: [
+      ...(autoShutdownState
+        ? [
+            createActivityRoutes({ timeline }),
+            createAutoShutdownRoutes({
+              // Looked up on each call: the test replaces the service to restart the API.
+              autoShutdown: {
+                state: () => autoShutdownState.settings.state(),
+                update: (actor, patch, ip) => autoShutdownState.settings.update(actor, patch, ip),
+              },
+            }),
+          ]
+        : []),
       createServerRoutes({
         supervisor,
         executor,
-        players: {
-          refresh: () =>
-            Promise.resolve({ certainty: 'known', players: [], at: clock.now().toISOString() }),
-        } as never,
+        players: autoShutdownState
+          ? playersService
+          : ({
+              refresh: () =>
+                Promise.resolve({
+                  certainty: 'known',
+                  players: [],
+                  at: clock.now().toISOString(),
+                }),
+            } as never),
         startFailure: createStartFailureService({
           supervisor,
           failures: operationsRepository,
@@ -320,6 +466,8 @@ export async function createRig(options: RigOptions = {}) {
 
   cleanups.push(() => {
     void app.close();
+    autoShutdownState?.scheduler.stop();
+    playersService.stop();
     modLoadChecks.stop();
     executor.stop();
     supervisor.stop();
@@ -408,7 +556,108 @@ export async function createRig(options: RigOptions = {}) {
     },
   };
   rigs.push(rig);
-  return rig;
+
+  const auto = autoShutdownState && createAutoShutdownControls();
+  function createAutoShutdownControls() {
+    const built = autoShutdownState;
+    if (!built) throw new Error('the automatic shutdown is not part of this rig');
+    const state = built;
+    // What the stream would carry: the `autoshutdown` events, as published on the bus.
+    const published: AutoShutdownState[] = [];
+    events.subscribe((event) => {
+      if (event.type === 'autoshutdown') published.push(event.data);
+    });
+    const lockDir = path.join(runDir, 'backup.lock');
+
+    // One step of the clock. The list of players is read right after the clock moves, as its
+    // 5 s timer would (a list left behind would be "stale" to the round the supervisor wakes),
+    // then the supervisor polls and the scheduler runs.
+    async function step(milliseconds: number) {
+      clock.advance(milliseconds);
+      await playersService.refresh();
+      await rig.advance(0);
+      await state.scheduler.refresh();
+      await flush();
+    }
+    async function stepUntil(condition: () => boolean, milliseconds = 60_000, limit = 40) {
+      for (let index = 0; index < limit && !condition(); index += 1) await step(milliseconds);
+      expect(condition()).toBe(true);
+    }
+    // The cookies were made at the start; a jump of the clock may have expired them.
+    async function signInAgain() {
+      cookies.ana = await fixture.signIn(userIds.ana);
+      cookies.bea = await fixture.signIn(userIds.bea);
+    }
+    async function status() {
+      const response = await api.get('/api/auto-shutdown');
+      expect(response.statusCode).toBe(200);
+      return AutoShutdownResponse.parse(response.json());
+    }
+    async function put(body: Record<string, unknown>, who: Who = 'ana') {
+      const response = await app.inject({
+        method: 'PUT',
+        url: '/api/auto-shutdown',
+        headers: fixture.browserHeaders(cookies[who]),
+        payload: body,
+      });
+      return response;
+    }
+    async function timelineItems() {
+      const response = await api.get('/api/activity?limit=100');
+      expect(response.statusCode).toBe(200);
+      return ActivityPage.parse(response.json()).items;
+    }
+
+    return {
+      step,
+      stepUntil,
+      status,
+      put,
+      timelineItems,
+      signInAgain,
+      published,
+      players: {
+        join: userLog.join,
+        leave: userLog.leave,
+        unreadable: (value: boolean) => {
+          userLog.control.unreadable = value;
+        },
+        refresh: () => playersService.refresh(),
+      },
+      // The backup script takes its lock with a mkdir in run/ (docs/runbook/backup-lock.md).
+      backupScript: {
+        takeLock: () => mkdirSync(lockDir),
+        releaseLock: () => rmSync(lockDir, { recursive: true, force: true }),
+      },
+      controllerAnswers: (answers: boolean) => {
+        unreachable.value = !answers;
+      },
+      async start() {
+        await playersService.refresh();
+        await state.scheduler.start();
+        await flush();
+      },
+      // The API restarts: the settings stay in the database, the memory of the countdown does not.
+      async restartApi() {
+        state.scheduler.stop();
+        const next = buildAutoShutdown();
+        state.settings = next.settings;
+        state.scheduler = next.scheduler;
+        await next.scheduler.start();
+        await flush();
+      },
+    };
+  }
+
+  return { ...rig, auto };
 }
 
 export type Rig = Awaited<ReturnType<typeof createRig>>;
+
+// A rig that has the automatic shutdown: the controls are never missing.
+export async function createAutoShutdownRig(options: Omit<RigOptions, 'autoShutdown'> = {}) {
+  const rig = await createRig({ ...options, autoShutdown: true });
+  if (!rig.auto) throw new Error('the automatic shutdown was not built');
+  return { ...rig, auto: rig.auto };
+}
+export type AutoShutdownRig = Awaited<ReturnType<typeof createAutoShutdownRig>>;

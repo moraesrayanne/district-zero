@@ -7,6 +7,7 @@ import {
   type ChangeWarning,
   type ModInstallIntent,
   type PendingChange,
+  type PendingSetting,
   type ServerIniAppliedKey,
   type SubmitResult,
   type UndoPreviewResponse,
@@ -95,6 +96,14 @@ export interface ChangesService {
   resume(): Promise<void>;
   // For the alerts (E9-03).
   hasPending(): Promise<boolean>;
+  // What the Mundo screen shows next to each option: the pending `sandbox.set` of anyone and the
+  // last one that was applied, by key. Read only.
+  sandboxOverview(): Promise<SandboxOverview>;
+}
+
+export interface SandboxOverview {
+  pending: Map<string, PendingSetting>;
+  lastChange: Map<string, { author: Author; at: string }>;
 }
 
 export interface ChangesServiceDeps {
@@ -723,6 +732,33 @@ export function createChangesService({
           },
         ];
       });
+    },
+
+    async sandboxOverview() {
+      const [pending, applied] = await Promise.all([
+        repository.listPending(),
+        repository.listLastSandboxApplied(),
+      ]);
+      const authors = await authorsOf([...pending, ...applied].map((c) => c.authorUserId));
+      const overview: SandboxOverview = { pending: new Map(), lastChange: new Map() };
+
+      for (const change of applied) {
+        const author = authors.get(change.authorUserId);
+        if (change.intent.type !== 'sandbox.set' || !author) continue;
+        const at = (change.resolvedAt ?? change.createdAt).toISOString();
+        overview.lastChange.set(change.intent.key, { author, at });
+      }
+      for (const change of pending) {
+        const author = authors.get(change.authorUserId);
+        if (change.intent.type !== 'sandbox.set' || !author) continue;
+        overview.pending.set(change.intent.key, {
+          changeId: change.id,
+          value: change.intent.value,
+          author,
+          createdAt: change.createdAt.toISOString(),
+        });
+      }
+      return overview;
     },
 
     async discard(changeId, actor) {

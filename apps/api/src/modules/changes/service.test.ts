@@ -841,6 +841,56 @@ describe('installsOf', () => {
   });
 });
 
+describe('sandboxOverview', () => {
+  const sandbox = (key: string, value: number): SandboxSetIntent => ({
+    type: 'sandbox.set',
+    key,
+    value,
+    expectedPrevious: 4,
+    name: 'Opção de exemplo',
+    valueText: String(value),
+    previousText: '4',
+  });
+
+  it('is empty when nobody asked for a change of the world', async () => {
+    const rig = createRig();
+    await rig.repository.addChange(installB(), BIA.id);
+
+    const overview = await rig.changes.sandboxOverview();
+
+    expect(overview.pending.size).toBe(0);
+    expect(overview.lastChange.size).toBe(0);
+  });
+
+  it('gives the pending change of anyone and the last applied one, by key, with the author', async () => {
+    const rig = createRig();
+    const done = await rig.repository.addChange(sandbox('Zombies', 2), ANA.id);
+    await rig.repository.markApplying(done.setId, [], 1);
+    await rig.repository.markApplied(done.setId, 1);
+    await rig.advance(60_000);
+    const waiting = await rig.repository.addChange(
+      sandbox('ZombieConfig.PopulationMultiplier', 1.2),
+      BIA.id,
+    );
+    await rig.repository.addChange(installB(), BIA.id);
+
+    const overview = await rig.changes.sandboxOverview();
+
+    expect([...overview.pending.keys()]).toEqual(['ZombieConfig.PopulationMultiplier']);
+    expect(overview.pending.get('ZombieConfig.PopulationMultiplier')).toEqual({
+      changeId: waiting.changeId,
+      value: 1.2,
+      author: BIA,
+      createdAt: new Date(START.getTime() + 60_000).toISOString(),
+    });
+    expect([...overview.lastChange.keys()]).toEqual(['Zombies']);
+    expect(overview.lastChange.get('Zombies')).toEqual({
+      author: ANA,
+      at: START.toISOString(),
+    });
+  });
+});
+
 describe('list and discard', () => {
   it('lists the pending changes with author and date', async () => {
     const rig = createRig();

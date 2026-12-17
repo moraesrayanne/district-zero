@@ -6,7 +6,7 @@ import {
   type ChangeSetStatus,
   type ChangeStatus,
 } from '@dz/shared';
-import { and, asc, eq, gt, gte, inArray } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, inArray, sql } from 'drizzle-orm';
 import { AppError } from '../../core/errors/app-error';
 import { type Clock } from '../../platform/clock';
 import { type Db } from '../../platform/db';
@@ -81,6 +81,9 @@ export interface ChangesRepository {
   listInstalls(workshopIds: readonly string[]): Promise<ChangeRecord[]>;
   // The changes applied from `time` on, oldest first.
   listAppliedSince(time: Date): Promise<ChangeRecord[]>;
+  // For each option of the world, the last `sandbox.set` that was applied (an undone one does not
+  // count), oldest first.
+  listLastSandboxApplied(): Promise<ChangeRecord[]>;
   // The sets still `applied` after `since` (all of them when null), oldest first.
   listAppliedSets(since: Date | null): Promise<AppliedSet[]>;
   // One transaction: the sets in `undoOf` become `rolled_back` (and their changes), and an `undo`
@@ -399,6 +402,20 @@ export function createChangesRepository(
             ),
           ),
         )
+        .orderBy(asc(changes.id));
+      return rows.map(toRecord);
+    },
+
+    async listLastSandboxApplied() {
+      const latest = db
+        .select({ id: sql<number>`max(${changes.id})` })
+        .from(changes)
+        .where(and(eq(changes.intent, 'sandbox.set'), eq(changes.status, 'applied')))
+        .groupBy(changes.target);
+      const rows = await db
+        .select()
+        .from(changes)
+        .where(inArray(changes.id, latest))
         .orderBy(asc(changes.id));
       return rows.map(toRecord);
     },

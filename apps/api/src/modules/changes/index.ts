@@ -5,6 +5,7 @@ export {
   type ApplyOptions,
   type ChangesService,
   type ChangesServiceDeps,
+  type SandboxOverview,
 } from './service';
 export {
   createChangesRepository,
