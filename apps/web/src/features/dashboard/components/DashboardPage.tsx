@@ -21,6 +21,7 @@ import { authorName } from '@/shared/utils/author';
 import { formatPlayTime } from '../format';
 import { DASHBOARD_MOCK } from '../config';
 import { AutoShutdownSection } from '../auto-shutdown/AutoShutdownSection';
+import { useWithStopReason } from '../auto-shutdown/hooks';
 import {
   useDashboardActions,
   useDashboardSnapshot,
@@ -137,7 +138,7 @@ export function DashboardPage() {
   const [conflict, setConflict] = useState<PlayersConflict | null>(null);
   // The status when the dialog opened: if it moves under the person's feet, the dialog says so.
   const [openedAt, setOpenedAt] = useState<ServerStatus | null>(null);
-  const snapshot = useLiveSnapshot(query.data);
+  const snapshot = useWithStopReason(useLiveSnapshot(query.data));
   const hasState = snapshot !== undefined;
   useEffect(() => {
     if (hasState) markPanelReady();

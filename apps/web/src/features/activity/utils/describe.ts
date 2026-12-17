@@ -1,4 +1,4 @@
-import type { ActivityAction } from '@dz/shared';
+import type { ActivityAction, ActivityAuthor } from '@dz/shared';
 
 import { ERROR_MESSAGES, type ApiErrorCode } from '@/shared/api/errors';
 import { formatTime } from '@/shared/utils/datetime';
@@ -25,6 +25,11 @@ const list = (details: Details, key: string): string[] => {
   const value = details[key];
   if (!Array.isArray(value)) return [];
   return value.filter((item): item is string => typeof item === 'string' && item !== '');
+};
+
+const count = (details: Details, key: string): number | undefined => {
+  const value = details[key];
+  return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : undefined;
 };
 
 const BACKUP_REASONS: Readonly<Record<string, string>> = {
@@ -66,6 +71,68 @@ function power(done: string, failedText: string) {
     if (text(details, 'result') !== 'failed') return { text: done, kind: 'power' };
     const detail = reasonOf(text(details, 'errorCode'));
     return { text: failedText, kind: 'power', failed: true, ...(detail && { detail }) };
+  };
+}
+
+// The stop that the automatic shutdown orders is the only one the Sistema does: it says why.
+const IDLE_STOP = power(
+  'desligou o servidor por inatividade',
+  'não conseguiu desligar o servidor por inatividade',
+);
+
+function autoShutdownChanged(details: Details): ActivityDescription {
+  const enabled = details.enabled;
+  const minutes = count(details, 'minutes');
+  const previousMinutes = count(details, 'previousMinutes');
+  if (typeof enabled !== 'boolean' || typeof details.previousEnabled !== 'boolean') {
+    return { text: 'mudou o desligamento automático', kind: 'power' };
+  }
+  if (!enabled) {
+    return {
+      text: details.previousEnabled
+        ? 'desativou o desligamento automático'
+        : 'mudou o desligamento automático',
+      kind: 'power',
+    };
+  }
+  if (!details.previousEnabled) {
+    return {
+      text: `ativou o desligamento automático${minutes === undefined ? '' : ` (${minutes} min)`}`,
+      kind: 'power',
+    };
+  }
+  if (minutes === undefined || previousMinutes === undefined || minutes === previousMinutes) {
+    return { text: 'mudou o desligamento automático', kind: 'power' };
+  }
+  return {
+    text: `mudou o desligamento automático de ${previousMinutes} para ${minutes} min`,
+    kind: 'power',
+  };
+}
+
+// What the Sistema saw that makes it wait, by reason: the same causes as the card of the Painel.
+const SUSPEND_REASONS: Readonly<Record<string, string>> = {
+  players_unknown: 'não conseguiu confirmar se há jogadores',
+  server_problem: 'viu o servidor com problema',
+  controller_unreachable: 'ficou sem contato com o servidor',
+  writes_blocked: 'viu as gravações bloqueadas',
+  operation_running: 'viu uma operação em andamento',
+  backup_running: 'viu um backup em andamento',
+  backup_window: 'entrou na janela do backup',
+};
+
+function autoShutdownSuspended(details: Details): ActivityDescription {
+  const reason = text(details, 'reason');
+  const cause =
+    reason !== undefined && Object.hasOwn(SUSPEND_REASONS, reason)
+      ? SUSPEND_REASONS[reason]
+      : undefined;
+  return {
+    text:
+      cause === undefined
+        ? 'colocou o desligamento automático em espera'
+        : `${cause}; desligamento automático em espera`,
+    kind: 'power',
   };
 }
 
@@ -220,12 +287,12 @@ const DESCRIBERS: Record<ActivityAction, (details: Details) => ActivityDescripti
   }),
   'user.created': () => ({ text: 'criou uma conta de acesso' }),
   'user.reset': () => ({ text: 'redefiniu o acesso de uma conta' }),
-  'autoshutdown.changed': () => ({ text: 'mudou o desligamento automático', kind: 'power' }),
-  'autoshutdown.suspended': () => ({
-    text: 'suspendeu o desligamento automático por precaução',
+  'autoshutdown.changed': autoShutdownChanged,
+  'autoshutdown.suspended': autoShutdownSuspended,
+  'autoshutdown.resumed': () => ({
+    text: 'voltou a contar o desligamento automático',
     kind: 'power',
   }),
-  'autoshutdown.resumed': () => ({ text: 'retomou o desligamento automático', kind: 'power' }),
 };
 
 const GENERIC: ActivityDescription = { text: 'fez uma ação' };
@@ -237,6 +304,11 @@ function isKnown(action: string): action is ActivityAction {
 // The sentence of an action in pt-BR, from its type and details. The details come from the
 // server and are only ever shown as text. An unknown type or missing details give a plain sentence,
 // never "undefined".
-export function describeActivity(action: string, details: Details): ActivityDescription {
+export function describeActivity(
+  action: string,
+  details: Details,
+  author?: Pick<ActivityAuthor, 'kind'>,
+): ActivityDescription {
+  if (action === 'server.stop' && author?.kind === 'system') return IDLE_STOP(details);
   return isKnown(action) ? DESCRIBERS[action](details) : GENERIC;
 }

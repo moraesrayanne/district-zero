@@ -245,6 +245,35 @@ describe('the Painel with the real server', () => {
       expect(minutesField()).toHaveAccessibleDescription(message);
     });
 
+    describe('why the server is off', () => {
+      const minutesAgo = (minutes: number) =>
+        new Date(Date.now() - minutes * MINUTE_MS).toISOString();
+      const offSince = (minutes: number) => ({
+        status: 'off' as const,
+        statusSince: minutesAgo(minutes),
+      });
+
+      it('says "desligou por inatividade" when the last stop by inactivity is that stop', async () => {
+        serve(offSince(20));
+        autoShutdownState.set(makeAutoShutdownState({ lastIdleStopAt: minutesAgo(21) }));
+        await openPainel();
+
+        expect(
+          (await screen.findAllByText(/há 20 min · desligou por inatividade/)).length,
+        ).toBeGreaterThan(0);
+      });
+
+      it('says "desligado pelo painel" when the stop is not the one by inactivity', async () => {
+        serve(offSince(20));
+        autoShutdownState.set(makeAutoShutdownState({ lastIdleStopAt: minutesAgo(180) }));
+        await openPainel();
+
+        expect(
+          (await screen.findAllByText(/há 20 min · desligado pelo painel/)).length,
+        ).toBeGreaterThan(0);
+      });
+    });
+
     it('shows the skeleton, not "Desativado", while the first answer is on its way', async () => {
       serve(ON);
       server.use(
@@ -650,7 +679,9 @@ describe('the Painel with the real server', () => {
       const { stream } = await openPainel();
       const shortcuts = screen.getByRole('navigation', { name: 'Atalhos' });
       expect(
-        await within(shortcuts).findByText(/Sistema desligou o servidor · há 5 min/),
+        await within(shortcuts).findByText(
+          /Sistema desligou o servidor por inatividade · há 5 min/,
+        ),
       ).toBeInTheDocument();
 
       latest = makeActivityItem({ action: 'server.start', details: { result: 'succeeded' } });
