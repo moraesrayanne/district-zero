@@ -132,6 +132,7 @@ apps/api/src/
 │   ├── activity/                   registro de atividade
 │   ├── metrics/                    coleta e histórico
 │   ├── alerts/                     cálculo dos alertas, "marcar como visto", consulta da versão do jogo
+│   ├── players-history/            histórico de jogadores (BKP-04, ADR-0017): tabela `player_sessions` (só nome e horários), repositório, limpeza de 90 dias e o instante `ingestFrom`
 │   ├── backup/                     trava, resultado e histórico do backup: `history-file.ts` (lê o `backup-history.jsonl`), `history-reader.ts`, `runs-service.ts` (junta histórico e resultado) e `routes.ts` (`GET /api/backups`)
 │   ├── auto-shutdown/              (F2) configuração (`settings`), rotas e o agendador do desligamento automático: reúne os dados da rodada, pede a decisão ao `core` e o desligamento ao executor
 │   └── world/                      esquema e valores do SandboxVars.lua; `catalog/` guarda o catálogo pt-BR das opções e a tabela dos mods

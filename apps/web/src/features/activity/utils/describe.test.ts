@@ -58,6 +58,22 @@ describe('describeActivity', () => {
     expect(describeActivity('backup.failed', {})).toMatchObject({ detail: undefined });
   });
 
+  it('tells the manual backup from the request to the result', () => {
+    expect(describeActivity('backup.requested', {})).toEqual({
+      text: 'pediu um backup agora',
+      kind: 'backup',
+    });
+    expect(describeActivity('backup.request_succeeded', {}).text).toBe(
+      'teve o backup pedido concluído',
+    );
+    expect(describeActivity('backup.request_failed', { reason: 'restic_failed' })).toMatchObject({
+      text: 'teve o backup pedido falhar',
+      detail: 'o envio ao restic falhou',
+      failed: true,
+    });
+    expect(describeActivity('backup.request_expired', {})).toMatchObject({ failed: true });
+  });
+
   it('says who marked the failure of the backup as seen', () => {
     expect(
       describeActivity('alert.acknowledged', { alertId: 'run:x', kind: 'backup.failed' }),
