@@ -1,3 +1,6 @@
+import { useId } from 'react';
+
+import { ErrorMarkIcon } from '@/shared/ui/icons';
 import {
   Select,
   SelectContent,
@@ -16,6 +19,8 @@ import { NumberSetting } from './NumberSetting';
 interface SettingControlProps {
   setting: WorldSetting;
   value: SettingValue;
+  // What the server said is wrong with this option; the number field also shows its own error.
+  serverError?: string;
   onChange: (value: SettingValue) => void;
 }
 
@@ -23,14 +28,33 @@ const TEXT_FIELD =
   'w-full rounded-[8px] border border-border-strong bg-surface-1 px-3 py-[9px] font-mono text-[13px] outline-none placeholder:text-text-subtle focus:border-text focus:shadow-field-focus focus-visible:shadow-field-focus';
 
 // The field of a row, by the kind of the option: Select, Switch, NumberField, TextField or the
-// hatched box of a read-only value.
-export function SettingControl({ setting, value, onChange }: SettingControlProps) {
+// hatched box of a read-only value. An error of the server is tied to the field with
+// aria-invalid and aria-describedby, as the number field does with its own.
+export function SettingControl({ setting, value, serverError, onChange }: SettingControlProps) {
   const { name, kind } = setting;
+  const messageId = useId();
+  const aria = serverError
+    ? ({ 'aria-invalid': true, 'aria-describedby': messageId } as const)
+    : {};
 
-  if (kind === 'enum') {
+  if (kind === 'int' || kind === 'float') {
     return (
+      <NumberSetting
+        name={name}
+        value={String(value)}
+        unit={setting.unit}
+        error={numberError(setting, value) ?? serverError ?? null}
+        range={rangeText(setting)}
+        onChange={onChange}
+      />
+    );
+  }
+
+  let field;
+  if (kind === 'enum') {
+    field = (
       <Select value={String(value)} onValueChange={onChange}>
-        <SelectTrigger aria-label={name}>
+        <SelectTrigger aria-label={name} {...aria}>
           <SelectValue>
             {labelOf(setting, value)}
             {setting.default !== undefined &&
@@ -51,39 +75,24 @@ export function SettingControl({ setting, value, onChange }: SettingControlProps
         </SelectContent>
       </Select>
     );
-  }
-
-  if (kind === 'bool') {
-    return (
+  } else if (kind === 'bool') {
+    field = (
       <Switch
         aria-label={name}
+        {...aria}
         checked={value === true}
         onCheckedChange={onChange}
         labelPlacement="end"
         className="gap-2.5 text-[13.5px] text-text-soft"
       />
     );
-  }
-
-  if (kind === 'int' || kind === 'float') {
-    return (
-      <NumberSetting
-        name={name}
-        value={String(value)}
-        unit={setting.unit}
-        error={numberError(setting, value)}
-        range={rangeText(setting)}
-        onChange={onChange}
-      />
-    );
-  }
-
-  if (kind === 'text') {
-    return (
+  } else if (kind === 'text') {
+    field = (
       <div>
         <input
           type="text"
           aria-label={name}
+          {...aria}
           autoComplete="off"
           spellCheck={false}
           value={String(value)}
@@ -91,23 +100,41 @@ export function SettingControl({ setting, value, onChange }: SettingControlProps
           onChange={(event) => {
             onChange(event.target.value);
           }}
-          className={TEXT_FIELD}
+          className={cn(TEXT_FIELD, serverError && 'border-danger')}
         />
-        {setting.hint && <p className="mt-[5px] text-[11.5px] text-text-muted">{setting.hint}</p>}
+        {setting.hint && !serverError && (
+          <p className="mt-[5px] text-[11.5px] text-text-muted">{setting.hint}</p>
+        )}
       </div>
+    );
+  } else {
+    return (
+      <input
+        type="text"
+        readOnly
+        aria-label={name}
+        value={String(value)}
+        className={cn(
+          'w-full rounded-[8px] border border-dashed border-border-strong px-3 py-[9px] font-mono text-sm font-medium text-text-soft outline-none',
+          'bg-[repeating-linear-gradient(-45deg,var(--dz-surface-sunken)_0_6px,var(--dz-hatch-locked)_6px_12px)]',
+        )}
+      />
     );
   }
 
   return (
-    <input
-      type="text"
-      readOnly
-      aria-label={name}
-      value={String(value)}
-      className={cn(
-        'w-full rounded-[8px] border border-dashed border-border-strong px-3 py-[9px] font-mono text-sm font-medium text-text-soft outline-none',
-        'bg-[repeating-linear-gradient(-45deg,var(--dz-surface-sunken)_0_6px,var(--dz-hatch-locked)_6px_12px)]',
+    <div>
+      {field}
+      {serverError && (
+        <p
+          id={messageId}
+          role="alert"
+          className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-state-fault-fg"
+        >
+          <ErrorMarkIcon size={12} />
+          {serverError}
+        </p>
       )}
-    />
+    </div>
   );
 }

@@ -105,6 +105,7 @@ describe('describeEdits', () => {
         name: 'Gerador do lado de fora',
         before: 'Sim',
         after: 'Não',
+        linked: false,
       },
     ]);
   });
