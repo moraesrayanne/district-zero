@@ -206,12 +206,7 @@ describe('the common lists', () => {
 describe('the example file of the game', () => {
   // The keys of the sample that are not of a mod and that no batch of texts describes yet. Each
   // task that fills a category (E12-08 to E12-11) takes its keys out of this list.
-  const NOT_DESCRIBED_YET = [
-    'VERSION',
-    'TrafficJam',
-    'PlaceDirtAboveground',
-    'Basement.SpawnFrequency',
-  ];
+  const NOT_DESCRIBED_YET: string[] = [];
   const MOD_TABLES = ['ExampleMod', 'ExampleLib'];
 
   it('has an entry for every key that is not of a mod, except the ones still waiting a batch', () => {
@@ -333,5 +328,71 @@ describe('the second group of texts (E12-09)', () => {
   it('writes the loot multipliers with the unit ×, and the removal lists with a hint', () => {
     expect(catalogEntryOf('FoodLootNew')?.unit).toBe('×');
     expect(catalogEntryOf('LootItemRemovalList')?.hint).toMatch(/vírgulas/);
+  });
+});
+
+describe('the third group of texts (E12-10)', () => {
+  const COUNTS = { xp: 39, character: 26, combat: 9 } as const;
+
+  it.each(Object.entries(COUNTS))(
+    'has all the options of %s, with no key repeated',
+    (id, total) => {
+      const entries = ENTRIES_BY_CATEGORY[id as keyof typeof COUNTS];
+
+      expect(entries).toHaveLength(total);
+      expect(new Set(entries.map((entry) => entry.key)).size).toBe(total);
+      expect(CATEGORIES.find((category) => category.id === id)?.expectedCount).toBe(total);
+    },
+  );
+
+  it('writes the XP of each skill with the unit ×, by the name of the skill', () => {
+    const skills = ENTRIES_BY_CATEGORY.xp.filter((entry) =>
+      entry.key.startsWith('MultiplierConfig.'),
+    );
+
+    expect(skills.filter((entry) => entry.unit === '×')).toHaveLength(skills.length - 1);
+    expect(catalogEntryOf('MultiplierConfig.Woodwork')?.name).toBe('XP de Carpintaria');
+  });
+
+  it('translates the long lists whole, never in part', () => {
+    expect(Object.keys(catalogEntryOf('NegativeTraitsPenalty')?.labels ?? {})).toHaveLength(4);
+    expect(Object.keys(catalogEntryOf('EnablePoisoning')?.labels ?? {})).toHaveLength(3);
+  });
+});
+
+describe('the last group of texts (E12-11) and the whole catalog', () => {
+  const COUNTS = {
+    vehicles: 21,
+    building: 4,
+    'meta-events': 7,
+    'world-map': 7,
+    system: 1,
+  } as const;
+
+  it.each(Object.entries(COUNTS))(
+    'has all the options of %s, with no key repeated',
+    (id, total) => {
+      const entries = ENTRIES_BY_CATEGORY[id as keyof typeof COUNTS];
+
+      expect(entries).toHaveLength(total);
+      expect(new Set(entries.map((entry) => entry.key)).size).toBe(total);
+      expect(CATEGORIES.find((category) => category.id === id)?.expectedCount).toBe(total);
+    },
+  );
+
+  it('describes each of the 270 options of the game, and the six mods are the E12-23 ones', () => {
+    const own = Object.entries(ENTRIES_BY_CATEGORY).filter(([id]) => id !== 'mods');
+
+    expect(own.reduce((sum, [, entries]) => sum + entries.length, 0)).toBe(270);
+    expect(ENTRIES_BY_CATEGORY.mods.length).toBeLessThanOrEqual(60);
+    for (const [id, entries] of own) {
+      expect(CATEGORIES.find((category) => category.id === id)?.expectedCount).toBe(entries.length);
+    }
+  });
+
+  it('uses the common list for the frequency of the basements, and its own for the six-value ones', () => {
+    expect(catalogEntryOf('Basement.SpawnFrequency')?.list).toBe('frequency');
+    expect(catalogEntryOf('LockedHouses')?.labels?.[6]).toBe('Muito frequente');
+    expect(catalogEntryOf('SurvivorHouseChance')?.labels?.[7]).toBe('Sempre tenta');
   });
 });
