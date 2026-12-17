@@ -1,6 +1,7 @@
 import { LinkIcon, LockIcon, OctagonIcon, RestoreIcon, SwapIcon } from '@/shared/ui/icons';
 import { authorName } from '@/shared/utils/author';
 import { cn } from '@/shared/utils/cn';
+import { formatRelative } from '@/shared/utils/datetime';
 
 import { formatValue, isChanged } from '../logic';
 import type { SettingValue, WorldConflict, WorldSetting } from '../types';
@@ -122,8 +123,8 @@ export function SettingRow({
             )}
           >
             <SwapIcon size={12} />
-            {authorName(conflict.author)} mudou para &quot;{conflict.value}&quot; há{' '}
-            {conflict.minutesAgo} min. Salvar vai substituir.
+            {authorName(conflict.author)} já alterou esta opção para &quot;{conflict.value}&quot;{' '}
+            {formatRelative(conflict.at)}. Você decide na revisão.
           </p>
         )}
       </div>

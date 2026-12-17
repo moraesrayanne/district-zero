@@ -27,7 +27,8 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   RATE_LIMITED: 'Muitas tentativas em pouco tempo. Aguarde um instante e tente de novo.',
   PAYLOAD_TOO_LARGE: 'O envio é grande demais.',
   UNSUPPORTED_MEDIA_TYPE: 'O formato do envio não é aceito.',
-  WRITES_BLOCKED: 'As alterações estão bloqueadas no momento. Tente de novo mais tarde.',
+  WRITES_BLOCKED:
+    'O painel bloqueou as gravações porque a autoverificação encontrou um problema nos arquivos do jogo. Nada foi alterado.',
   CONTROLLER_UNAVAILABLE:
     'Não conseguimos falar com o servidor do jogo. Tente de novo em instantes.',
   INTERNAL_ERROR: 'Algo deu errado do nosso lado. Tente de novo em instantes.',

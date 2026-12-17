@@ -3,6 +3,7 @@ export * from './api/activity';
 export * from './api/alerts';
 export * from './api/auth';
 export * from './api/auto-shutdown';
+export * from './api/backups';
 export * from './api/changes';
 export * from './api/health';
 export * from './api/metrics';
