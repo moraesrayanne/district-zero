@@ -14,3 +14,9 @@ export {
   type LuaValueKind,
   type LuaValueType,
 } from './lua';
+export {
+  replaceSandboxValues,
+  type SandboxChange,
+  type SandboxReplacement,
+  type SandboxValueInput,
+} from './write';
