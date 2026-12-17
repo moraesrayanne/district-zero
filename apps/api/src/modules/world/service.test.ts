@@ -1,12 +1,14 @@
+import { type SandboxSetIntent, type WorldChangesBody } from '@dz/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { AppError } from '../../core/errors/app-error';
 import { readLuaSample } from '../../test-support/lua-samples';
 import { createWorldService } from './index';
-import { type ChangesOverview, type WorldFiles } from './ports';
+import { type WorldChanges, type WorldFiles } from './ports';
 
 const SAMPLE = readLuaSample('sandbox-vars.lua');
-const overview: ChangesOverview = {
+const overview: WorldChanges = {
   sandboxOverview: () => Promise.resolve({ pending: new Map(), lastChange: new Map() }),
+  submitMany: () => Promise.reject(new Error('reading does not save')),
 };
 
 const filesWith = (text: string): WorldFiles => ({
@@ -88,7 +90,7 @@ describe('getWorld', () => {
   });
 
   it('puts the pending changes of the overview on the options', async () => {
-    const changes: ChangesOverview = {
+    const changes: WorldChanges = {
       sandboxOverview: () =>
         Promise.resolve({
           pending: new Map([
@@ -104,6 +106,7 @@ describe('getWorld', () => {
           ]),
           lastChange: new Map(),
         }),
+      submitMany: overview.submitMany,
     };
     const service = createWorldService({ files: filesWith(SAMPLE), changes });
 
@@ -114,5 +117,156 @@ describe('getWorld', () => {
       .find((setting) => setting.key === 'Zombies');
     expect(zombies?.pending?.changeId).toBe(3);
     expect(zombies?.value).toBe(4);
+  });
+});
+
+describe('saveChanges', () => {
+  const ANA = { kind: 'user', id: 1, name: 'Ana' } as const;
+
+  function open(
+    text = SAMPLE,
+    answer: Partial<Awaited<ReturnType<WorldChanges['submitMany']>>> = {},
+  ) {
+    const asked: { intents: SandboxSetIntent[]; options: unknown }[] = [];
+    const info = vi.fn();
+    const changes: WorldChanges = {
+      ...overview,
+      submitMany: (intents, _actor, _ip, options) => {
+        asked.push({ intents: [...intents] as SandboxSetIntent[], options });
+        return Promise.resolve({
+          result: 'pending',
+          changeIds: intents.map((_intent, index) => index + 1),
+          warnings: [],
+          ...answer,
+        });
+      },
+    };
+    const service = createWorldService({ files: filesWith(text), changes, logger: { info } });
+    return { service, asked, info };
+  }
+  const save = (service: ReturnType<typeof open>['service'], body: WorldChangesBody) =>
+    service.saveChanges({ actor: ANA, ip: '203.0.113.9', request: body });
+
+  it('makes the intents with what the file has now as the previous value, and the texts of the person', async () => {
+    const { service, asked } = open();
+
+    const result = await save(service, {
+      changes: [
+        { key: 'ZombieMigrate', value: false },
+        { key: 'HoursForCorpseRemoval', value: 72 },
+        { key: 'LootItemRemovalList', value: '' },
+      ],
+    });
+
+    expect(result).toEqual({ result: 'pending', changeIds: [1, 2, 3], derived: [], warnings: [] });
+    const [call] = asked;
+    expect(call?.intents).toEqual([
+      expect.objectContaining({
+        type: 'sandbox.set',
+        key: 'ZombieMigrate',
+        value: false,
+        expectedPrevious: true,
+        valueText: 'Não',
+        previousText: 'Sim',
+      }),
+      expect.objectContaining({
+        key: 'HoursForCorpseRemoval',
+        value: 72,
+        expectedPrevious: 216,
+        valueText: '72',
+        previousText: '216',
+      }),
+      expect.objectContaining({ key: 'LootItemRemovalList', value: '', valueText: 'Vazio' }),
+    ]);
+    expect(call?.options).toEqual({ replace: [] });
+  });
+
+  it('adds the multiplier that goes with a new population, and says it was derived', async () => {
+    const { service, asked } = open();
+
+    const result = await save(service, { changes: [{ key: 'Zombies', value: 2 }] });
+
+    expect(result.derived).toEqual(['ZombieConfig.PopulationMultiplier']);
+    expect(
+      asked[0]?.intents.map((intent) => [intent.key, intent.value, intent.expectedPrevious]),
+    ).toEqual([
+      ['Zombies', 2, 4],
+      ['ZombieConfig.PopulationMultiplier', 1.6, 0.65],
+    ]);
+  });
+
+  it('turns the keys of replace into targets and passes on the answer of the changes', async () => {
+    const { service, asked } = open(SAMPLE, {
+      result: 'applied',
+      warnings: [{ code: 'OTHER_USER_PENDING', authors: [ANA] }],
+      copyCreatedAt: '2026-12-09T12:00:00.000Z',
+    });
+
+    const result = await save(service, {
+      changes: [{ key: 'ZombieMigrate', value: false }],
+      replace: ['ZombieMigrate', 'Unrelated'],
+    });
+
+    expect(asked[0]?.options).toEqual({ replace: ['sandbox:ZombieMigrate', 'sandbox:Unrelated'] });
+    expect(result).toMatchObject({
+      result: 'applied',
+      copyCreatedAt: '2026-12-09T12:00:00.000Z',
+      warnings: [{ code: 'OTHER_USER_PENDING' }],
+    });
+  });
+
+  it.each([
+    ['VERSION', 6, 'SETTING_READ_ONLY'],
+    ['Nothing.Here', 1, 'SETTING_UNKNOWN'],
+    ['Zombies', 99, 'SETTING_VALUE_INVALID'],
+    ['ZombieConfig.PopulationPeakDay', 999, 'SETTING_VALUE_INVALID'],
+    ['ZombieMigrate', 'yes', 'SETTING_VALUE_INVALID'],
+  ])('refuses %s with %s before it asks the changes for anything', async (key, value, code) => {
+    const { service, asked } = open();
+
+    const error = await failure(save(service, { changes: [{ key, value }] }));
+
+    expect(error.code).toBe(code);
+    expect(asked).toEqual([]);
+  });
+
+  it('tells all the problems at once', async () => {
+    const { service } = open();
+
+    const error = await failure(
+      save(service, {
+        changes: [
+          { key: 'Zombies', value: 99 },
+          { key: 'ZombieConfig.PopulationPeakDay', value: 999 },
+        ],
+      }),
+    );
+
+    expect(error.code).toBe('SETTING_VALUE_INVALID');
+    expect(error.details).toEqual({
+      problems: [
+        { key: 'Zombies', reason: 'choice' },
+        { key: 'ZombieConfig.PopulationPeakDay', reason: 'max' },
+      ],
+    });
+  });
+
+  it('logs the count and the keys, never a value', async () => {
+    const { service, info } = open();
+
+    await save(service, { changes: [{ key: 'LootItemRemovalList', value: 'Base.SecretThing' }] });
+
+    expect(info).toHaveBeenCalledWith(
+      { count: 1, keys: ['LootItemRemovalList'] },
+      expect.any(String),
+    );
+    expect(JSON.stringify(info.mock.calls)).not.toContain('SecretThing');
+  });
+
+  it('passes on SANDBOX_VARS_INVALID and INI_UNREADABLE of the file', async () => {
+    const { service } = open('SandboxVars = {');
+    expect((await failure(save(service, { changes: [{ key: 'Zombies', value: 2 }] }))).code).toBe(
+      'SANDBOX_VARS_INVALID',
+    );
   });
 });
