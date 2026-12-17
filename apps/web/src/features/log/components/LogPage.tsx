@@ -8,6 +8,7 @@ import { Skeleton } from '@/shared/ui/primitives/skeleton';
 import { SegmentedControl } from '@/shared/ui/SegmentedControl';
 import { cn } from '@/shared/utils/cn';
 
+import { formatLogTime, LEVEL_LABEL } from '../format';
 import { useServerLog } from '../hooks/useServerLog';
 import type { LogFilter, LogLine } from '../types';
 
@@ -20,11 +21,10 @@ const FILTERS = [
 ] as const;
 
 const COPIED_MS = 1800;
-const FILE_NAME = 'server-console.txt';
 
 function matches(filter: LogFilter, { level }: LogLine): boolean {
   if (filter === 'all') return true;
-  return filter === 'warn' ? level !== 'INFO' : level === 'ERROR';
+  return filter === 'warn' ? level !== 'info' : level === 'error';
 }
 
 function PauseIcon({ paused }: { paused: boolean }) {
@@ -55,26 +55,28 @@ function CopyIcon() {
 // The Log screen (DZ Log): the server console, read only. Pausing freezes what is on screen while
 // the reading goes on behind it, and says how many lines came in meanwhile.
 export function LogPage() {
-  const { lines, isError, refetch } = useServerLog();
+  const { lines, connection, serverRunning, retry } = useServerLog();
   const [filter, setFilter] = useState<LogFilter>('all');
-  // How many lines existed when the person paused; null while it runs.
+  // The key of the last line the person saw when pausing (0 if there was none); null while it runs.
   const [pausedAt, setPausedAt] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
   const box = useRef<HTMLDivElement>(null);
 
-  const total = lines?.length ?? 0;
   const paused = pausedAt !== null;
-  const shown = (paused ? lines?.slice(0, pausedAt) : lines)?.filter((line) =>
-    matches(filter, line),
-  );
-  const newCount = paused ? total - pausedAt : 0;
+  // The reading goes on while paused: what is on screen stops at the line of the pause and the
+  // rest waits behind it, so no line is lost.
+  const visible = paused ? lines.filter((line) => line.key <= pausedAt) : lines;
+  const shown = visible.filter((line) => matches(filter, line));
+  const newCount = paused ? lines.length - visible.length : 0;
+  const waiting = connection === 'connecting' && lines.length === 0;
+  const off = serverRunning === false;
 
   // Following the end: every new line brings the view down, unless the person paused.
   useEffect(() => {
     if (paused) return;
     const element = box.current;
     if (element) element.scrollTop = element.scrollHeight;
-  }, [paused, shown?.length]);
+  }, [paused, shown.length]);
 
   useEffect(() => {
     if (!copied) return;
@@ -87,18 +89,18 @@ export function LogPage() {
   }, [copied]);
 
   const togglePause = () => {
-    setPausedAt(paused ? null : total);
+    setPausedAt(paused ? null : (lines.at(-1)?.key ?? 0));
   };
 
   const copy = async () => {
-    const text = (shown ?? [])
-      .map((line) => `${line.time} ${line.level} ${line.message}`)
+    const text = shown
+      .map((line) => `${formatLogTime(line.at)} ${LEVEL_LABEL[line.level]} ${line.text}`)
       .join('\n');
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
     } catch {
-      toast.error('Não foi possível copiar o log');
+      toast.error('Não foi possível copiar o log. Selecione o texto e copie com Ctrl+C.');
     }
   };
 
@@ -139,57 +141,73 @@ export function LogPage() {
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-log-bg">
         <div className="flex items-center gap-2 border-b border-surface-3 px-3.5 py-[9px] text-[12.5px] font-medium text-text-soft">
           <span
-            aria-hidden
-            className={cn(
-              'size-2 rounded-full',
-              paused
-                ? 'bg-text-muted'
-                : 'animate-dz-pulse bg-state-on [animation-duration:1.6s] motion-reduce:animate-none',
-            )}
-          />
-          {paused ? 'Pausado · a leitura continua por trás' : 'Ao vivo'}
-          <span className="ml-auto font-mono text-xs font-normal text-text-muted">{FILE_NAME}</span>
+            // The only live region of the screen: it says the state of the reading (paused, off,
+            // reconnecting), never each line.
+            role="status"
+            className="flex items-center gap-2"
+          >
+            <span
+              aria-hidden
+              className={cn(
+                'size-2 rounded-full',
+                paused || off || connection === 'reconnecting'
+                  ? 'bg-text-muted'
+                  : 'animate-dz-pulse bg-state-on [animation-duration:1.6s] motion-reduce:animate-none',
+              )}
+            />
+            {connection === 'reconnecting'
+              ? 'Reconectando…'
+              : off
+                ? 'Servidor desligado · mostrando a última execução'
+                : paused
+                  ? 'Pausado · a leitura continua por trás'
+                  : 'Ao vivo'}
+          </span>
+          <span className="ml-auto text-xs font-normal text-text-muted">
+            Log do contêiner do jogo
+          </span>
         </div>
         <div
           ref={box}
-          role="log"
-          aria-live="polite"
+          // Not `role="log"`: that is a live region and would read every new line aloud.
+          role="region"
+          aria-live="off"
           aria-label="Linhas do log"
           // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- keyboard users scroll the log with the arrow keys
           tabIndex={0}
           className="flex-1 overflow-y-auto py-2.5 font-mono text-[12.5px] leading-[1.7] [scrollbar-width:thin]"
         >
-          {isError && (
+          {connection === 'limit' && (
             <EmptyState
               className="mx-3.5 font-sans"
               headingAs="h2"
-              title="Não foi possível ler o log"
-              description="Não deu para ler o log do servidor agora. Tente de novo em instantes."
+              title="Há outro log aberto"
+              description="Há outro log aberto; feche-o e tente de novo."
               actions={
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    void refetch();
-                  }}
-                >
+                <Button variant="secondary" onClick={retry}>
                   Tentar de novo
                 </Button>
               }
             />
           )}
-          {!lines && !isError && (
+          {waiting && (
             <div role="status" aria-label="Carregando o log" className="flex flex-col gap-2 px-3.5">
               {[72, 48, 64, 40, 80, 56].map((width) => (
                 <Skeleton key={width} className="h-3.5" style={{ width: `${width}%` }} />
               ))}
             </div>
           )}
-          {shown?.map((line) => (
-            <LogLineRow key={line.id} line={line} />
+          {shown.map((line) => (
+            <LogLineRow key={line.key} line={line} />
           ))}
-          {shown?.length === 0 && (
+          {lines.length > 0 && shown.length === 0 && (
             <p className="px-3.5 font-sans text-[13px] text-text-muted">
               Nenhuma linha neste nível.
+            </p>
+          )}
+          {lines.length === 0 && connection === 'online' && (
+            <p className="px-3.5 font-sans text-[13px] text-text-muted">
+              O servidor ainda não escreveu nada no log.
             </p>
           )}
         </div>
