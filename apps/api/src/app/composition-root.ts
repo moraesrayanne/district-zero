@@ -53,12 +53,14 @@ import {
 } from '../modules/auto-shutdown';
 import {
   createBackupLock,
+  createBackupRequestService,
   createBackupRoutes,
   createBackupRunsRepository,
   createBackupRunsService,
   createBackupService,
   createHistoryReader,
   createResultReader,
+  type BackupRequestService,
   type BackupRunsService,
 } from '../modules/backup';
 import {
@@ -97,6 +99,7 @@ import { createUserLogSource } from '../platform/game-logs';
 import { type Config } from '../platform/config';
 import { createSystemClock, type Clock } from '../platform/clock';
 import { createPasswordHasher, createSecretCipher } from '../platform/crypto';
+import { createFileBackupTrigger, createSimulatedBackupTrigger } from '../platform/backup-trigger';
 import { DATABASE_FILE, openDatabase, type Db } from '../platform/db';
 import { EventBus } from '../platform/events';
 import { createServerFiles } from '../platform/files';
@@ -123,6 +126,7 @@ export interface ModuleDeps {
   changes: ChangesService;
   alerts: AlertsService;
   backupRuns: BackupRunsService;
+  backupRequests: BackupRequestService;
   autoShutdown: AutoShutdownSettingsService;
   mods: ModsService;
   world: WorldService;
@@ -147,7 +151,8 @@ const MODULES: readonly ModuleFactory[] = [
   ({ timeline }) => createActivityRoutes({ timeline }),
   ({ changes, passwordConfirmation }) => createChangesRoutes({ changes, passwordConfirmation }),
   ({ alerts }) => createAlertsRoutes({ alerts }),
-  ({ backupRuns }) => createBackupRoutes({ runs: backupRuns }),
+  ({ backupRuns, backupRequests }) =>
+    createBackupRoutes({ runs: backupRuns, requests: backupRequests }),
   ({ autoShutdown }) => createAutoShutdownRoutes({ autoShutdown }),
   ({ mods, passwordConfirmation }) => createModsRoutes({ mods, passwordConfirmation }),
   ({ world }) => createWorldRoutes({ world }),
@@ -210,9 +215,29 @@ export async function createApp(config: Config) {
     clock,
     logger,
   });
+  const settingsRepository = createSettingsRepository(database.db);
+  const backupRequests = createBackupRequestService({
+    trigger:
+      controller.kind === 'simulated'
+        ? createSimulatedBackupTrigger({ runDir: config.dirs.run, writeGuard, clock, logger })
+        : createFileBackupTrigger({ runDir: config.dirs.run, writeGuard, clock, logger }),
+    settings: {
+      read: (key) => settingsRepository.read(key),
+      change: (key, decide) =>
+        settingsRepository.change(key, decide, { at: clock.now(), by: null }),
+    },
+    backup,
+    supervisor: { state: () => supervisor.state() },
+    executor: { currentOperation: () => executor.currentOperation() },
+    writeGuard,
+    activity,
+    clock,
+    logger,
+  });
   const backupRuns = createBackupRunsService({
     history: createHistoryReader({ runDir: config.dirs.run, clock, logger }),
     backup,
+    requests: backupRequests,
     clock,
   });
   // The supervisor reads the current operation from the executor, which in turn needs the
@@ -257,6 +282,7 @@ export async function createApp(config: Config) {
     backupLock,
     operations: operationsRepository,
     hooks: createChangesHooks(changes),
+    backupRequests,
     activity,
     clock,
     logger,
@@ -319,7 +345,7 @@ export async function createApp(config: Config) {
   });
 
   const autoShutdown = createAutoShutdownSettings({
-    repository: createSettingsRepository(database.db),
+    repository: settingsRepository,
     events,
     activity,
     clock,
@@ -384,6 +410,7 @@ export async function createApp(config: Config) {
         changes,
         alerts,
         backupRuns,
+        backupRequests,
         autoShutdown,
         mods,
         world,
@@ -411,6 +438,7 @@ export async function createApp(config: Config) {
     await supervisor.start();
     await modLoadChecks.start();
     await backup.start();
+    await backupRequests.start();
     await alerts.start();
     await gameUpdate.start();
     await players.start();
@@ -424,6 +452,7 @@ export async function createApp(config: Config) {
     modLoadChecks.stop();
     alerts.stop();
     gameUpdate.stop();
+    backupRequests.stop();
     backup.stop();
     autoShutdownScheduler.stop();
     players.stop();

@@ -1,6 +1,7 @@
 import { BACKUP_RUNS_MAX, type BackupRun, type BackupsResponse } from '@dz/shared';
 import { type Clock } from '../../platform/clock';
 import { lastClosedWindow } from './brasilia-time';
+import { type BackupRequestService } from './request-service';
 import { type BackupService } from './service';
 import { type HistoryReader } from './history-reader';
 import { type HistoryRun } from './history-file';
@@ -15,6 +16,7 @@ export interface BackupRunsService {
 export interface BackupRunsServiceDeps {
   history: HistoryReader;
   backup: Pick<BackupService, 'getStatus'>;
+  requests: Pick<BackupRequestService, 'overview'>;
   clock: Clock;
 }
 
@@ -34,14 +36,15 @@ function fromHistory(run: HistoryRun): BackupRun {
 
 // The run the result file talks about, told the way the alert tells it: the state of the backup
 // decides, so the list and the alert of the Painel never contradict each other.
-function fromStatus(status: BackupStatus): BackupRun | null {
+function fromStatus(status: BackupStatus, manualStartedAt: Date | null): BackupRun | null {
   const { lastRun } = status;
   if (!lastRun) return null;
   const base = {
     startedAt: lastRun.startedAt.toISOString(),
     finishedAt: iso(lastRun.finishedAt),
     sizeBytes: null,
-    origin: 'scheduled',
+    // The result file does not tell who asked; the request that led to this run does.
+    origin: manualStartedAt?.getTime() === lastRun.startedAt.getTime() ? 'manual' : 'scheduled',
     removed: false,
   } as const;
   const stuck = lastRun.status === 'running' && status.state !== 'running';
@@ -74,16 +77,21 @@ function missedRun(status: BackupStatus, now: Date): BackupRun | null {
 export function createBackupRunsService({
   history,
   backup,
+  requests,
   clock,
 }: BackupRunsServiceDeps): BackupRunsService {
   return {
     async list() {
       const now = clock.now();
-      const [status, read] = await Promise.all([backup.getStatus(), history.read()]);
+      const [status, read, overview] = await Promise.all([
+        backup.getStatus(),
+        history.read(),
+        requests.overview(),
+      ]);
 
       // The history wins for a run both sources know: it also has the size and the origin.
       const byStart = new Map<string, BackupRun>();
-      const current = fromStatus(status);
+      const current = fromStatus(status, overview.manualStartedAt);
       if (current) byStart.set(current.startedAt, current);
       if (read.kind === 'read') {
         for (const run of read.runs) byStart.set(run.startedAt.toISOString(), fromHistory(run));
@@ -97,7 +105,13 @@ export function createBackupRunsService({
         .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
         .slice(0, BACKUP_RUNS_MAX);
 
-      return { runs, serverNow: now.toISOString(), historyAvailable: read.kind === 'read' };
+      return {
+        runs,
+        serverNow: now.toISOString(),
+        historyAvailable: read.kind === 'read',
+        request: overview.request,
+        nextRequestAt: iso(overview.nextRequestAt),
+      };
     },
   };
 }
