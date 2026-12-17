@@ -11,6 +11,9 @@ export const RECENT_BACKUP_MS = 26 * 60 * 60 * 1000;
 export const LOCK_WAIT_GRACE_MS = 35 * 60 * 1000;
 export const RESULT_FILE_NAME = 'backup-result.json';
 export const MAX_RESULT_FILE_BYTES = 4 * 1024;
+// 90 days of one line a day are a few KB: this is only a guard against a file that went wrong.
+export const HISTORY_FILE_NAME = 'backup-history.jsonl';
+export const MAX_HISTORY_FILE_BYTES = 256 * 1024;
 export const POLL_INTERVAL_MS = 30_000;
 // A date this far ahead of the clock of the API is reported (the clock of the VPS may be wrong).
 export const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
