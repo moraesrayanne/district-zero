@@ -1,6 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { http, HttpResponse, makeAutoShutdownState, server } from '@/test/msw';
 import { renderApp } from '@/test/render-app';
 
 import { DASHBOARD_MOCK } from './config';
@@ -32,6 +33,23 @@ afterEach(() => {
 describe('the sample mode of the Painel', () => {
   it('is on by default', () => {
     expect(DASHBOARD_MOCK).toBe(true);
+  });
+
+  it('keeps the simulated automatic shutdown and never asks the API for it', async () => {
+    let asked = 0;
+    server.use(
+      http.get('/api/auto-shutdown', () => {
+        asked += 1;
+        return HttpResponse.json(makeAutoShutdownState());
+      }),
+    );
+    await renderApp('/');
+    await screen.findByText('Jogadores online', {}, { timeout: 5000 });
+
+    expect(screen.getByRole('switch', { name: 'Desligamento automático' })).toBeEnabled();
+    expect(screen.queryByText('Sem informação')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ainda não ativo')).not.toBeInTheDocument();
+    expect(asked).toBe(0);
   });
 
   it('opens no stream and shows no connection warning', async () => {

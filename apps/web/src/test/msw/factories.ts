@@ -1,6 +1,7 @@
 import {
   ActivityItem,
   ActivityPage,
+  AutoShutdownState,
   ErrorResponse,
   HealthResponse,
   MetricSample,
@@ -79,6 +80,18 @@ export function makePlayers(names: string[] = []): OnlinePlayers {
     checkedAt: NOW,
   });
 }
+
+// The function on, the server off: nothing to count. `status` and `settings` are replaced whole.
+export const makeAutoShutdownState = defineFactory(
+  AutoShutdownState,
+  () =>
+    ({
+      settings: { enabled: true, minutes: 30 },
+      status: { phase: 'idle' },
+      lastIdleStopAt: null,
+      serverNow: new Date().toISOString(),
+    }) as const,
+);
 
 export const makePowerOperationResponse = defineFactory(
   PowerOperationResponse,

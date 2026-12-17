@@ -5,7 +5,7 @@ import { serverApi } from '../api';
 import { DASHBOARD_MOCK } from '../config';
 import { dashboardKeys } from '../keys';
 import { useDashboardRepository, type PowerOptions } from '../repository';
-import type { AutoShutdownChange, DashboardSnapshot, HistoryQuery } from '../types';
+import type { DashboardSnapshot, HistoryQuery } from '../types';
 
 // The server state lives in the query cache, like every other (ADR-0007). The repository pushes
 // each change here, the way the state event of the stream will: nothing on screen reads the
@@ -55,11 +55,7 @@ export function useDashboardActions() {
   const stop = useMutation({ mutationFn: (options?: PowerOptions) => repository.stop(options) });
   const discard = useMutation({ mutationFn: (id: string) => repository.discardPending(id) });
   const discardAll = useMutation({ mutationFn: () => repository.discardAllPending() });
-  const setAutoShutdown = useMutation({
-    mutationFn: (change: AutoShutdownChange) => repository.setAutoShutdown(change),
-  });
-
-  return { start, restart, stop, discard, discardAll, setAutoShutdown };
+  return { start, restart, stop, discard, discardAll };
 }
 
 // Why the start failed and the last lines of its log (E5-08), read when the state gets there. Only

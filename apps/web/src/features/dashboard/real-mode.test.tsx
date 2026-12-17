@@ -5,10 +5,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { axe } from '@/test/axe';
 import {
   alertsState,
+  autoShutdownState,
+  delay,
   http,
   HttpResponse,
   makeActivityItem,
   makeActivityPage,
+  makeAutoShutdownState,
   makeErrorResponse,
   makeMetricSample,
   makeMetricsHistory,
@@ -105,13 +108,210 @@ describe('the Painel with the real server', () => {
     await waitFor(() => expect(bodies).toEqual([{}]));
   });
 
-  it('says the automatic shutdown is not active yet, with no invented time or control', async () => {
-    serve(ON);
-    await openPainel();
+  describe('the automatic shutdown', () => {
+    const MINUTE_MS = 60_000;
+    const switchOf = () => screen.getByRole('switch', { name: 'Desligamento automático' });
+    const minutesField = () => screen.getByLabelText(/Desligar após/);
+    const IDLE_TEXT = 'Quando ligar, desliga após 30 min sem jogadores.';
 
-    expect(screen.getByText('Ainda não ativo')).toBeInTheDocument();
-    expect(screen.queryByText(/Desliga em/)).toBeNull();
-    expect(screen.getByRole('switch', { name: 'Desligamento automático' })).toBeDisabled();
+    // The clock of the server, 3 days behind this computer's: only `serverNow` may count the time.
+    function counting(minutesLeft: number, minutes = 30) {
+      const serverNow = Date.now() - 3 * 24 * 60 * MINUTE_MS;
+      return makeAutoShutdownState({
+        settings: { enabled: true, minutes },
+        status: {
+          phase: 'counting',
+          startedAt: new Date(serverNow - (minutes - minutesLeft) * MINUTE_MS).toISOString(),
+          until: new Date(serverNow + minutesLeft * MINUTE_MS).toISOString(),
+        },
+        serverNow: new Date(serverNow).toISOString(),
+      });
+    }
+
+    it('never says "Ainda não ativo": the card reads the API', async () => {
+      serve(ON);
+      autoShutdownState.set(makeAutoShutdownState({ settings: { enabled: false, minutes: 45 } }));
+      await openPainel();
+
+      expect(await screen.findByText('Desativado')).toBeVisible();
+      expect(screen.queryByText('Ainda não ativo')).toBeNull();
+      expect(switchOf()).not.toBeChecked();
+      expect(minutesField()).toHaveValue(45);
+    });
+
+    it('counts down from the clock of the server, whatever the clock of this computer says', async () => {
+      serve(ON);
+      autoShutdownState.set(counting(18));
+      await openPainel();
+
+      expect(await screen.findByText('Desliga em 18 min se ninguém entrar')).toBeVisible();
+      expect(screen.getByText(/Contagem de 30 min começou às/)).toBeVisible();
+    });
+
+    it('pauses with the players online and waits with the reason, never counting', async () => {
+      serve(ON, ['Jogador1']);
+      autoShutdownState.set(makeAutoShutdownState({ status: { phase: 'paused' } }));
+      const { stream } = await openPainel();
+
+      expect(await screen.findByText('Pausado: 1 jogador online')).toBeVisible();
+
+      stream.send({
+        type: 'autoshutdown',
+        data: makeAutoShutdownState({
+          status: {
+            phase: 'suspended',
+            reason: 'players_unknown',
+            since: new Date().toISOString(),
+          },
+        }),
+      });
+
+      expect(await screen.findByText('Em espera')).toBeVisible();
+      expect(screen.getByText('Não foi possível confirmar quem está jogando.')).toBeVisible();
+      expect(screen.queryByText(/Desliga em/)).toBeNull();
+    });
+
+    it('updates the card of the other administrator with the event, with no reload', async () => {
+      serve(ON);
+      const { stream } = await openPainel();
+      expect(await screen.findByText(IDLE_TEXT)).toBeVisible();
+
+      stream.send({ type: 'autoshutdown', data: counting(12) });
+      expect(await screen.findByText('Desliga em 12 min se ninguém entrar')).toBeVisible();
+
+      stream.send({
+        type: 'autoshutdown',
+        data: makeAutoShutdownState({ settings: { enabled: false, minutes: 60 } }),
+      });
+      expect(await screen.findByText('Desativado')).toBeVisible();
+      expect(switchOf()).not.toBeChecked();
+      expect(minutesField()).toHaveValue(60);
+    });
+
+    it('sends the switch and the minutes to the API', async () => {
+      serve(ON);
+      const user = userEvent.setup();
+      await openPainel();
+      await screen.findByText(IDLE_TEXT);
+
+      await user.click(switchOf());
+      await waitFor(() => expect(autoShutdownState.puts()).toEqual([{ enabled: false }]));
+      expect(await screen.findByText('Desativado')).toBeVisible();
+
+      await user.click(switchOf());
+      await waitFor(() => expect(autoShutdownState.puts()).toHaveLength(2));
+      await user.clear(minutesField());
+      await user.type(minutesField(), '45');
+
+      await waitFor(() =>
+        expect(autoShutdownState.puts()).toEqual([
+          { enabled: false },
+          { enabled: true },
+          { minutes: 45 },
+        ]),
+      );
+      expect(minutesField()).toHaveValue(45);
+    });
+
+    it('puts the switch back and tells the error when the save fails', async () => {
+      serve(ON);
+      autoShutdownState.failPuts(500, 'INTERNAL_ERROR');
+      const user = userEvent.setup();
+      await openPainel();
+      await screen.findByText(IDLE_TEXT);
+
+      await user.click(switchOf());
+
+      expect(
+        await screen.findByText('Algo deu errado do nosso lado. Tente de novo em instantes.'),
+      ).toBeVisible();
+      await waitFor(() => expect(switchOf()).toBeChecked());
+      expect(screen.getByText(IDLE_TEXT)).toBeVisible();
+    });
+
+    it('shows the refusal of the server in the field of the minutes', async () => {
+      serve(ON);
+      autoShutdownState.failPuts(400, 'AUTO_SHUTDOWN_INVALID');
+      const user = userEvent.setup();
+      await openPainel();
+      await screen.findByText(IDLE_TEXT);
+
+      await user.clear(minutesField());
+      await user.type(minutesField(), '45');
+
+      const message = 'Use um valor entre 10 e 240 minutos, de 5 em 5.';
+      expect(await screen.findByText(message)).toBeVisible();
+      expect(minutesField()).toBeInvalid();
+      expect(minutesField()).toHaveAccessibleDescription(message);
+    });
+
+    it('shows the skeleton, not "Desativado", while the first answer is on its way', async () => {
+      serve(ON);
+      server.use(
+        http.get('/api/auto-shutdown', async () => {
+          await delay(150);
+          return HttpResponse.json(makeAutoShutdownState());
+        }),
+      );
+      await openPainel();
+
+      expect(screen.getByText('Carregando o desligamento automático')).toBeInTheDocument();
+      expect(screen.queryByText('Desativado')).toBeNull();
+      expect(await screen.findByText(IDLE_TEXT)).toBeVisible();
+      expect(screen.queryByText('Carregando o desligamento automático')).toBeNull();
+    });
+
+    it('says there is no information when the API does not answer', async () => {
+      serve(ON);
+      server.use(
+        http.get('/api/auto-shutdown', () =>
+          HttpResponse.json(makeErrorResponse({ code: 'INTERNAL_ERROR' }), { status: 500 }),
+        ),
+      );
+      await openPainel();
+
+      expect(await screen.findByText('Sem informação')).toBeVisible();
+      expect(screen.queryByText('Ainda não ativo')).toBeNull();
+      expect(switchOf()).toBeDisabled();
+    });
+
+    it('has no accessibility violation while counting and while waiting', async () => {
+      serve(ON);
+      autoShutdownState.set(counting(18));
+      const { container, stream } = await openPainel();
+      await screen.findByText('Desliga em 18 min se ninguém entrar');
+      expect(await axe(container)).toHaveNoViolations();
+
+      stream.send({
+        type: 'autoshutdown',
+        data: makeAutoShutdownState({
+          status: { phase: 'suspended', reason: 'backup_window', since: new Date().toISOString() },
+        }),
+      });
+      await screen.findByText('Em espera');
+      expect(await axe(container)).toHaveNoViolations();
+    });
+
+    it('is one line on the phone, with the countdown, the reason and no control', async () => {
+      installMatchMedia(390);
+      serve(ON);
+      autoShutdownState.set(counting(18));
+      const { stream } = await openPainel();
+
+      expect(await screen.findByText('Desliga em 18 min se ninguém entrar')).toBeVisible();
+      expect(screen.queryByRole('switch', { name: 'Desligamento automático' })).toBeNull();
+      expect(screen.queryByLabelText(/Desligar após/)).toBeNull();
+
+      stream.send({
+        type: 'autoshutdown',
+        data: makeAutoShutdownState({
+          status: { phase: 'suspended', reason: 'backup_window', since: new Date().toISOString() },
+        }),
+      });
+      expect(
+        await screen.findByText('Desligamento automático em espera: janela do backup'),
+      ).toBeVisible();
+    });
   });
 
   it('shows no sample data: no number is written without a measurement', async () => {
