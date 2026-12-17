@@ -247,11 +247,46 @@ Critérios de aceite 14, 15 e 16.
 
 ---
 
-## 5. Fase 2 · Mundo (épicos, detalhar depois)
+## 5. Fase 2 · Mundo
+
+O épico E12 está detalhado abaixo, tarefa por tarefa. Os demais seguem como épicos, a detalhar antes da fase.
+
+### E12 · Mundo
+
+Critérios de aceite do épico #120. As tarefas E12-23 e E12-25 dependem do que só a mantenedora tem: os dados dos seis mods (Workshop IDs, tabelas e opções) e a janela de validação na VPS.
+
+| ID     | Tarefa                                                                                                | Camada      | Depende de                             | Pronto quando                                        |
+| ------ | ----------------------------------------------------------------------------------------------------- | ----------- | -------------------------------------- | ---------------------------------------------------- |
+| E12-01 | Spike: confirmar o `SandboxVars.lua` no jogo real local e criar o arquivo de exemplo                  | api, docs   | F0-16                                  | Formato real conferido; arquivo de exemplo sintético |
+| E12-02 | `core/lua`: ler a estrutura do `SandboxVars.lua`                                                      | api         | E12-01                                 | Caminho, tipo, valor e posição de cada opção         |
+| E12-03 | `core/lua`: extrair os comentários de cada opção                                                      | api         | E12-02                                 | Descrição, lista, padrão, limites e avisos           |
+| E12-04 | `core/lua`: gravador que troca só o valor das chaves pedidas                                          | api         | E12-02                                 | O resto do texto fica byte a byte igual              |
+| E12-05 | `platform/files`: o `SandboxVars.lua` como segundo arquivo                                            | api         | E12-01, E7-03                          | Mesmas garantias do `district.ini`                   |
+| E12-06 | Contratos no `@dz/shared`: opção, `sandbox.set`, rotas e erros do Mundo                               | shared, web | E12-01, E7-04                          | API e web usam o mesmo contrato                      |
+| E12-07 | Catálogo pt-BR: estrutura, categorias, tipos, listas comuns e teste de integridade                    | api         | E12-03, E12-06                         | Teste recusa entrada malformada                      |
+| E12-08 | Catálogo pt-BR, grupo A: população, comportamento dos zumbis, tempo e calendário, eletricidade e água | api         | E12-07                                 | Passa no teste de integridade                        |
+| E12-09 | Catálogo pt-BR, grupo B: clima e natureza, loot                                                       | api         | E12-07                                 | Passa no teste de integridade                        |
+| E12-10 | Catálogo pt-BR, grupo C: XP e progressão, personagem e sobrevivência, combate                         | api         | E12-07                                 | Passa no teste de integridade                        |
+| E12-11 | Catálogo pt-BR, grupo D: veículos, construção, metaeventos, mundo e mapa, sistema                     | api         | E12-07                                 | Catálogo completo passa no teste                     |
+| E12-12 | Módulo `world`: ler o arquivo e montar esquema e valores por opção                                    | api         | E12-03, E12-05, E12-06, E12-07, E12-13 | `getWorld()` devolve a tela como dados               |
+| E12-13 | Módulo `world`: validação no servidor, `Zombies` → `PopulationMultiplier` e `VERSION` somente leitura | api         | E12-01, E12-03, E12-06                 | Pedido inválido recusado com o problema por opção    |
+| E12-14 | `changes`: aplicar `sandbox.set` (dois arquivos, gravação parcial e retomada)                         | api         | E12-04, E12-05, E12-06, E12-13, E7-05  | Retoma certo se a API cair no meio                   |
+| E12-15 | `changes`: pedido em lote, conflito por chave e descarte das mudanças do Mundo                        | api         | E12-14, E7-06                          | Todas ou nenhuma; `409` com todos os conflitos       |
+| E12-16 | `changes`: desfazer as últimas mudanças nos dois arquivos                                             | api, shared | E12-14, E7-07                          | Prévio com nomes legíveis                            |
+| E12-17 | Endpoints do Mundo: `GET /api/world` e `POST /api/world/changes`                                      | api         | E12-12, E12-13, E12-15                 | Valida, grava na hora ou deixa pendente              |
+| E12-18 | Teste de integração do fluxo completo e da meta de 2 s                                                | api         | E12-16, E12-17                         | Meta medida no CI                                    |
+| E12-19 | Tela Mundo: ligar a leitura à API e tirar os dados de exemplo                                         | web         | E12-17, E2-04                          | Estados de carregando, erro e vazio do design        |
+| E12-20 | Tela Mundo: "Revisar e salvar" de verdade, "Restaurar padrão" e erros de validação                    | web         | E12-19                                 | Cada erro na opção certa                             |
+| E12-21 | Tela Mundo: conflito entre duas pessoas                                                               | web         | E12-15, E12-20                         | Só salva depois de resolver cada conflito            |
+| E12-22 | Pendências, Atividade e "Desfazer" legíveis para as opções do Mundo                                   | web         | E12-14, E12-16, E12-19, E7-08          | Antes e depois, como nos mods                        |
+| E12-23 | Categoria "Mods": catálogo dos seis mods, grupos, link da Workshop e aviso de seção ausente           | api, web    | E12-07, E12-12, E8-02                  | Um grupo por mod, com link                           |
+| E12-24 | Documentação e checklist da conferência manual da tela Mundo                                          | docs        | E12-21, E12-22, E12-23                 | Checklist em `docs/quality.md`                       |
+| E12-25 | **[VPS]** Primeira gravação real do `SandboxVars.lua` na janela de validação                          | ops         | E12-18, E12-24, E11-06                 | Só a opção pedida muda; o mundo segue intacto        |
+
+### Outros épicos da fase
 
 | Épico                                 | Conteúdo                                                                                                                                                                                                                                                                               |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| E12 · Mundo                           | `core/lua` (leitor, extração dos comentários, gravador); catálogo pt-BR das 330 opções; intenção `sandbox.set`; endpoints; tela Mundo (CategoryNav, SettingRow, ReviewDialog, conflito); regras `Zombies` → `PopulationMultiplier` e `VERSION` somente leitura; categoria "Mods"       |
 | MOD-08 · Aviso de atualização de mods | Aba Instalados mostra "Atualização disponível, será baixada ao ligar", calculado sozinho (`time_updated` da Steam contra a data do download em `appworkshop_108600.acf`, formato a conferir); sem botão. Reaproveita o cliente da Steam do E8-01; sem épico ainda, a detalhar com a F2 |
 | E13 · Desligamento automático         | DES-01 a DES-05: contagem sem jogadores, só com certeza, fora da janela do backup, autor "Sistema"; AutoShutdownCard                                                                                                                                                                   |
 
