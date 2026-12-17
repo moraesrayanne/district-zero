@@ -28,7 +28,13 @@ const run = (day: number, overrides: Partial<BackupRun> = {}): BackupRun => ({
 });
 
 const serve = (runs: BackupRun[], historyAvailable = true) => {
-  const response: BackupsResponse = { runs, serverNow: NOW, historyAvailable };
+  const response: BackupsResponse = {
+    runs,
+    serverNow: NOW,
+    historyAvailable,
+    request: null,
+    nextRequestAt: null,
+  };
   backupsState.set(response);
 };
 
@@ -168,7 +174,13 @@ describe('BackupsPage', () => {
     server.use(
       http.get('/api/backups', async () => {
         await new Promise((resolve) => setTimeout(resolve, 50));
-        return HttpResponse.json({ runs: [], serverNow: NOW, historyAvailable: true });
+        return HttpResponse.json({
+          runs: [],
+          serverNow: NOW,
+          historyAvailable: true,
+          request: null,
+          nextRequestAt: null,
+        });
       }),
     );
     await renderWithProviders(<BackupsPage />);
