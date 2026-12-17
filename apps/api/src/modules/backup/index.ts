@@ -10,6 +10,8 @@ export { createResultReader, type ResultReader } from './reader';
 export { createHistoryReader, type HistoryRead, type HistoryReader } from './history-reader';
 export { parseHistoryFile, type HistoryRun, type ParsedHistory } from './history-file';
 export { createBackupRunsRepository } from './repository';
+export { createBackupRunsService, type BackupRunsService } from './runs-service';
+export { createBackupRoutes } from './routes';
 export {
   computeBackupStatus,
   type BackupReason,

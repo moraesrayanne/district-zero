@@ -1,0 +1,43 @@
+import { z } from 'zod';
+
+export const BACKUP_RUNS_MAX = 60;
+
+// Codes, never text: the Portuguese sentence for each one belongs to the screen.
+export const BackupRunReason = z.enum([
+  'lock_timeout',
+  'db_copy_failed',
+  'restic_failed',
+  'restic_incomplete',
+  'unknown',
+  'interrupted',
+  'invalid_result',
+  'missed',
+]);
+export type BackupRunReason = z.infer<typeof BackupRunReason>;
+
+export const BackupRunStatus = z.enum(['running', 'success', 'failure', 'missed']);
+export type BackupRunStatus = z.infer<typeof BackupRunStatus>;
+
+// One run of the backup. `startedAt` identifies it. For `missed` there was no run: `startedAt` is
+// the hour the backup should have started and `finishedAt` is null.
+export const BackupRun = z.strictObject({
+  startedAt: z.iso.datetime(),
+  status: BackupRunStatus,
+  finishedAt: z.iso.datetime().nullable(),
+  reason: BackupRunReason.nullable(),
+  sizeBytes: z.number().int().nonnegative().nullable(),
+  origin: z.enum(['scheduled', 'manual']),
+  // The retention already took the snapshot of this run away.
+  removed: z.boolean(),
+});
+export type BackupRun = z.infer<typeof BackupRun>;
+
+// GET /api/backups: the last 30 days, newest first. All instants are UTC; the screen shows them in
+// Brasilia time.
+export const BackupsResponse = z.strictObject({
+  runs: z.array(BackupRun).max(BACKUP_RUNS_MAX),
+  serverNow: z.iso.datetime(),
+  // false while the script does not write the history (older script, or the file is unreadable).
+  historyAvailable: z.boolean(),
+});
+export type BackupsResponse = z.infer<typeof BackupsResponse>;
