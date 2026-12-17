@@ -76,6 +76,9 @@ import {
   createIngestFrom,
   createPlayerHistory,
   createPlayerHistoryRetention,
+  createPlayerHistoryRoutes,
+  createPlayerHistoryTimeline,
+  type PlayerHistoryTimeline,
 } from '../modules/players-history';
 import {
   createExecutor,
@@ -138,6 +141,7 @@ export interface ModuleDeps {
   supervisor: Supervisor;
   executor: Executor;
   players: PlayersService;
+  playerHistoryTimeline: PlayerHistoryTimeline;
   startFailure: StartFailureService;
   metrics: Metrics;
 }
@@ -152,6 +156,7 @@ const MODULES: readonly ModuleFactory[] = [
   createServerRoutes,
   ({ controller, sessions }) => createServerLogRoutes({ controller, sessions }),
   createPlayersRoutes,
+  ({ playerHistoryTimeline }) => createPlayerHistoryRoutes({ timeline: playerHistoryTimeline }),
   ({ metrics }) => createMetricsRoutes({ history: metrics.history }),
   ({ timeline }) => createActivityRoutes({ timeline }),
   ({ changes, passwordConfirmation }) => createChangesRoutes({ changes, passwordConfirmation }),
@@ -358,6 +363,7 @@ export async function createApp(config: Config) {
     logger,
   });
 
+  const playerHistoryTimeline = createPlayerHistoryTimeline(database.db, { clock });
   const playerHistory = createPlayerHistory(database.db, {
     ingestFrom: createIngestFrom({ store: createSettingsRepository(database.db), clock }),
     logger,
@@ -429,6 +435,7 @@ export async function createApp(config: Config) {
         supervisor,
         executor,
         players,
+        playerHistoryTimeline,
         startFailure,
         metrics,
       }),
