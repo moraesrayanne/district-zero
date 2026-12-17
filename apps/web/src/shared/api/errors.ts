@@ -73,6 +73,12 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   SERVER_NOT_STOPPED:
     'O servidor ainda está ligado, então nada foi gravado. Desligue-o e tente de novo.',
   AUTO_SHUTDOWN_INVALID: `Use um valor entre ${AUTO_SHUTDOWN_MIN_MINUTES} e ${AUTO_SHUTDOWN_MAX_MINUTES} minutos, de ${AUTO_SHUTDOWN_STEP_MINUTES} em ${AUTO_SHUTDOWN_STEP_MINUTES}.`,
+  SETTING_UNKNOWN: 'Essa opção não existe no arquivo do mundo. Atualize a página.',
+  SETTING_READ_ONLY: 'Essa opção só pode ser lida: o jogo cuida dela.',
+  SETTING_VALUE_INVALID:
+    'Algum valor não está dentro do que o jogo aceita. Confira as opções marcadas.',
+  SANDBOX_VARS_INVALID:
+    'O arquivo de opções do mundo está num formato que impede a troca segura. Nada foi alterado.',
   NETWORK_ERROR: 'Sem conexão com o painel. Confira sua internet e tente de novo.',
   SERVICE_UNAVAILABLE: 'O painel está fora do ar no momento. Tente de novo em instantes.',
 };

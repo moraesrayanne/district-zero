@@ -194,6 +194,10 @@ const DESCRIBERS: Record<ActivityAction, (details: Details) => ActivityDescripti
     };
   },
   'changes.applied': () => ({ text: 'aplicou as mudanças pendentes', kind: 'mod' }),
+  'changes.outside_edit': () => ({
+    text: 'viu o arquivo de opções do mundo ser editado fora do painel',
+    kind: 'mod',
+  }),
   'backup.lock_recovered': () => ({
     text: 'liberou o bloqueio de um backup que ficou preso',
     kind: 'backup',

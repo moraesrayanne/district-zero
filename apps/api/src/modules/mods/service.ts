@@ -229,7 +229,7 @@ export function createModsService({
     const removing = new Set<string>();
     for (const intent of pending) {
       if (intent.type === 'mod.install') pendingInstalls.set(intent.workshopId, intent);
-      else removing.add(intent.workshopId);
+      else if (intent.type === 'mod.remove') removing.add(intent.workshopId);
     }
 
     const inFile = unique(lines.workshopItems);
@@ -388,7 +388,7 @@ export function createModsService({
 
   async function planRemoval(workshopId: string): Promise<RemovalPlan> {
     const waiting = (await changes.pending()).find(
-      (change) => change.intent.workshopId === workshopId,
+      (change) => change.intent.type !== 'sandbox.set' && change.intent.workshopId === workshopId,
     );
     if (waiting) {
       throw new AppError('MOD_HAS_PENDING_CHANGE', 'The mod already has a change waiting', {

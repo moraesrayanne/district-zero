@@ -1,11 +1,6 @@
 import { z } from 'zod';
 import { Author } from '../domain/author';
-import {
-  APPLIED_KEY_FILES,
-  APPLIED_KEY_NAMES,
-  ChangeIntent,
-  ChangeWarning,
-} from '../domain/changes';
+import { AppliedKeyRef, ChangeIntent, ChangeWarning } from '../domain/changes';
 import { withPasswordConfirmation } from './account';
 
 // The routes are built by #87 (list, discard) and #88 (undo); the endpoints of the mods answer
@@ -40,9 +35,7 @@ export type AppliedChange = z.infer<typeof AppliedChange>;
 // GET /api/changes/undo: what undoing would do, and how many pending changes it would put aside.
 export const UndoPreviewResponse = z.strictObject({
   available: z.boolean(),
-  keys: z.array(
-    z.strictObject({ file: z.enum(APPLIED_KEY_FILES), key: z.enum(APPLIED_KEY_NAMES) }),
-  ),
+  keys: z.array(AppliedKeyRef),
   changes: z.array(AppliedChange),
   pendingCount: z.number().int().nonnegative(),
 });

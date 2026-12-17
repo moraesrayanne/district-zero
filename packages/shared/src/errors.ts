@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ServerOperation } from './api/server';
 import { Author } from './domain/author';
+import { SandboxKey, SandboxValue } from './domain/changes';
 import { OnlinePlayers } from './domain/players';
 import { SERVER_STATUSES } from './domain/server-status';
 
@@ -50,6 +51,10 @@ export const ERROR_CODES = [
   'MOD_HAS_PENDING_CHANGE',
   'WORKSHOP_ITEM_NOT_FOUND',
   'AUTO_SHUTDOWN_INVALID',
+  'SETTING_UNKNOWN',
+  'SETTING_READ_ONLY',
+  'SETTING_VALUE_INVALID',
+  'SANDBOX_VARS_INVALID',
 ] as const;
 
 export const ErrorCode = z.enum(ERROR_CODES);
@@ -92,6 +97,43 @@ export const ChangeConflictDetails = z.strictObject({
   changeId: z.number().int().positive(),
 });
 export type ChangeConflictDetails = z.infer<typeof ChangeConflictDetails>;
+
+// The same error for the request of the Mundo, that asks for many options at once: all the
+// conflicts, with the value the other person left, so the screen can ask about each one.
+export const ChangeConflictBatchDetails = z.strictObject({
+  conflicts: z
+    .array(
+      z.strictObject({
+        key: SandboxKey,
+        author: Author,
+        changeId: z.number().int().positive(),
+        value: SandboxValue,
+      }),
+    )
+    .min(1),
+});
+export type ChangeConflictBatchDetails = z.infer<typeof ChangeConflictBatchDetails>;
+
+// The `details` of SETTING_VALUE_INVALID: every option that does not fit, and in what way, so the
+// screen marks them all at once. Never the value received.
+export const SETTING_PROBLEM_REASONS = [
+  'type',
+  'min',
+  'max',
+  'choice',
+  'decimals',
+  'text',
+] as const;
+export const SettingProblem = z.strictObject({
+  key: SandboxKey,
+  reason: z.enum(SETTING_PROBLEM_REASONS),
+});
+export type SettingProblem = z.infer<typeof SettingProblem>;
+
+export const SettingValueInvalidDetails = z.strictObject({
+  problems: z.array(SettingProblem).min(1),
+});
+export type SettingValueInvalidDetails = z.infer<typeof SettingValueInvalidDetails>;
 
 // The `details` of AUTO_SHUTDOWN_INVALID: which field of the body is wrong and why, so the card can
 // say the allowed range. `body` is the body as a whole (empty, or a key that does not exist).
