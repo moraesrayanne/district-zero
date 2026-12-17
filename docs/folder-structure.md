@@ -91,6 +91,8 @@ packages/shared/src/
 │   ├── mods.ts
 │   ├── changes.ts
 │   ├── activity.ts
+│   ├── backups.ts          `GET /api/backups`: execuções (`BackupRun`) e se o histórico existe
+│   ├── server-log.ts       `GET /api/server/log`: linha, situação, nível e limites do fluxo do log ao vivo
 │   ├── auto-shutdown.ts    estado, resposta e corpo de `/api/auto-shutdown` (sem "minutos restantes": o navegador calcula)
 │   └── metrics.ts
 ├── events.ts               união de todos os eventos do SSE
@@ -123,14 +125,14 @@ apps/api/src/
 │   │   ├── ports.ts                interfaces que o módulo precisa (relógio, hash…)
 │   │   ├── index.ts                o que o módulo expõe para os outros (o serviço público)
 │   │   └── service.test.ts         testes ao lado do código
-│   ├── server/                     supervisor, energia
+│   ├── server/                     supervisor, energia e o fluxo do log ao vivo (`log-routes.ts`, `GET /api/server/log`)
 │   │   └── players/                jogadores online: serviço, rota e portas (leitura do `*_user.txt`)
 │   ├── mods/                       instalados, Workshop, instalar, remover e a situação depois de ligar
 │   ├── changes/                    pendências, aplicar, descartar, desfazer
 │   ├── activity/                   registro de atividade
 │   ├── metrics/                    coleta e histórico
 │   ├── alerts/                     cálculo dos alertas, "marcar como visto", consulta da versão do jogo
-│   ├── backup/                     trava e resultado do backup
+│   ├── backup/                     trava, resultado e histórico do backup: `history-file.ts` (lê o `backup-history.jsonl`), `history-reader.ts`, `runs-service.ts` (junta histórico e resultado) e `routes.ts` (`GET /api/backups`)
 │   ├── auto-shutdown/              (F2) configuração (`settings`), rotas e o agendador do desligamento automático: reúne os dados da rodada, pede a decisão ao `core` e o desligamento ao executor
 │   └── world/                      (F2) SandboxVars
 │
@@ -142,7 +144,7 @@ apps/api/src/
 │   ├── server-state/               máquina de estados (evento → estado) e o prazo de "Falhou ao ligar"
 │   ├── auto-shutdown/              a decisão do desligamento automático (função pura: dados da rodada → contar, esperar ou desligar)
 │   ├── app-manifest/               lê o `appmanifest_380870.acf` (KeyValues): build, data, ramo
-│   ├── log-markers/                reconhece SteamCMD, etapas, SERVER STARTED, mods; sanitiza linhas de log
+│   ├── log-markers/                reconhece SteamCMD, etapas, SERVER STARTED, mods; sanitiza linhas de log (`sanitizeLiveLogLine` esconde senhas, IPs e SteamIDs do log ao vivo) e deriva o nível da linha (`logLevelOf`)
 │   └── user-log/                   `*_user.txt` → entradas e saídas, e quem está online
 │
 ├── platform/                       adaptadores para o mundo de fora
@@ -151,7 +153,7 @@ apps/api/src/
 │   ├── steam/                      cliente da Steam Web API, fonte do `buildid` do jogo, o modo gravado e os hosts das imagens
 │   ├── workshop-files/             leitura da pasta da Workshop (somente leitura): mod.info e mapas de cada item
 │   ├── files/                      gravação atômica, cópias, restrição de caminhos
-│   ├── events/                     barramento de eventos interno
+│   ├── events/                     barramento de eventos interno e o que os fluxos SSE têm em comum (`sse.ts`: cabeçalhos, batimento, teto de bytes)
 │   ├── game-logs/                  leitura incremental do `*_user.txt` atual (só leitura)
 │   ├── crypto/ · clock/ · logger/ · config/
 │
