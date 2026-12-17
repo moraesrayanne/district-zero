@@ -1,4 +1,10 @@
-import type { AppliedKey, ChangeIntent, ModInstallIntent, ModRemoveIntent } from '@dz/shared';
+import type {
+  AppliedKey,
+  ChangeIntent,
+  ModInstallIntent,
+  ModRemoveIntent,
+  SandboxSetIntent,
+} from '@dz/shared';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppError } from '../../core/errors/app-error';
@@ -18,6 +24,16 @@ const install = (workshopId = '1111111111'): ModInstallIntent => ({
   modIds: [`mod${workshopId}`],
   maps: [],
   requires: [],
+});
+
+const sandbox = (key: string, value: number): SandboxSetIntent => ({
+  type: 'sandbox.set',
+  key,
+  value,
+  expectedPrevious: 4,
+  name: 'Opção de exemplo',
+  valueText: String(value),
+  previousText: '4',
 });
 
 const keys: AppliedKey[] = [
@@ -488,6 +504,33 @@ describe('listAppliedSince', () => {
     expect((await repository.listAppliedSince(NOW)).map((change) => change.id)).toEqual([
       a.changeId,
     ]);
+  });
+});
+
+describe('listLastSandboxApplied', () => {
+  it('gives the last applied change of each option, and leaves out the rest', async () => {
+    const first = await repository.addChange(sandbox('Zombies', 2), ANA);
+    const other = await repository.addChange(sandbox('Zone.Speed', 1), ANA);
+    await repository.addChange(install('1'), ANA);
+    await apply(first.setId);
+    clock.advance(60_000);
+
+    const second = await repository.addChange(sandbox('Zombies', 3), BIA);
+    const pending = await repository.addChange(sandbox('Zombies', 5), BIA);
+    const discarded = await repository.addChange(sandbox('Other', 1), BIA);
+    await repository.markDiscarded([discarded.changeId, pending.changeId], BIA);
+    await apply(second.setId);
+    await repository.addChange(sandbox('Zombies', 6), ANA);
+
+    const last = await repository.listLastSandboxApplied();
+
+    expect(last.map((change) => change.id)).toEqual([other.changeId, second.changeId]);
+    expect(last[1]).toMatchObject({ authorUserId: BIA, status: 'applied' });
+  });
+
+  it('is empty when nothing was applied', async () => {
+    await repository.addChange(sandbox('Zombies', 2), ANA);
+    expect(await repository.listLastSandboxApplied()).toEqual([]);
   });
 });
 
