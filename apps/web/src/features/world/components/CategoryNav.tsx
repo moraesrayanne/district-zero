@@ -3,7 +3,8 @@ import { cn } from '@/shared/utils/cn';
 interface CategoryNavItem {
   id: string;
   name: string;
-  count: number;
+  // Unknown while the options are loading.
+  count?: number;
   // Some option of the category is not the game's default.
   hasChanged: boolean;
   // The filters leave nothing of the category on the screen.
@@ -43,7 +44,9 @@ export function CategoryNav({ categories, onSelect }: CategoryNavProps) {
               className="size-1.5 rounded-full bg-mark-changed"
             />
           )}
-          <span className="font-mono text-[11.5px] font-normal text-text-faint">{count}</span>
+          {count !== undefined && (
+            <span className="font-mono text-[11.5px] font-normal text-text-faint">{count}</span>
+          )}
         </button>
       ))}
     </nav>

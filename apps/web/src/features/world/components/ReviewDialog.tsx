@@ -24,7 +24,6 @@ interface ReviewDialogProps {
   diff: DiffEntry[];
   // Conflicts still to decide, by option key.
   conflicts: Map<string, WorldConflict>;
-  administrators: string[];
   saving: boolean;
   onKeepTheirs: (conflict: WorldConflict) => void;
   onUseMine: (conflict: WorldConflict) => void;
@@ -38,7 +37,6 @@ export function ReviewDialog({
   onOpenChange,
   diff,
   conflicts,
-  administrators,
   saving,
   onKeepTheirs,
   onUseMine,
@@ -151,7 +149,7 @@ export function ReviewDialog({
             <span className="mr-auto text-[12.5px] text-text-muted">
               {blocked
                 ? 'Resolva o conflito para salvar.'
-                : `${administrators.join(' e ')} veem quem alterou cada opção.`}
+                : 'A Atividade guarda quem alterou cada opção.'}
             </span>
             <Button
               ref={backRef}

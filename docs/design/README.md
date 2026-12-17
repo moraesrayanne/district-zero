@@ -77,8 +77,7 @@ definem layout nem tokens.
 
 ## Telas fora do primeiro corte
 
-As telas Mods, Mundo, Atividade, Conta, Backups e Log já existem no front, fiéis ao design e com
-dados de exemplo, mas **ficam fechadas na produção** (issue #166). O que as liga é a variável
+As telas Backups e Log já existem no front, fiéis ao design e com dados de exemplo, mas **ficam fechadas na produção** (issue #166). O que as liga é a variável
 `VITE_SAMPLE_SCREENS`:
 
 | Ambiente | Valor | Efeito |
@@ -89,8 +88,12 @@ dados de exemplo, mas **ficam fechadas na produção** (issue #166). O que as li
 
 Para ver as telas num build, use `$env:VITE_SAMPLE_SCREENS='true'; yarn workspace @dz/web build` (só para
 conferência local; o `test:dist` falha de propósito com esse valor). Quando a API de cada tela
-existir (E7 para Mods, E12 para Mundo e a de cada uma das outras), o portão dela sai de
-`apps/web/src/app/features.ts`.
+existir, o portão dela sai de `apps/web/src/app/features.ts`.
+
+O Mundo já saiu desse grupo (E12): a tela lê `GET /api/world` e abre em qualquer build, sem
+`VITE_SAMPLE_SCREENS`. Os dados de exemplo dela viraram fixture de teste
+(`apps/web/src/features/world/test/`), servida pelo MSW, e não entram no pacote. Em
+`yarn dev` o Mundo precisa da API local: use `VITE_DEV_FAKE_SESSION=false`.
 
 ## Segurança
 

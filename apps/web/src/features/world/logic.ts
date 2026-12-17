@@ -21,12 +21,19 @@ export function isNumeric(setting: WorldSetting): boolean {
 
 // "Alterado": the value is not the one the game ships with. A read-only option is never altered.
 export function isChanged(setting: WorldSetting, value: SettingValue): boolean {
-  return setting.kind !== 'locked' && String(value) !== String(setting.default);
+  if (setting.kind === 'locked' || setting.default === undefined) return false;
+  return String(value) !== String(setting.default);
+}
+
+// The text of a list option: the value is the number of the file, the label is what the person reads.
+export function labelOf(setting: WorldSetting, value: SettingValue): string {
+  return setting.choices?.find((choice) => choice.value === String(value))?.label ?? String(value);
 }
 
 // How a value reads in the review and next to the default: "Sim", "300 zumbis", "Normal".
 export function formatValue(setting: WorldSetting, value: SettingValue): string {
   if (setting.kind === 'bool') return value ? 'Sim' : 'Não';
+  if (setting.kind === 'enum') return labelOf(setting, value);
   if (setting.unit && isNumeric(setting)) return `${String(value)} ${setting.unit}`;
   return String(value);
 }
