@@ -18,7 +18,13 @@ import {
 } from '@dz/shared';
 import { AppError } from '../../core/errors/app-error';
 import { IniError, readModLines, replaceModLines, type ModLines } from '../../core/ini';
-import { LuaError, readSandboxVars, replaceSandboxValues, type LuaEntry } from '../../core/lua';
+import {
+  LuaError,
+  readSandboxVars,
+  replaceSandboxValues,
+  restoreSandboxLiterals,
+  type LuaEntry,
+} from '../../core/lua';
 import { applyIntents, ModOrderError, type ModIntent } from '../../core/mod-order';
 import { type Logger } from '../../platform/logger';
 import { type ActivityService } from '../activity';
@@ -294,28 +300,45 @@ function summaryOf(change: ChangeRecord) {
   };
 }
 
+// The name of each option of the world that the sets changed, as the person saw it.
+function optionNames(sets: readonly AppliedSet[]): Map<string, string> {
+  const names = new Map<string, string>();
+  for (const { intent } of sets.flatMap((set) => set.changes)) {
+    if (intent.type === 'sandbox.set') names.set(intent.key, intent.name);
+  }
+  return names;
+}
+
+interface UndoKey {
+  file: ConfigFileName;
+  key: string;
+  // The value of before the cycle (the oldest `previous`) and the last one written.
+  restore: string;
+  lastApplied: string;
+}
+
 interface UndoPlan {
   sets: AppliedSet[];
-  // Per key: the value of before the cycle (the oldest `previous`) and the last one written.
-  keys: { key: AppliedKey['key']; restore: string; lastApplied: string }[];
+  keys: UndoKey[];
 }
 
 const KEY_NAMES: AppliedKey['key'][] = ['Mods', 'WorkshopItems', 'Map'];
 
-// Pure. An undo set in the cycle means that one was done already: it is not undone.
+// Pure. Per file and key: the oldest `previous` and the last `applied` of the sets of the cycle. An
+// undo set in the cycle means that one was done already: it is not undone.
 function undoPlanOf(sets: readonly AppliedSet[]): UndoPlan | null {
   if (sets.some((set) => set.kind === 'undo')) return null;
   const touching = sets.filter((set) => set.appliedKeys.length > 0);
-  const keys = KEY_NAMES.flatMap((name) => {
-    const values = touching.flatMap((set) =>
-      set.appliedKeys.filter((key) => key.file === FILE && key.key === name),
-    );
-    const oldest = values[0];
-    const newest = values.at(-1);
-    return oldest && newest
-      ? [{ key: name, restore: oldest.previous, lastApplied: newest.applied }]
-      : [];
-  });
+  const grouped = new Map<string, UndoKey>();
+  for (const key of touching.flatMap((set) => set.appliedKeys)) {
+    const id = `${key.file}:${key.key}`;
+    const restore = grouped.get(id)?.restore ?? key.previous;
+    grouped.set(id, { file: key.file, key: key.key, restore, lastApplied: key.applied });
+  }
+  const keys = [
+    ...KEY_NAMES.flatMap((name) => grouped.get(`${FILE}:${name}`) ?? []),
+    ...[...grouped.values()].filter((key) => key.file === SANDBOX_FILE),
+  ];
   return keys.length === 0 ? null : { sets: [...touching], keys };
 }
 
@@ -904,36 +927,30 @@ export function createChangesService({
     return undoPlanOf(await repository.listAppliedSets(await cycle.lastReachedOn()));
   }
 
-  // With the container stopped: the lines go back to what they were before the cycle, whatever
-  // they are now (an edit made outside is recorded, not refused).
-  async function restoreLines(context: OperationContext) {
-    await assertStopped();
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      const plan = await planUndo();
-      if (!plan) throw new AppError('NOTHING_TO_UNDO', 'There is nothing to undo');
-      const file = await files.readConfigFile(FILE);
+  interface Restored {
+    keys: StoredKey[];
+    skipped: { key: string; reason: string }[];
+    externalEdit: boolean;
+  }
 
+  // The lines of the district.ini go back to what they were before the cycle, whatever they are now.
+  async function restoreIni(keys: readonly UndoKey[]): Promise<Restored> {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const file = await files.readConfigFile(FILE);
       let text: string;
       let current: ModLines;
       try {
         current = readModLines(file.text);
         const next = { ...current };
-        for (const { key, restore } of plan.keys) {
-          next[LIST_OF_KEY[key]] = restore === '' ? [] : restore.split(';');
+        for (const { key, restore } of keys) {
+          next[LIST_OF_KEY[key as AppliedKey['key']]] = restore === '' ? [] : restore.split(';');
         }
         text = replaceModLines(file.text, next);
       } catch (error) {
         throw fileProblem(error);
       }
 
-      const valueOf = (key: AppliedKey['key']) => join(current[LIST_OF_KEY[key]]);
-      const appliedKeys = plan.keys.flatMap(({ key, restore }) =>
-        valueOf(key) === restore
-          ? []
-          : [{ file: FILE, key, previous: valueOf(key), applied: restore } as const],
-      );
-      const externalEdit = plan.keys.some(({ key, lastApplied }) => valueOf(key) !== lastApplied);
-
+      const valueOf = (key: string) => join(current[LIST_OF_KEY[key as AppliedKey['key']]]);
       if (text !== file.text) {
         try {
           await files.replaceConfigFile(FILE, { expectedSha256: file.sha256, text });
@@ -942,25 +959,124 @@ export function createChangesService({
           throw error;
         }
       }
-      await repository.createUndoSet({
-        undoOf: plan.sets.map((set) => set.id),
-        appliedKeys,
-        operationId: context.operationId,
-      });
-      await record({
-        actor: context.requestedBy.kind === 'user' ? context.requestedBy.id : 'system',
-        action: 'changes.undone',
-        details: {
-          operationId: context.operationId,
-          keys: plan.keys.map(({ key }) => key),
-          sets: plan.sets.slice(0, DETAILS_LIST_MAX).map((set) => set.id),
-          changes: plan.sets.reduce((total, set) => total + set.changes.length, 0),
-          ...(externalEdit ? { externalEdit: true } : {}),
-        },
-      });
-      return;
+      return {
+        keys: keys.flatMap(({ key, restore }) =>
+          valueOf(key) === restore
+            ? []
+            : [{ file: FILE, key, previous: valueOf(key), applied: restore } as StoredKey],
+        ),
+        skipped: [],
+        externalEdit: keys.some(({ key, lastApplied }) => valueOf(key) !== lastApplied),
+      };
     }
     throw new AppError('FILE_CHANGED', 'The file changed again while it was being written');
+  }
+
+  // The options of the SandboxVars.lua go back with the literal they had, byte for byte. An option
+  // the game took out of the file, or a literal that is not readable, is left out and listed: the
+  // person is in a failed start without a shell, so what can go back goes back.
+  async function restoreSandbox(keys: readonly UndoKey[]): Promise<Restored> {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const file = await files.readConfigFile(SANDBOX_FILE);
+      let found: Map<string, string>;
+      let result: ReturnType<typeof restoreSandboxLiterals>;
+      try {
+        found = new Map(readSandboxVars(file.text).map((entry) => [entry.path, entry.literal]));
+        result = restoreSandboxLiterals(
+          file.text,
+          keys.map(({ key, restore }) => ({ path: key, literal: restore })),
+        );
+      } catch (error) {
+        throw fileProblem(error);
+      }
+
+      if (result.text !== file.text) {
+        try {
+          await files.replaceConfigFile(SANDBOX_FILE, {
+            expectedSha256: file.sha256,
+            text: result.text,
+          });
+        } catch (error) {
+          if (error instanceof AppError && error.code === 'FILE_CHANGED' && attempt === 0) continue;
+          throw error;
+        }
+      }
+      const back = new Set(result.restored);
+      const skipped = new Set(result.skipped.map(({ path }) => path));
+      return {
+        keys: keys.flatMap(({ key, restore }) => {
+          const now = found.get(key);
+          return back.has(key) && now !== undefined && now !== restore
+            ? [{ file: SANDBOX_FILE, key, previous: now, applied: restore }]
+            : [];
+        }),
+        skipped: result.skipped.map(({ path, reason }) => ({ key: path, reason })),
+        // Only an option that was there and was not put back by something else.
+        externalEdit: keys.some(
+          ({ key, lastApplied }) => !skipped.has(key) && !sameLiteral(found.get(key), lastApplied),
+        ),
+      };
+    }
+    throw new AppError('FILE_CHANGED', 'The file changed again while it was being written');
+  }
+
+  // With the container stopped: the keys of the last cycle go back to what they were before it,
+  // in each file that has some (the one that has none is not even read), whatever they are now (an
+  // edit made outside is recorded, not refused). The district.ini goes first. If the second file
+  // fails, the first stays restored and doing it again finishes: what is already back is not
+  // touched.
+  async function restoreFiles(context: OperationContext) {
+    await assertStopped();
+    const plan = await planUndo();
+    if (!plan) throw new AppError('NOTHING_TO_UNDO', 'There is nothing to undo');
+
+    const appliedKeys: StoredKey[] = [];
+    const skipped: Restored['skipped'] = [];
+    let externalEdit = false;
+    for (const [name, restoreFile] of [
+      [FILE, restoreIni],
+      [SANDBOX_FILE, restoreSandbox],
+    ] as const) {
+      const keys = plan.keys.filter((key) => key.file === name);
+      if (keys.length === 0) continue;
+      const restored = await restoreFile(keys);
+      appliedKeys.push(...restored.keys);
+      skipped.push(...restored.skipped);
+      externalEdit ||= restored.externalEdit;
+    }
+
+    await repository.createUndoSet({
+      undoOf: plan.sets.map((set) => set.id),
+      appliedKeys,
+      operationId: context.operationId,
+    });
+    const names = optionNames(plan.sets);
+    const settings = plan.keys
+      .filter((key) => key.file === SANDBOX_FILE)
+      .slice(0, DISCARD_LIST_MAX)
+      .map(({ key }) => ({
+        key: key.slice(0, DISCARD_TITLE_MAX * 2),
+        name: (names.get(key) ?? key).slice(0, DISCARD_TITLE_MAX),
+      }));
+    await record({
+      actor: context.requestedBy.kind === 'user' ? context.requestedBy.id : 'system',
+      action: 'changes.undone',
+      details: {
+        operationId: context.operationId,
+        keys: plan.keys.slice(0, DISCARD_LIST_MAX).map(({ key }) => key),
+        sets: plan.sets.slice(0, DETAILS_LIST_MAX).map((set) => set.id),
+        changes: plan.sets.reduce((total, set) => total + set.changes.length, 0),
+        ...(settings.length === 0 ? {} : { settings }),
+        ...(skipped.length === 0
+          ? {}
+          : {
+              skipped: skipped
+                .slice(0, DISCARD_LIST_MAX)
+                .map(({ key, reason }) => ({ key, reason })),
+            }),
+        ...(externalEdit ? { externalEdit: true } : {}),
+      },
+    });
   }
 
   async function submitMany(
@@ -996,7 +1112,11 @@ export function createChangesService({
       const authors = await authorsOf(changes.map(({ change }) => change.authorUserId));
       return {
         available: true,
-        keys: plan.keys.map(({ key }) => ({ file: FILE, key })),
+        keys: plan.keys.map(({ file, key }) =>
+          file === FILE
+            ? { file: FILE, key: key as AppliedKey['key'] }
+            : { file: SANDBOX_FILE, key },
+        ),
         changes: changes.flatMap(({ set, change }) => {
           const author = authors.get(change.authorUserId);
           return author
@@ -1027,7 +1147,7 @@ export function createChangesService({
         { author: actor, ...(ip === undefined ? {} : { ip }) },
         {
           name: 'restore',
-          run: restoreLines,
+          run: restoreFiles,
         },
       );
       return { operationId: handle.operation.id };

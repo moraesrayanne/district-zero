@@ -4,6 +4,7 @@ import {
   LuaError,
   readSandboxVars,
   replaceSandboxValues,
+  restoreSandboxLiterals,
   type LuaErrorCode,
   type SandboxChange,
 } from './index';
@@ -403,5 +404,105 @@ describe('replaceSandboxValues: the rest of the file stays the same', () => {
     const after = readSandboxVars(result.text);
     expect(after.map(({ path, value }) => ({ path, value }))).toEqual(changes);
     expect(after.map((entry) => entry.meta)).toEqual(entries.map((entry) => entry.meta));
+  });
+});
+
+describe('restoreSandboxLiterals', () => {
+  const restore = (restores: { path: string; literal: string }[], text = SAMPLE) =>
+    restoreSandboxLiterals(text, restores);
+
+  it('puts back the literal with the same bytes, `1.0` as `1.0`', () => {
+    const changed = set('RollsMultiplier', 2.5).text;
+
+    const result = restore([{ path: 'RollsMultiplier', literal: '1.0' }], changed);
+
+    expect(result.text).toBe(SAMPLE);
+    expect(result.restored).toEqual(['RollsMultiplier']);
+    expect(result.skipped).toEqual([]);
+  });
+
+  it('puts back an integer, a yes-or-no and a text, in two tables, byte for byte', () => {
+    const changed = replaceSandboxValues(SAMPLE, [
+      { path: 'Zombies', value: 2 },
+      { path: 'ZombieMigrate', value: false },
+      { path: 'ZombieConfig.PopulationPeakDay', value: 90 },
+      { path: 'LootItemRemovalList', value: 'Base.Axe' },
+    ]).text;
+    expect(changed).not.toBe(SAMPLE);
+
+    const result = restore(
+      [
+        { path: 'Zombies', literal: '4' },
+        { path: 'ZombieMigrate', literal: 'true' },
+        { path: 'ZombieConfig.PopulationPeakDay', literal: '28' },
+        { path: 'LootItemRemovalList', literal: '""' },
+      ],
+      changed,
+    );
+
+    expect(result.text).toBe(SAMPLE);
+    expect(result.restored).toHaveLength(4);
+  });
+
+  it('leaves the file alone when it already has the literal', () => {
+    const result = restore([{ path: 'Zombies', literal: '4' }]);
+
+    expect(result.text).toBe(SAMPLE);
+    expect(result.restored).toEqual(['Zombies']);
+  });
+
+  it('skips an option that is gone from the file and restores the others', () => {
+    const changed = set('Zombies', 2).text;
+
+    const result = restore(
+      [
+        { path: 'Gone.Option', literal: '1' },
+        { path: 'Zombies', literal: '4' },
+      ],
+      changed,
+    );
+
+    expect(result.text).toBe(SAMPLE);
+    expect(result.skipped).toEqual([{ path: 'Gone.Option', reason: 'missing' }]);
+  });
+
+  it.each([
+    ['text that is not a literal', 'abc def'],
+    ['two values', '1, Other = 2'],
+    ['a comment', '1 -- x'],
+    ['spaces around', ' 1'],
+    ['nothing', ''],
+    ['a text with a break', '"a\\nb"'],
+    ['a call', 'os.exit()'],
+    ['another type', 'true'],
+  ])('skips a literal that the reader does not recognize: %s', (_name, literal) => {
+    const changed = set('Zombies', 2).text;
+
+    const result = restore([{ path: 'Zombies', literal }], changed);
+
+    expect(result.text).toBe(changed);
+    expect(result.restored).toEqual([]);
+    expect(result.skipped).toEqual([{ path: 'Zombies', reason: 'unreadable' }]);
+  });
+
+  it('never writes what could change what the file does, even when it is a quoted text', () => {
+    const result = restore([{ path: 'LootItemRemovalList', literal: '"a]]b"' }]);
+
+    expect(result.text).toBe(SAMPLE);
+    expect(result.skipped).toEqual([{ path: 'LootItemRemovalList', reason: 'unreadable' }]);
+  });
+
+  it('refuses the same option twice, and a file that cannot be read', () => {
+    expect(
+      failure(() =>
+        restore([
+          { path: 'Zombies', literal: '4' },
+          { path: 'Zombies', literal: '3' },
+        ]),
+      ).code,
+    ).toBe('LUA_KEY_DUPLICATED');
+    expect(failure(() => restoreSandboxLiterals('SandboxVars = {', [])).code).toBe(
+      'LUA_UNEXPECTED_END',
+    );
   });
 });
