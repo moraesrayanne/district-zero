@@ -117,6 +117,64 @@ como execução interrompida. O tempo limite da trava do backup (4 horas, em
   no `backup.log`. O snapshot foi salvo, então o resultado continua `success`.
 - O `restic check` dominical é só informativo e não altera o resultado.
 
+## Histórico das execuções
+
+O `backup-result.json` guarda só a **última** execução. A lista de backups do dashboard (épico E14)
+precisa de várias; por isso o script também mantém `<pasta-run>/backup-history.jsonl`. A API só lê
+este arquivo (e o de resultado), nunca o repositório do restic: ler o restic exigiria a senha dele e o
+repositório montados no contêiner da API.
+
+- **Quem usa o quê:** o `backup-result.json` continua sendo a fonte do estado "em andamento" e do
+  alerta de falha. O histórico só serve à lista. Para uma mesma execução terminada, os campos em
+  comum (`status`, `startedAt`, `finishedAt`, `reason`, `exitCode`, `snapshotId`) são **iguais** nos
+  dois, para a lista e o alerta nunca discordarem.
+- **Formato:** JSONL, uma linha JSON por execução **terminada** (`success` ou `failure`; o `running`
+  não entra), em UTC como no arquivo de resultado.
+- **Permissão:** `644`, dono UID 1000, na mesma pasta do resultado.
+
+| Campo        | Quando aparece | Conteúdo                                                                            |
+| ------------ | -------------- | ----------------------------------------------------------------------------------- |
+| `version`    | sempre         | `1`. Campos novos podem ser acrescentados sem mudar o número                        |
+| `status`     | sempre         | `success` ou `failure`                                                              |
+| `startedAt`  | sempre         | Início da execução                                                                  |
+| `finishedAt` | sempre         | Fim da execução                                                                     |
+| `reason`     | só em failure  | Os mesmos códigos do arquivo de resultado                                           |
+| `exitCode`   | só em failure  | Código de saída do passo que falhou (número)                                        |
+| `snapshotId` | só em success  | Opcional: id curto do snapshot do restic (hexadecimal)                              |
+| `sizeBytes`  | só em success  | Opcional: inteiro, o `total_bytes_processed` do resumo do `restic backup`           |
+| `origin`     | opcional       | `scheduled` (padrão, se ausente) ou `manual` (usado pelo "Criar backup agora", E15) |
+| `removed`    | opcional       | `true` quando a retenção (`forget --prune`) já apagou o snapshot                    |
+
+O `sizeBytes` é o tamanho do que o backup **cobriu** (o mundo, o `Server`, o banco e as cópias), que
+é o número que a pessoa entende. O espaço novo ocupado no repositório, depois da deduplicação, é
+pequeno e não é registrado.
+
+### Como o script escreve
+
+- **Acrescentar:** uma linha por execução terminada, com um único `>>` e abaixo de 1 KB, para a linha
+  ser gravada inteira. Como o resultado, o JSON é montado só com valores fixos (datas, códigos,
+  números e ids hexadecimais): **nenhuma saída do restic entra**.
+- **Marcar `removed`:** depois do `forget --prune`, o script compara os ids que o repositório ainda
+  tem com os do histórico e reescreve o arquivo marcando `removed: true` nas linhas cujo snapshot
+  sumiu.
+- **Cortar:** na mesma reescrita, descarta as linhas com mais de **90 dias**. A tela mostra os
+  últimos 30 dias; o recorte é da API.
+- **Reescrever** é sempre de forma atômica: arquivo temporário na mesma pasta e `mv`.
+- Uma falha ao gravar o histórico não muda o resultado do backup: vira um aviso no `backup.log`, como
+  a falha de escrita do arquivo de resultado.
+
+### Como a API lê
+
+- Arquivo ausente: o script ainda não grava o histórico. A API mostra pelo menos o último resultado.
+- Última linha cortada (o script parou no meio de uma escrita): é descartada.
+- Linha que não é JSON, com campo faltando ou com `version` diferente de `1`: é ignorada com um
+  aviso (só a contagem, nunca o conteúdo), e as outras continuam sendo lidas.
+- Campo que a versão 1 não conhece é aceito; um `reason` desconhecido vira `unknown`.
+- Duas linhas com o mesmo `startedAt` (uma reescrita): vale a última.
+- Arquivo acima do limite de tamanho: ilegível, com aviso.
+
+Exemplos sintéticos, um por regra acima, em `apps/api/test/fixtures/backup/history/`.
+
 ## Cópia do banco do dashboard
 
 Copiar o arquivo do SQLite com a API gravando pode gerar uma cópia corrompida. Por isso o script usa
