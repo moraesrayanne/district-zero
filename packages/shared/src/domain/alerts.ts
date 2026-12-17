@@ -8,6 +8,7 @@ export const ALERT_KINDS = [
   'changes.unapplied',
   'changes.pending',
   'backup.running',
+  'game.update_available',
 ] as const;
 export const AlertKind = z.enum(ALERT_KINDS);
 export type AlertKind = z.infer<typeof AlertKind>;
@@ -22,6 +23,7 @@ export const ALERT_SEVERITY_OF: Record<AlertKind, AlertSeverity> = {
   'changes.unapplied': 'pending',
   'changes.pending': 'pending',
   'backup.running': 'neutral',
+  'game.update_available': 'neutral',
 };
 
 // The order of the list: the most severe first, and a fixed order inside the same level.
@@ -77,10 +79,24 @@ export const ChangesUnappliedAlert = z.strictObject({
   data: z.strictObject({ count: z.number().int().positive() }),
 });
 
+// A build of the game on Steam other than the installed one (ADR-0014). It is downloaded on the
+// next start, and it takes no "Marcar como visto".
+export const GameUpdateAvailableAlert = z.strictObject({
+  kind: z.literal('game.update_available'),
+  id: AlertId,
+  data: z.strictObject({
+    // `public` when the installed game follows no beta branch.
+    branch: z.string().min(1).max(60),
+    installedBuildId: z.string().min(1).max(20),
+    latestBuildId: z.string().min(1).max(20),
+  }),
+});
+
 export const Alert = z.discriminatedUnion('kind', [
   BackupFailedAlert,
   ChangesUnappliedAlert,
   ChangesPendingAlert,
   BackupRunningAlert,
+  GameUpdateAvailableAlert,
 ]);
 export type Alert = z.infer<typeof Alert>;

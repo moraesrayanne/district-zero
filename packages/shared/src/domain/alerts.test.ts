@@ -14,15 +14,28 @@ const pending = {
   id: 'changes.pending',
   data: { count: 2, authors: [{ kind: 'user', id: 1, name: 'Ana' }, { kind: 'system' }] },
 };
+const gameUpdate = {
+  kind: 'game.update_available',
+  id: 'game.update_available',
+  data: { branch: 'public', installedBuildId: '1000001', latestBuildId: '1000002' },
+};
 const unapplied = { kind: 'changes.unapplied', id: 'changes.unapplied', data: { count: 1 } };
 
 describe('Alert', () => {
-  it.each([failed, running, pending, unapplied])('accepts $kind', (alert) => {
+  it.each([failed, running, pending, unapplied, gameUpdate])('accepts $kind', (alert) => {
     expect(Alert.parse(alert)).toEqual(alert);
   });
 
   it.each([
     ['an unknown kind', { ...failed, kind: 'game.update' }],
+    [
+      'a game update with a field outside the contract',
+      { ...gameUpdate, data: { ...gameUpdate.data, path: '/x' } },
+    ],
+    [
+      'a game update without a build',
+      { ...gameUpdate, data: { ...gameUpdate.data, latestBuildId: '' } },
+    ],
     ['a field outside the contract', { ...running, data: { since: null, path: '/run' } }],
     ['a count of zero', { ...unapplied, data: { count: 0 } }],
     ['an id with spaces', { ...failed, id: 'run: today' }],
@@ -38,6 +51,7 @@ describe('Alert', () => {
       'changes.unapplied': 'pending',
       'changes.pending': 'pending',
       'backup.running': 'neutral',
+      'game.update_available': 'neutral',
     });
   });
 });
