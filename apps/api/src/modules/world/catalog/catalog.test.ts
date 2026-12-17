@@ -335,3 +335,32 @@ describe('the second group of texts (E12-09)', () => {
     expect(catalogEntryOf('LootItemRemovalList')?.hint).toMatch(/vírgulas/);
   });
 });
+
+describe('the third group of texts (E12-10)', () => {
+  const COUNTS = { xp: 39, character: 26, combat: 9 } as const;
+
+  it.each(Object.entries(COUNTS))(
+    'has all the options of %s, with no key repeated',
+    (id, total) => {
+      const entries = ENTRIES_BY_CATEGORY[id as keyof typeof COUNTS];
+
+      expect(entries).toHaveLength(total);
+      expect(new Set(entries.map((entry) => entry.key)).size).toBe(total);
+      expect(CATEGORIES.find((category) => category.id === id)?.expectedCount).toBe(total);
+    },
+  );
+
+  it('writes the XP of each skill with the unit ×, by the name of the skill', () => {
+    const skills = ENTRIES_BY_CATEGORY.xp.filter((entry) =>
+      entry.key.startsWith('MultiplierConfig.'),
+    );
+
+    expect(skills.filter((entry) => entry.unit === '×')).toHaveLength(skills.length - 1);
+    expect(catalogEntryOf('MultiplierConfig.Woodwork')?.name).toBe('XP de Carpintaria');
+  });
+
+  it('translates the long lists whole, never in part', () => {
+    expect(Object.keys(catalogEntryOf('NegativeTraitsPenalty')?.labels ?? {})).toHaveLength(4);
+    expect(Object.keys(catalogEntryOf('EnablePoisoning')?.labels ?? {})).toHaveLength(3);
+  });
+});
