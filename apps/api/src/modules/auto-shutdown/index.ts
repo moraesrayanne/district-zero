@@ -8,3 +8,9 @@ export {
   type SettingsChange,
   type StatusSource,
 } from './settings-service';
+export {
+  createAutoShutdownScheduler,
+  ROUND_INTERVAL_MS,
+  type AutoShutdownScheduler,
+  type AutoShutdownSchedulerDeps,
+} from './scheduler';

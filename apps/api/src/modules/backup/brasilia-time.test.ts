@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BACKUP_TOLERANCE_MS } from './constants';
-import { isInBackupWindow } from './brasilia-time';
+import { isInBackupWindow, todayWindowStart } from './brasilia-time';
 
 const LEAD_MS = 15 * 60 * 1000;
 const span = { lead: LEAD_MS, tolerance: BACKUP_TOLERANCE_MS };
@@ -51,5 +51,20 @@ describe('isInBackupWindow', () => {
 
   it('throws on an invalid date', () => {
     expect(() => isInBackupWindow(new Date('nope'), span)).toThrow(RangeError);
+  });
+});
+
+describe('todayWindowStart', () => {
+  it('is 03:00 of the date of Brasilia, not of UTC', () => {
+    expect(todayWindowStart(new Date('2026-12-16T15:00:00Z')).toISOString()).toBe(
+      '2026-12-16T06:00:00.000Z',
+    );
+    expect(todayWindowStart(new Date('2026-12-17T02:30:00Z')).toISOString()).toBe(
+      '2026-12-16T06:00:00.000Z',
+    );
+  });
+
+  it('throws on an invalid date', () => {
+    expect(() => todayWindowStart(new Date('nope'))).toThrow(RangeError);
   });
 });
