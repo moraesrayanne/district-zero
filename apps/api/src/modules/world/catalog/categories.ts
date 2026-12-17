@@ -1,4 +1,4 @@
-import { type WorldCategoryId } from '@dz/shared';
+import { WORLD_CATEGORY_INFO, type WorldCategoryId } from '@dz/shared';
 
 export interface CatalogCategory {
   id: WorldCategoryId;
@@ -12,29 +12,31 @@ export interface CatalogCategory {
   expectedCount: number;
 }
 
-// In the order of the screen, which is the order of WORLD_CATEGORY_IDS.
-export const CATEGORIES: readonly CatalogCategory[] = [
-  { id: 'zombie-population', name: 'População de zumbis', expectedCount: 18 },
-  { id: 'zombie-behavior', name: 'Zumbis (comportamento)', expectedCount: 24 },
-  { id: 'time', name: 'Tempo e calendário', expectedCount: 14 },
-  { id: 'nature', name: 'Clima e natureza', expectedCount: 22 },
-  { id: 'utilities', name: 'Eletricidade e água', expectedCount: 8 },
-  { id: 'loot', name: 'Loot', expectedCount: 41 },
-  { id: 'xp', name: 'XP e progressão', expectedCount: 16 },
-  { id: 'character', name: 'Personagem e sobrevivência', expectedCount: 38 },
-  { id: 'combat', name: 'Combate', expectedCount: 21 },
-  { id: 'vehicles', name: 'Veículos', expectedCount: 19 },
-  { id: 'building', name: 'Construção', expectedCount: 17 },
-  { id: 'meta-events', name: 'Metaeventos e mundo', expectedCount: 23 },
-  { id: 'world-map', name: 'Mundo e mapa', expectedCount: 27 },
-  { id: 'mods', name: 'Mods', note: 'Um grupo por mod instalado', expectedCount: 31 },
-  {
-    id: 'system',
-    name: 'Sistema (somente leitura)',
-    note: 'Controlado pelo jogo. Mostrado para consulta.',
-    expectedCount: 11,
-  },
-];
+// How many options each category has on the design of the screen Mundo.
+const EXPECTED_COUNTS: Record<WorldCategoryId, number> = {
+  'zombie-population': 18,
+  'zombie-behavior': 24,
+  time: 14,
+  nature: 22,
+  utilities: 8,
+  loot: 41,
+  xp: 16,
+  character: 38,
+  combat: 21,
+  vehicles: 19,
+  building: 17,
+  'meta-events': 23,
+  'world-map': 27,
+  mods: 31,
+  system: 11,
+};
+
+// In the order of the screen, which is the order of WORLD_CATEGORY_IDS. The names and notes are the
+// ones of @dz/shared, which the web reads too.
+export const CATEGORIES: readonly CatalogCategory[] = WORLD_CATEGORY_INFO.map((info) => ({
+  ...info,
+  expectedCount: EXPECTED_COUNTS[info.id],
+}));
 
 export const categoryOf = (id: WorldCategoryId): CatalogCategory | undefined =>
   CATEGORIES.find((category) => category.id === id);

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import { sampleCategories } from './mock/data';
 import {
   applyEdit,
   describeEdits,
@@ -13,9 +12,12 @@ import {
   settingsOf,
   visibleGroups,
 } from './logic';
+import { toCatalog } from './mapper';
+import { worldFixture } from './test/fixture';
 import type { WorldSetting } from './types';
 
-const settings = settingsOf(sampleCategories());
+const categories = toCatalog(worldFixture()).categories;
+const settings = settingsOf(categories);
 const find = (key: string): WorldSetting => {
   const setting = settings.find((candidate) => candidate.key === key);
   if (!setting) throw new Error(`Missing sample option ${key}`);
@@ -25,9 +27,13 @@ const saved = (setting: WorldSetting) => setting.value;
 
 describe('isChanged', () => {
   it('compares with the default of the game', () => {
-    expect(isChanged(find('Zombies'), 'Normal')).toBe(false);
-    expect(isChanged(find('Zombies'), 'Alta')).toBe(true);
+    expect(isChanged(find('Zombies'), '4')).toBe(false);
+    expect(isChanged(find('Zombies'), '3')).toBe(true);
     expect(isChanged(find('AllowExteriorGenerator'), false)).toBe(true);
+  });
+
+  it('is never changed when the option has no default', () => {
+    expect(isChanged(find('Map'), 'Outro mapa')).toBe(false);
   });
 
   it('never marks a read-only option', () => {
@@ -43,6 +49,7 @@ describe('formatValue and rangeText', () => {
     expect(formatValue(find('AllowExteriorGenerator'), true)).toBe('Sim');
     expect(formatValue(find('AllowExteriorGenerator'), false)).toBe('Não');
     expect(formatValue(find('ZombieConfig.ZombiesCountBeforeDelete'), '300')).toBe('300 zumbis');
+    expect(formatValue(find('Zombies'), '3')).toBe('Alta');
     expect(rangeText(find('ZombieConfig.ZombiesCountBeforeDelete'))).toBe('Entre 0 e 5.000');
     expect(rangeText(find('ZombieConfig.PopulationMultiplier'))).toBe('Entre 0,00 e 4,00');
   });
@@ -70,19 +77,19 @@ describe('numberError', () => {
 
 describe('applyEdit', () => {
   it('moves the option tied to the one changed', () => {
-    const edits = applyEdit(settings, saved, {}, 'Zombies', 'Alta');
+    const edits = applyEdit(settings, saved, {}, 'Zombies', '3');
 
-    expect(edits).toEqual({ Zombies: 'Alta', 'ZombieConfig.PopulationMultiplier': '2,00' });
+    expect(edits).toEqual({ Zombies: '3', 'ZombieConfig.PopulationMultiplier': '2,00' });
   });
 
   it('forgets an edit that puts the saved value back', () => {
-    const edits = applyEdit(settings, saved, { Zombies: 'Alta' }, 'Zombies', 'Normal');
+    const edits = applyEdit(settings, saved, { Zombies: '3' }, 'Zombies', '4');
 
     expect(edits.Zombies).toBeUndefined();
   });
 
   it('ignores a key that does not exist', () => {
-    const before = { Zombies: 'Alta' };
+    const before = { Zombies: '3' };
 
     expect(applyEdit(settings, saved, before, 'NoSuchOption', 'x')).toBe(before);
   });
@@ -119,7 +126,7 @@ describe('matchesQuery', () => {
 });
 
 describe('visibleGroups', () => {
-  const mods = sampleCategories().find((category) => category.id === 'mods');
+  const mods = categories.find((category) => category.id === 'mods');
 
   it('keeps the note of a mod with no options only while nothing is filtered', () => {
     expect(mods).toBeDefined();

@@ -1,7 +1,9 @@
+import { WORLD_CATEGORY_INFO } from '@dz/shared';
 import { useLocation } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 
 import { AlertArea } from '@/app/layout/AlertArea';
+import { isApiError } from '@/shared/api/errors';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { Button } from '@/shared/ui/primitives/button';
 import { Skeleton } from '@/shared/ui/primitives/skeleton';
@@ -10,7 +12,6 @@ import { PageTitle } from '@/shared/ui/PageTitle';
 import { SearchField } from '@/shared/ui/SearchField';
 import { cn } from '@/shared/utils/cn';
 
-import { WORLD_CATEGORIES, WORLD_OPTION_COUNT } from '../catalog';
 import { useSaveWorld, useWorldCatalog } from '../hooks/useWorld';
 import {
   applyEdit,
@@ -31,7 +32,16 @@ import { ModGroupHeader } from './ModGroupHeader';
 import { ReviewDialog } from './ReviewDialog';
 import { SettingRow } from './SettingRow';
 
-const SUBTITLE = `${WORLD_OPTION_COUNT} opções em ${WORLD_CATEGORIES.length} categorias · valem na próxima vez que o jogo ligar`;
+const WHEN = 'valem na próxima vez que o jogo ligar';
+
+// The two causes the API names when the files cannot be read are told as they are; any other
+// failure is a server that does not answer.
+const FILE_ERRORS: readonly string[] = ['SANDBOX_VARS_INVALID', 'INI_UNREADABLE'];
+
+function readErrorText(error: unknown): string {
+  if (isApiError(error) && FILE_ERRORS.includes(error.code)) return error.message;
+  return 'O painel está sem comunicação com o servidor. Nada foi alterado. Assim que a conexão voltar, as opções aparecem aqui.';
+}
 
 function scrollToCategory(container: HTMLElement | null, id: string, smooth: boolean) {
   const target = container?.querySelector<HTMLElement>(`[data-cat="${id}"]`);
@@ -83,6 +93,10 @@ export function WorldPage() {
   }, [loaded, hash]);
 
   const settings = catalog ? settingsOf(catalog.categories) : [];
+  const optionCount = (catalog?.categories ?? []).reduce((sum, { count }) => sum + count, 0);
+  const subtitle = catalog
+    ? `${plural(optionCount, 'opção', 'opções')} em ${plural(catalog.categories.length, 'categoria', 'categorias')} · ${WHEN}`
+    : `Opções do jogo · ${WHEN}`;
   const saved = (setting: WorldSetting): SettingValue => accepted[setting.key] ?? setting.value;
   const valueOf = (setting: WorldSetting): SettingValue => edits[setting.key] ?? saved(setting);
   const conflicts = new Map<string, WorldConflict>(
@@ -127,15 +141,18 @@ export function WorldPage() {
 
   const saveEdits = () => {
     const count = diff.length;
-    save.mutate(edits, {
-      onSuccess: () => {
-        setEdits({});
-        setReviewOpen(false);
-        toast.success(plural(count, 'opção salva', 'opções salvas'), {
-          description: 'Valem na próxima vez que o jogo ligar.',
-        });
+    save.mutate(
+      { settings, edits },
+      {
+        onSuccess: () => {
+          setEdits({});
+          setReviewOpen(false);
+          toast.success(plural(count, 'opção salva', 'opções salvas'), {
+            description: 'Valem na próxima vez que o jogo ligar.',
+          });
+        },
       },
-    });
+    );
   };
 
   const clearFilters = () => {
@@ -143,12 +160,12 @@ export function WorldPage() {
     setOnlyChanged(false);
   };
 
-  const navItems = WORLD_CATEGORIES.map(({ id, name, count }) => {
+  const navItems = WORLD_CATEGORY_INFO.map(({ id, name }) => {
     const entry = categories.find(({ category }) => category.id === id);
     return {
       id,
       name,
-      count,
+      count: entry?.category.count,
       hasChanged:
         entry?.category.groups.some((group) =>
           group.settings.some((setting) => isChanged(setting, valueOf(setting))),
@@ -162,7 +179,7 @@ export function WorldPage() {
     body = (
       <EmptyState
         title="Não foi possível ler as configurações do servidor"
-        description="O painel está sem comunicação com o servidor. Nada foi alterado. Assim que a conexão voltar, as opções aparecem aqui."
+        description={readErrorText(catalogQuery.error)}
         actions={
           <Button
             loading={catalogQuery.isFetching}
@@ -244,7 +261,7 @@ export function WorldPage() {
                     change(setting, value);
                   }}
                   onRestore={() => {
-                    change(setting, setting.default);
+                    if (setting.default !== undefined) change(setting, setting.default);
                   }}
                 />
               );
@@ -259,7 +276,7 @@ export function WorldPage() {
     <div className="-mx-[26px] -mt-[22px] -mb-8 flex h-dvh flex-col">
       <div className="flex flex-col gap-3.5 border-b border-surface-3 px-[26px] pt-[22px] pb-3.5">
         <div>
-          <p className="text-[13px] text-text-muted">{SUBTITLE}</p>
+          <p className="text-[13px] text-text-muted">{subtitle}</p>
           <PageTitle className="mt-0.5">Mundo</PageTitle>
         </div>
         <AlertArea />
@@ -352,7 +369,6 @@ export function WorldPage() {
         onOpenChange={setReviewOpen}
         diff={diff}
         conflicts={conflicts}
-        administrators={catalog?.administrators ?? []}
         saving={save.isPending}
         onKeepTheirs={keepTheirs}
         onUseMine={useMine}

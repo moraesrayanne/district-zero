@@ -1,7 +1,7 @@
 import type { Author } from '@dz/shared';
 
-// The shape of what the Mundo screen shows. It lives here until the world API (E12) exists; then
-// it moves to @dz/shared as a Zod schema and the sample repository keeps returning it.
+// The shape of what the Mundo screen shows. The API speaks in raw values (the number of a list, a
+// decimal as a number); `mapper.ts` turns them into what the person reads, and back.
 
 // Lists, whole numbers, decimals and texts are written as the person sees them ("1,00"); a
 // yes-or-no option is a boolean.
@@ -22,7 +22,8 @@ export interface WorldSetting {
   help?: string;
   kind: SettingKind;
   value: SettingValue;
-  default: SettingValue;
+  // Only where the game or the catalog knows it: without one the option is never "alterada".
+  default?: SettingValue;
   choices?: SettingChoice[];
   min?: number;
   max?: number;
@@ -39,6 +40,12 @@ export interface WorldSetting {
   // The same relation seen from the other option.
   drivenBy?: { key: string; name: string; exceptValue: string };
   modifiedBy?: Author;
+  // Someone saved a change of this option that waits for the next time the game starts.
+  pending?: { author: Author };
+  // Why the option is read only (kind `locked`): shown next to the lock.
+  readOnlyReason?: string;
+  // The file has it and the catalog does not: the help is the fallback text, shown discreetly.
+  undescribed?: boolean;
 }
 
 export interface WorldGroup {
@@ -71,6 +78,4 @@ export interface WorldConflict {
 export interface WorldCatalog {
   categories: WorldCategory[];
   conflicts: WorldConflict[];
-  // The administrators who see who changed each option.
-  administrators: string[];
 }

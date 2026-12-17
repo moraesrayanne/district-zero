@@ -35,6 +35,34 @@ export const WORLD_CATEGORY_IDS = [
 export const WorldCategoryId = z.enum(WORLD_CATEGORY_IDS);
 export type WorldCategoryId = z.infer<typeof WorldCategoryId>;
 
+// The names and the notes of the categories, in the order of the screen: the API and the web read
+// the same list, so the menu is there while the options are still loading and the two never differ.
+export const WORLD_CATEGORY_INFO: readonly {
+  id: WorldCategoryId;
+  name: string;
+  note?: string;
+}[] = [
+  { id: 'zombie-population', name: 'População de zumbis' },
+  { id: 'zombie-behavior', name: 'Zumbis (comportamento)' },
+  { id: 'time', name: 'Tempo e calendário' },
+  { id: 'nature', name: 'Clima e natureza' },
+  { id: 'utilities', name: 'Eletricidade e água' },
+  { id: 'loot', name: 'Loot' },
+  { id: 'xp', name: 'XP e progressão' },
+  { id: 'character', name: 'Personagem e sobrevivência' },
+  { id: 'combat', name: 'Combate' },
+  { id: 'vehicles', name: 'Veículos' },
+  { id: 'building', name: 'Construção' },
+  { id: 'meta-events', name: 'Metaeventos e mundo' },
+  { id: 'world-map', name: 'Mundo e mapa' },
+  { id: 'mods', name: 'Mods', note: 'Um grupo por mod instalado' },
+  {
+    id: 'system',
+    name: 'Sistema (somente leitura)',
+    note: 'Controlado pelo jogo. Mostrado para consulta.',
+  },
+];
+
 // What the game writes in a list: the number goes to the file, the label is what the person reads.
 export const SettingChoice = z.strictObject({
   value: z.number().int(),

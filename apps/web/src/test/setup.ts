@@ -12,6 +12,7 @@ import { autoShutdownState } from './msw/handlers/auto-shutdown';
 import { authState } from './msw/handlers/auth';
 import { changesState } from './msw/handlers/changes';
 import { modsState } from './msw/handlers/mods';
+import { worldState } from './msw/handlers/world';
 import { assertNoUnhandledRequests, server, startServer } from './msw/server';
 
 // The pre-commit hook runs every workspace's tests at once, and lazy screens load slowly then.
@@ -73,6 +74,7 @@ afterEach(() => {
   alertsState.reset();
   autoShutdownState.reset();
   modsState.reset();
+  worldState.reset();
   assertNoUnhandledRequests();
 });
 

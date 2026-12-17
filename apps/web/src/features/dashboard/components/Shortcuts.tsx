@@ -33,7 +33,7 @@ function shortcutsOf(snapshot: DashboardSnapshot, modsLine: string, latest: stri
   if (!DASHBOARD_MOCK) {
     return [
       { to: '/mods', icon: 'mods', title: 'Mods', sub: modsLine },
-      { to: '/world', icon: 'mundo', screen: 'world', title: 'Mundo', sub: NO_DATA },
+      { to: '/world', icon: 'mundo', title: 'Mundo', sub: NO_DATA },
       { to: '/activity', icon: 'atividade', title: 'Atividade', sub: latest },
     ];
   }
@@ -50,7 +50,6 @@ function shortcutsOf(snapshot: DashboardSnapshot, modsLine: string, latest: stri
     {
       to: '/world',
       icon: 'mundo',
-      screen: 'world',
       title: 'Mundo',
       sub: `${world.options} opções · ${world.changedFromDefault} alteradas do padrão`,
     },

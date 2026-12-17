@@ -1,9 +1,8 @@
 import { lazy } from 'react';
 
-// The condition stays inline, so the build (which pins the switch to a literal, see
-// vite.config.ts) drops the import, and with it the screen and its sample data, while the screen
-// is outside the first version. Once the world API is connected, load the page unconditionally.
-export const WorldPage =
-  import.meta.env.VITE_SAMPLE_SCREENS === 'true'
-    ? lazy(() => import('./components/WorldPage').then((module) => ({ default: module.WorldPage })))
-    : () => null;
+export { invalidateWorld } from './live';
+
+// The screen loads on its own, so the 330 options and their controls stay out of the first load.
+export const WorldPage = lazy(() =>
+  import('./components/WorldPage').then((module) => ({ default: module.WorldPage })),
+);

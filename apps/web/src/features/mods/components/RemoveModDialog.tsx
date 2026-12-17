@@ -8,7 +8,6 @@ import {
 import { Link } from '@tanstack/react-router';
 import { useRef, useState, type ReactNode, type RefObject } from 'react';
 
-import { isScreenOpen } from '@/app/features';
 import { PasswordConfirmDialog } from '@/features/auth';
 import { isApiError } from '@/shared/api/errors';
 import { LockIcon, TriangleMarkIcon } from '@/shared/ui/icons';
@@ -148,7 +147,6 @@ function StopDialog({
   onClose: () => void;
 }) {
   const confirmRef = useRef<HTMLButtonElement>(null);
-  const worldOpen = isScreenOpen('world');
   const maps = stop.kind === 'map_in_use' ? stop.maps : [];
 
   const description =
@@ -194,7 +192,7 @@ function StopDialog({
       focusRef={confirmRef}
       footer={
         <>
-          {worldOpen && stop.kind !== 'no_backup' && (
+          {stop.kind !== 'no_backup' && (
             <Link to="/world" hash="world-map" className={buttonVariants({ variant: 'secondary' })}>
               Ir para Mundo e mapa
             </Link>
