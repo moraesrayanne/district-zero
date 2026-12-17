@@ -41,7 +41,7 @@ export interface WorldSetting {
   drivenBy?: { key: string; name: string; exceptValue: string };
   modifiedBy?: Author;
   // Someone saved a change of this option that waits for the next time the game starts.
-  pending?: { author: Author };
+  pending?: { changeId: number; author: Author; value: SettingValue; at: string };
   // Why the option is read only (kind `locked`): shown next to the lock.
   readOnlyReason?: string;
   // The file has it and the catalog does not: the help is the fallback text, shown discreetly.
@@ -67,15 +67,17 @@ export interface WorldCategory {
   groups: WorldGroup[];
 }
 
-// Another administrator saved an option after this person opened the page.
+// Another person has a change waiting on an option this person has edited. It comes from the
+// `pending` of the option, never from a name: who is "another" is a matter of the user id.
 export interface WorldConflict {
   key: string;
+  name: string;
   author: Author;
+  // The value they left, written as the person reads it ("Longa", "2,00 ×").
   value: string;
-  minutesAgo: number;
+  at: string;
 }
 
 export interface WorldCatalog {
   categories: WorldCategory[];
-  conflicts: WorldConflict[];
 }
