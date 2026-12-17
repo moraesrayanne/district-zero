@@ -15,7 +15,12 @@ import {
   type ChangesService,
 } from '../modules/changes';
 import { type ServerFiles } from '../modules/changes/ports';
-import { validateChanges } from '../modules/world';
+import {
+  createWorldRoutes,
+  createWorldService,
+  validateChanges,
+  type WorldService,
+} from '../modules/world';
 import {
   createActivity,
   createActivityRoutes,
@@ -114,6 +119,7 @@ export interface ModuleDeps {
   alerts: AlertsService;
   autoShutdown: AutoShutdownSettingsService;
   mods: ModsService;
+  world: WorldService;
   supervisor: Supervisor;
   executor: Executor;
   players: PlayersService;
@@ -136,6 +142,7 @@ const MODULES: readonly ModuleFactory[] = [
   ({ alerts }) => createAlertsRoutes({ alerts }),
   ({ autoShutdown }) => createAutoShutdownRoutes({ autoShutdown }),
   ({ mods, passwordConfirmation }) => createModsRoutes({ mods, passwordConfirmation }),
+  ({ world }) => createWorldRoutes({ world }),
 ];
 
 // The only place that creates adapters and hands them to the modules, by hand and in order.
@@ -269,6 +276,7 @@ export async function createApp(config: Config) {
       serverIsOff: () => supervisor.state().status === 'off',
     },
   });
+  const world = createWorldService({ files, changes, logger });
 
   const gameUpdate = createGameUpdateWatcher({
     source: createGameBuilds(config),
@@ -357,6 +365,7 @@ export async function createApp(config: Config) {
         alerts,
         autoShutdown,
         mods,
+        world,
         supervisor,
         executor,
         players,

@@ -1,5 +1,5 @@
 import { type SettingValue } from '@dz/shared';
-import { type SandboxOverview } from '../changes';
+import { type ChangesService, type SandboxOverview } from '../changes';
 
 // What the world asks of the outside: it only reads. The adapter of the files (platform/files)
 // reads the SandboxVars.lua; the module never writes it (the changes do, in their own cycle).
@@ -11,6 +11,12 @@ export interface WorldFiles {
 // The changes of the options, read only: the pending ones and the last applied one of each key.
 export interface ChangesOverview {
   sandboxOverview(): Promise<SandboxOverview>;
+}
+
+// What saving asks of the changes: the request of many options, all or none, that writes now with
+// the server off and stays pending in any other state.
+export interface WorldChanges extends ChangesOverview {
+  submitMany: ChangesService['submitMany'];
 }
 
 // The rules of the options that depend on the key and not on the file (E12-13): which ones are
