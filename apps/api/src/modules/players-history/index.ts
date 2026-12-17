@@ -4,6 +4,11 @@ import {
   type PlayerHistoryRetention,
   type PlayerHistoryRetentionDeps,
 } from './retention';
+import {
+  createPlayerHistory as buildHistory,
+  type PlayerHistory,
+  type PlayerHistoryDeps,
+} from './history';
 import { createPlayerSessionsRepository, type PlayerSessionsRepository } from './repository';
 
 export {
@@ -12,6 +17,7 @@ export {
   type IngestFrom,
   type IngestFromStore,
 } from './ingest-from';
+export { PLAYER_NAME_MAX_LENGTH, type PlayerHistory } from './history';
 export type { PlayerHistoryRetention } from './retention';
 export type { PlayerSessionsRepository } from './repository';
 
@@ -25,4 +31,12 @@ export function createPlayerHistoryRetention(
   deps: Omit<PlayerHistoryRetentionDeps, 'repository'>,
 ): PlayerHistoryRetention {
   return buildRetention({ ...deps, repository: createPlayerSessionsRepository(db) });
+}
+
+// What the players service feeds with the joins and leaves of the log.
+export function createPlayerHistory(
+  db: Db,
+  deps: Omit<PlayerHistoryDeps, 'sessions'>,
+): PlayerHistory {
+  return buildHistory({ ...deps, sessions: createPlayerSessionsRepository(db) });
 }

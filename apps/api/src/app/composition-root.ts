@@ -72,7 +72,11 @@ import {
 } from '../modules/mods';
 import { createEventsRoutes } from '../modules/events/routes';
 import { createMetrics, createMetricsRoutes, type Metrics } from '../modules/metrics';
-import { createPlayerHistoryRetention } from '../modules/players-history';
+import {
+  createIngestFrom,
+  createPlayerHistory,
+  createPlayerHistoryRetention,
+} from '../modules/players-history';
 import {
   createExecutor,
   createGameVersionReader,
@@ -354,12 +358,18 @@ export async function createApp(config: Config) {
     logger,
   });
 
+  const playerHistory = createPlayerHistory(database.db, {
+    ingestFrom: createIngestFrom({ store: createSettingsRepository(database.db), clock }),
+    logger,
+  });
+
   const players = createPlayersService({
     source: createUserLogSource({ dir: config.dirs.logs }),
     run: { current: () => supervisor.gameRun() },
     clock,
     events,
     logger,
+    presence: playerHistory,
   });
 
   const autoShutdownScheduler = createAutoShutdownScheduler({

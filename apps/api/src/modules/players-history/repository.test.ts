@@ -97,6 +97,29 @@ describe('close', () => {
   });
 });
 
+describe('closeOpenBefore', () => {
+  it('ends the open visits that began before the time, and only those', async () => {
+    await repository.open({ name: 'Jogador1', joinedAt: at('09:00:00') });
+    await repository.open({ name: 'Jogador2', joinedAt: at('09:30:00') });
+    await repository.close({ name: 'Jogador2', leftAt: at('09:40:00') });
+    await repository.open({ name: 'Jogador3', joinedAt: at('11:00:00') });
+    await repository.open({ name: 'Jogador4', joinedAt: at('12:00:00') });
+
+    expect(await repository.closeOpenBefore(at('11:00:00'))).toBe(1);
+
+    expect((await rows()).map((row) => row.leftAt)).toEqual([
+      at('11:00:00'),
+      at('09:40:00'),
+      null,
+      null,
+    ]);
+  });
+
+  it('does nothing when no visit is open', async () => {
+    expect(await repository.closeOpenBefore(at('11:00:00'))).toBe(0);
+  });
+});
+
 describe('purgeBefore', () => {
   it('deletes what started before the cutoff and keeps the rest', async () => {
     await repository.open({ name: 'Jogador1', joinedAt: at('09:00:00') });
