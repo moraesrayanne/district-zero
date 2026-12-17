@@ -73,6 +73,9 @@ export interface ExecutorDeps {
   backupLock: Pick<BackupLock, 'acquire' | 'release' | 'resume' | 'releaseOrphan'>;
   operations: OperationsRepository;
   hooks: OperationHooks;
+  // A request for a manual backup that the server did not start yet: starting the game then would
+  // take the lock before it (ADR-0016). Without it, nothing is waiting.
+  backupRequests?: { hasPending(): Promise<boolean> };
   activity: Pick<ActivityService, 'record'>;
   clock: Clock;
   logger: Pick<Logger, 'info' | 'warn' | 'error'>;
@@ -437,10 +440,14 @@ export function createExecutor(deps: ExecutorDeps): Executor {
     }
     const { status } = supervisor.state();
     const result = checkPrecondition(kind, status, running);
-    if (result.ok) return;
-    throw new AppError(result.code, `Cannot ${kind} while the server is ${status}`, {
-      details: { status },
-    });
+    if (!result.ok) {
+      throw new AppError(result.code, `Cannot ${kind} while the server is ${status}`, {
+        details: { status },
+      });
+    }
+    if (kind === 'start' && (await deps.backupRequests?.hasPending())) {
+      throw new AppError('BACKUP_RUNNING', 'A backup was requested and is about to start');
+    }
   }
 
   async function interrupt(record: OperationRecord) {

@@ -17,3 +17,8 @@ export const MAX_HISTORY_FILE_BYTES = 256 * 1024;
 export const POLL_INTERVAL_MS = 30_000;
 // A date this far ahead of the clock of the API is reported (the clock of the VPS may be wrong).
 export const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
+// "Criar backup agora" (BKP-03, ADR-0016): the last request is kept here and the minimum time
+// between two requests can be changed in the same table (minutes; default one hour).
+export const LAST_REQUEST_KEY = 'backup.lastRequest';
+export const MIN_INTERVAL_KEY = 'backup.requestMinIntervalMinutes';
+export const DEFAULT_MIN_INTERVAL_MS = 60 * 60 * 1000;

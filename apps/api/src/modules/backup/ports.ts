@@ -9,3 +9,14 @@ export interface BackupTrigger {
   // Removes a request nobody picked up in time, so it cannot start a backup hours later.
   cancelStale(): Promise<void>;
 }
+
+// The settings table, one row per key (the same one of the other modules).
+export interface RequestSettings {
+  read(key: string): Promise<string | null>;
+  // Reads the row, lets `decide` choose the new text (null keeps it as it is) and writes it, all
+  // in one step: two calls at the same time run one after the other.
+  change(
+    key: string,
+    decide: (current: string | null) => string | null,
+  ): Promise<{ previous: string | null; current: string | null }>;
+}
