@@ -110,7 +110,7 @@ apps/api/src/
     auth/                 login, TOTP, sessões, bloqueio, nova senha em ações sensíveis
     server/               supervisor, máquina de estados, energia, jogadores
     mods/                 instalados, busca na Workshop, instalar e remover, proteções
-    world/                esquema e valores do SandboxVars (F2)
+    world/                esquema e valores do SandboxVars.lua, validação e catálogo pt-BR (a gravação é do `changes`)
     changes/              pendências, grupos de mudanças, aplicar, desfazer
     activity/             registro de atividade, retenção do IP
     metrics/              coleta, agregação, consultas de histórico
@@ -244,8 +244,8 @@ apps/web/src/
   estrutura da aplicação; os eventos gravam direto no cache (estado, métricas, jogadores) ou
   invalidam consultas (pendências, atividade, mods). Ao reconectar, todas as consultas ativas são
   refeitas.
-- **Formulários**: React Hook Form + os esquemas Zod de `@dz/shared`. A tela Mundo (F2) é montada
-  de forma genérica a partir de um esquema que a API extrai do `SandboxVars.lua`.
+- **Formulários**: React Hook Form + os esquemas Zod de `@dz/shared`. A tela Mundo é montada
+  de forma genérica a partir de um esquema que a API extrai do `SandboxVars.lua` (`GET /api/world`).
 - **Restrições do celular (§8.2)**: uma proteção de rota baseada em media query mostra "Esta área
   só está disponível no computador". É uma questão de experiência, não de segurança: a API não
   diferencia dispositivos.
@@ -399,6 +399,7 @@ Podem mudar o desenho e devem ser conferidos antes ou durante as primeiras taref
 | [0012](adr/0012-branches-and-releases.md)            | Fluxo de branches (`develop` → `main`), revisão por PR e releases                               | Aceito                |
 | [0013](adr/0013-defer-e2e-tests.md)                  | Adiar os testes de ponta a ponta com Playwright para a F3                                       | Aceito                |
 | [0014](adr/0014-game-update-detection.md)            | Detectar a nova versão do jogo pelo `api.steamcmd.net`, com falha silenciosa                    | Aceito                |
+| [0017](adr/0017-player-history.md)                   | Histórico de jogadores: só nome e horários, 90 dias, tela só do computador (BKP-04)             | Aceito                |
 
 Continuam em aberto no PRD (§16) e não são decididos aqui: proxy reverso compartilhado com outros
 serviços da VPS (#1: o dashboard sobe com o próprio Caddy; se o home lab for público, os dois passam

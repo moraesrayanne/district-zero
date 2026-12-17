@@ -32,6 +32,13 @@ export const BackupRun = z.strictObject({
 });
 export type BackupRun = z.infer<typeof BackupRun>;
 
+// A request for a backup that the server did not pick up yet; `expiresAt` is when it is given up.
+export const PendingBackupRequest = z.strictObject({
+  requestedAt: z.iso.datetime(),
+  expiresAt: z.iso.datetime(),
+});
+export type PendingBackupRequest = z.infer<typeof PendingBackupRequest>;
+
 // GET /api/backups: the last 30 days, newest first. All instants are UTC; the screen shows them in
 // Brasilia time.
 export const BackupsResponse = z.strictObject({
@@ -39,5 +46,20 @@ export const BackupsResponse = z.strictObject({
   serverNow: z.iso.datetime(),
   // false while the script does not write the history (older script, or the file is unreadable).
   historyAvailable: z.boolean(),
+  request: PendingBackupRequest.nullable(),
+  // When the minimum interval since the last request ends; null when it already ended.
+  nextRequestAt: z.iso.datetime().nullable(),
 });
 export type BackupsResponse = z.infer<typeof BackupsResponse>;
+
+// POST /api/backups takes no field: nothing the browser sends reaches the request that the server
+// picks up.
+export const BackupRequestBody = z.strictObject({});
+
+// POST /api/backups ("Criar backup agora"): the request was left for the server to pick up. The
+// backup itself shows up in GET /api/backups once the script starts it.
+export const BackupRequestResponse = z.strictObject({
+  requestedAt: z.iso.datetime(),
+  state: z.enum(['requested']),
+});
+export type BackupRequestResponse = z.infer<typeof BackupRequestResponse>;

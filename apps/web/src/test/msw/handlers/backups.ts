@@ -6,6 +6,8 @@ const EMPTY: BackupsResponse = {
   runs: [],
   serverNow: '2026-12-10T15:00:00.000Z',
   historyAvailable: true,
+  request: null,
+  nextRequestAt: null,
 };
 let response: BackupsResponse = EMPTY;
 

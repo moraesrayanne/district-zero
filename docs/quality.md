@@ -117,10 +117,139 @@ correspondente nas tabelas das seções 2, 3 e 4, com data e versão.
 - [ ] Auditoria de acessibilidade do Lighthouse no Painel, no login e na Conta (seção 4).
 - [ ] Passada só com o teclado, zoom de 200% e 320 px (seção 4).
 - [ ] Leitor de tela no Windows (NVDA) e no iPhone (VoiceOver) (seção 4).
+- [ ] Telas Backups e Log: roteiro da seção 6, com o simulador e depois com o backup real.
+- [ ] Criar backup agora: roteiro da seção 6 (BKP-03), com o simulador e depois, na janela de validação (E15-07), com o backup real.
+- [ ] Histórico de jogadores: roteiro da seção 8 (BKP-04), com o simulador e depois com o jogo real.
 
 Um resultado fora da meta vira uma issue de bug ligada à tela dona, e não uma mudança de meta.
 
-## 6. Resultados já registrados
+## 6. Conferência manual: telas Backups e Log (épico E14)
+
+O que só o navegador mostra (ADR-0013: sem E2E por enquanto). Rode com o simulador (`yarn dev`
+na raiz, ou o compose local) e, depois que a mantenedora aplicar o `history.sh` na VPS (#316), repita
+os passos 1 a 4 com o backup real. Para provar a lista com falha e a em andamento sem a VPS, escreva
+arquivos sintéticos em `<pasta-run>` (os exemplos de `apps/api/test/fixtures/backup/` servem: copie
+`failure-restic_failed.json` ou `running.json` para `backup-result.json`, e um de `history/` para
+`backup-history.jsonl`).
+
+**Backups (BKP-01)**
+
+1. Lista com sucesso e falha: a mais nova no topo; datas como "Hoje, 03:00" e "Ontem, 03:00" no
+   horário de Brasília; tamanho em GB; situação com ícone e texto (não só cor); a falha de hoje tem o
+   aviso no topo com o motivo em português e o mesmo motivo no alerta do Painel.
+2. Backup em andamento: a linha de hoje diz "Em andamento"; ao terminar (troque o
+   `backup-result.json` para `success`), a tela muda sozinha em até 30 s, sem recarregar.
+3. Histórico ausente (apague o `backup-history.jsonl`): a tela mostra o último resultado e o aviso
+   "O histórico completo começa depois da próxima execução do backup".
+4. Linha removida pela retenção (`removed: true`): "Removido pela retenção", sem tamanho.
+5. Não há botão de restaurar nem de excluir. No celular, a rota mostra o aviso de só computador.
+
+**Criar backup agora (BKP-03, ADR-0016)**
+
+Com o simulador (`yarn dev`), o pedido toca o próprio "backup": a API grava o `backup-result.json`
+como o script gravaria (em andamento e, uns 4 s depois, sucesso). Na VPS (depois da E15-02) o
+pedido é um arquivo `backup-request` em `<pasta-run>` que o envoltório consome.
+
+- a. Servidor desligado e intervalo cumprido: o botão "Criar backup agora" abre a confirmação
+  ("O backup leva alguns minutos e o servidor precisa estar desligado"); cancelar não pede nada;
+  confirmar mostra o aviso de pedido feito e a linha "Em andamento" com origem "Manual".
+- b. Ao terminar, a linha vira "Concluído" sozinha, e a Atividade tem "pediu um backup agora" e o
+  resultado, os dois com o nome de quem pediu.
+- c. Servidor ligado: o botão fica desativado e o texto diz "Desligue o servidor para criar um
+  backup." Ligue de novo e, com ele desligado, o botão volta em até 15 s.
+- d. Logo depois de um pedido: o botão fica desativado e diz a hora em que volta (intervalo de
+  1 hora). Na VPS, sem o envoltório instalado, o pedido fica "Aguardando o início do backup" e,
+  passados 10 minutos, vira "pediu um backup que o servidor não chegou a iniciar" na Atividade.
+- e. Com um pedido esperando, "Ligar" o servidor é recusado com a mensagem de backup em andamento.
+- f. Duas abas: pedir numa e ver o pedido pendente na outra (a lista é lida de novo sozinha).
+- g. Falha do backup pedido (troque o `backup-result.json` para `failure`): a faixa de falha da tela,
+  o alerta do Painel e a Atividade, com o autor do pedido.
+- h. Teclado e leitor de tela: o diálogo prende o foco e o devolve ao botão; o motivo da recusa é
+  lido junto com o botão.
+
+O teste de integração `apps/api/test/integration/backup-now-flow.test.ts` cobre o caminho (pedido,
+andamento, resultado, Atividade com o autor, falha, duas pessoas ao mesmo tempo e as recusas); este
+roteiro cobre o que só o navegador mostra.
+
+**Log (BKP-02)**
+
+6. Log ao vivo: ao abrir, chegam as últimas linhas e, com o servidor ligado, as novas em poucos
+   segundos; INFO, WARN e ERROR escritos, não só coloridos.
+7. Pausar e retomar: ao pausar, a tela para; o botão conta as linhas novas; ao retomar, nenhuma se
+   perdeu.
+8. Copiar sem dado sensível: com o filtro "Erros" ligado, colar o trecho num editor: só o que estava
+   na tela, sem senha, IP nem identificador da Steam (procure por `[oculto]` onde havia um).
+9. Servidor desligado: aparece "Servidor desligado · mostrando a última execução" com as últimas
+   linhas. Ligue o servidor e, em até cerca de 15 s, o log volta a correr.
+10. Fechar a tela: ao sair para outra tela, o fluxo termina (na aba Rede do navegador, a conexão de
+    `server/log` fecha e, ao abrir a tela de novo, o fluxo abre sem recusa). Abrir 3 abas do Log: a terceira
+    diz "Há outro log aberto; feche-o e tente de novo", sem ficar tentando sozinha.
+11. Teclado e leitor de tela (NVDA, VoiceOver): a lista do log recebe o foco, rola com as setas e
+    **não** lê cada linha nova; só a faixa de situação ("Ao vivo", "Pausado", "Servidor desligado",
+    "Reconectando…") é anunciada. Pausar, Retomar, Copiar e o filtro têm foco visível.
+
+| Verificação                              | Onde                | Resultado  | Data | Versão |
+| ---------------------------------------- | ------------------- | ---------- | ---- | ------ |
+| Backups: passos 1 a 5 (simulador)        | Compose local       | a conferir |      |        |
+| Backups: passos 1 a 4 com o backup real  | Produção            | a conferir |      |        |
+| Log: passos 6 a 10                       | Compose local       | a conferir |      |        |
+| Log: passo 11 (teclado e leitor de tela) | Janela de validação | a conferir |      |        |
+
+## 7. Conferência manual: tela Mundo (épico E12)
+
+Só o navegador mostra isto (ADR-0013). Rode com o simulador e, no fim, na janela de validação (E12-25).
+
+1. Teclado: percorra a tela sem mouse (categorias, busca, filtro, cada tipo de campo, "Restaurar padrão", "Revisar e salvar"). Esperado: foco visível em todos, em ordem lógica.
+2. Diálogo de revisão: foco preso dentro, `Esc` fecha e o foco volta ao botão; com lista longa, ela rola e o "Salvar" continua visível.
+3. Leitor de tela (NVDA ou VoiceOver): uma opção de cada tipo. Esperado: nome, ajuda, valor e estado ("alterado", "não recomendado", "somente leitura"); o resultado do salvar e o conflito são anunciados.
+4. Contraste: texto e marcas (ponto de "alterado", cadeado, octógono) com pelo menos 4,5:1 no tema escuro, em densidade compacta e confortável.
+5. Duas pessoas, dois navegadores: uma altera uma opção com o servidor ligado. Esperado: a outra vê a pendência sem recarregar; os dois caminhos do conflito ("Manter a dela" e "Usar a minha") funcionam.
+6. Servidor desligado: salvar e ver o valor mudar. Ligado: salvar, ver a pendência no Painel, desligar e ver aplicar.
+7. "Falhou ao ligar" com mudanças do Mundo: o prévio do "Desfazer" lista as opções; desfazer e ligar.
+8. 330 opções: rolagem fluida, busca sem travar, âncoras das categorias.
+9. Celular (até 767 px): aviso "Esta área só está disponível no computador"; o item some do menu; as pendências do Mundo aparecem só para leitura no Painel.
+10. Navegadores: as duas últimas versões de Chrome, Firefox, Safari e Edge no computador (PRD §9).
+11. Movimento reduzido ativado: nada anima além do necessário.
+
+Metas do Mundo: gravar em até 2 s está na seção 1 (medido na E12-18). O tamanho do pacote da rota `/world` ainda não foi medido: registre aqui no próximo build de release.
+
+| Verificação          | Onde                                | Resultado  | Data | Versão |
+| -------------------- | ----------------------------------- | ---------- | ---- | ------ |
+| Mundo: passos 1 a 11 | Compose local e janela de validação | a conferir |      |        |
+
+## 8. Conferência manual: histórico de jogadores (BKP-04, épico E15)
+
+O que só o navegador, o jogo e o relógio mostram (ADR-0013). Rode com o simulador e, depois, com o jogo
+real na janela de validação. A tela é `/players/history`, aberta por "Ver histórico" no cartão
+"Jogadores online" do Painel. Use só nomes de teste.
+
+1. Entrada: ligue o servidor e entre com um personagem. Esperado: em até uns 10 s, a tela mostra a
+   visita com "online agora", a hora de entrada no horário de Brasília e o nome no jogo.
+2. Saída: saia do jogo. Esperado: a visita ganha a hora de saída e a duração, e "online agora" some.
+3. Entrada e saída rápidas: entre e saia em menos de 5 s. Esperado: a visita aparece mesmo assim.
+4. Queda: com um jogador dentro, derrube o jogo (pare o contêiner sem sair do jogo) e ligue de novo.
+   Esperado: a visita fica fechada (sem "online agora" para sempre) e a nova execução não a repete.
+5. Reiniciar a API (sem reiniciar o jogo) com um jogador dentro. Esperado: nenhuma visita repetida; a
+   visita em andamento continua aberta.
+6. Passado não importado: o que o `*_user.txt` já tinha antes do dia em que o histórico foi ligado
+   não aparece.
+7. Prazo: a tela diz "Guardamos 90 dias". Para provar o apagamento sem esperar, mude o relógio do
+   servidor de teste (ou o prazo no teste de integração) e confira que a visita some no ciclo
+   seguinte (a limpeza roda na partida da API e uma vez por dia).
+8. Privacidade: em nenhum lugar da tela, da resposta de `GET /api/players/history` (aba Rede) nem do
+   banco aparece o IP, o identificador da Steam ou a posição.
+9. Período e "Carregar mais": 7, 30 e 90 dias pedem a janela certa; com muitas visitas, "Carregar mais"
+   acrescenta e o leitor de tela anuncia quantas vieram, sem rolagem infinita.
+10. Teclado e leitor de tela: o link "Ver histórico", o controle de período e "Carregar mais" têm
+    foco visível e ordem lógica; cada visita é lida com nome, entrada e saída.
+11. Celular (até 767 px): o cartão do Painel não mostra o link, e abrir `/players/history` mostra
+    "Esta área só está disponível no computador".
+
+| Verificação                    | Onde                                | Resultado  | Data | Versão |
+| ------------------------------ | ----------------------------------- | ---------- | ---- | ------ |
+| Histórico de jogadores: 1 a 11 | Compose local e janela de validação | a conferir |      |        |
+
+## 9. Resultados já registrados
 
 | Data       | Meta                                     | Resultado                                                                                                                                                      | Como                                                             |
 | ---------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |

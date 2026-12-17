@@ -15,6 +15,7 @@ import {
   createCatalog,
   fallbackFor,
   labelsOf,
+  MOD_TABLES,
   type CatalogEntry,
   type IntegrityRule,
 } from './index';
@@ -205,28 +206,7 @@ describe('the common lists', () => {
 describe('the example file of the game', () => {
   // The keys of the sample that are not of a mod and that no batch of texts describes yet. Each
   // task that fills a category (E12-08 to E12-11) takes its keys out of this list.
-  const NOT_DESCRIBED_YET = [
-    'VERSION',
-    'Zombies',
-    'ZombieMigrate',
-    'StartYear',
-    'WaterShutModifier',
-    'FoodLootNew',
-    'RollsMultiplier',
-    'LootItemRemovalList',
-    'GeneratorSpawning',
-    'HoursForCorpseRemoval',
-    'DaysForRottenFoodRemoval',
-    'TrafficJam',
-    'AnimalMilkIncModifier',
-    'PlaceDirtAboveground',
-    'Basement.SpawnFrequency',
-    'ZombieLore.Speed',
-    'ZombieLore.DoorOpeningPercentage',
-    'ZombieConfig.PopulationMultiplier',
-    'ZombieConfig.PopulationPeakDay',
-    'ZombieConfig.ZombiesCountBeforeDelete',
-  ];
+  const NOT_DESCRIBED_YET: string[] = [];
   const MOD_TABLES = ['ExampleMod', 'ExampleLib'];
 
   it('has an entry for every key that is not of a mod, except the ones still waiting a batch', () => {
@@ -237,5 +217,182 @@ describe('the example file of the game', () => {
     const missing = keys.filter((key) => catalogEntryOf(key) === undefined);
 
     expect(missing).toEqual(NOT_DESCRIBED_YET);
+  });
+});
+
+describe('the mods of the catalog', () => {
+  it('finds the mod of a table, and nothing for a table it does not know', () => {
+    const mods = createCatalog(
+      [],
+      [{ table: 'A', name: 'Mod A', abbr: 'MA', workshopId: '1234567890' }],
+    );
+
+    expect(mods.modOf('A')).toMatchObject({ name: 'Mod A' });
+    expect(mods.modOf('B')).toBeUndefined();
+    expect(createCatalog([]).mods).toEqual([]);
+  });
+
+  it('keeps the first of two items of the Workshop on the same table', () => {
+    const twin = createCatalog(
+      [],
+      [
+        { table: 'A', name: 'Primeiro', abbr: 'PR', workshopId: '1' },
+        { table: 'A', name: 'Segundo', abbr: 'SE', workshopId: '2' },
+      ],
+    );
+
+    expect(twin.mods.map((mod) => mod.name)).toEqual(['Primeiro']);
+  });
+
+  it('has, for each mod written by hand, a table, a name, two letters and only digits as the ID', () => {
+    for (const mod of MOD_TABLES) {
+      expect(mod.table).not.toBe('');
+      expect(mod.name).not.toBe('');
+      expect(mod.abbr).toMatch(/^\S{2}$/);
+      expect(mod.workshopId).toMatch(/^\d{6,12}$/);
+    }
+    expect(new Set(MOD_TABLES.map((mod) => mod.table)).size).toBe(MOD_TABLES.length);
+    expect(new Set(MOD_TABLES.map((mod) => mod.workshopId)).size).toBe(MOD_TABLES.length);
+  });
+
+  it('describes every option of the mods in Portuguese, with a name and one sentence of help', () => {
+    for (const entry of ENTRIES_BY_CATEGORY.mods) {
+      expect(entry.name).not.toBe('');
+      expect(entry.help).not.toBe('');
+      expect(MOD_TABLES.some((mod) => entry.key.startsWith(`${mod.table}.`))).toBe(true);
+    }
+  });
+});
+
+describe('the first group of texts (E12-08)', () => {
+  const COUNTS = {
+    'zombie-population': 20,
+    'zombie-behavior': 29,
+    time: 11,
+    utilities: 12,
+  } as const;
+
+  it.each(Object.entries(COUNTS))(
+    'has all the options of %s, with no key repeated',
+    (id, total) => {
+      const entries = ENTRIES_BY_CATEGORY[id as keyof typeof COUNTS];
+
+      expect(entries).toHaveLength(total);
+      expect(new Set(entries.map((entry) => entry.key)).size).toBe(total);
+      expect(CATEGORIES.find((category) => category.id === id)?.expectedCount).toBe(total);
+    },
+  );
+
+  it('gives the right gender to the lists and keeps the order of the game', () => {
+    expect(catalogEntryOf('Zombies')?.labels).toEqual({
+      1: 'Insana',
+      2: 'Muito alta',
+      3: 'Alta',
+      4: 'Normal',
+      5: 'Baixa',
+      6: 'Nenhuma',
+    });
+    expect(Object.keys(catalogEntryOf('DayLength')?.labels ?? {})).toHaveLength(27);
+    expect(catalogEntryOf('DayLength')?.labels?.[27]).toBe('Tempo real');
+  });
+
+  it('says in the help of the population that it changes along with the Zombies option', () => {
+    expect(catalogEntryOf('ZombieConfig.PopulationMultiplier')?.help).toMatch(
+      /muda sozinho quando você escolhe uma População de zumbis/,
+    );
+    expect(catalogEntryOf('Zombies')?.help).toMatch(/multiplicador de população/);
+  });
+});
+
+describe('the second group of texts (E12-09)', () => {
+  const COUNTS = { nature: 39, loot: 45 } as const;
+
+  it.each(Object.entries(COUNTS))(
+    'has all the options of %s, with no key repeated',
+    (id, total) => {
+      const entries = ENTRIES_BY_CATEGORY[id as keyof typeof COUNTS];
+
+      expect(entries).toHaveLength(total);
+      expect(new Set(entries.map((entry) => entry.key)).size).toBe(total);
+      expect(CATEGORIES.find((category) => category.id === id)?.expectedCount).toBe(total);
+    },
+  );
+
+  it('shares the speed list of the animals and uses the common frequency list', () => {
+    expect(catalogEntryOf('AnimalPregnancyTime')?.labels).toEqual(
+      catalogEntryOf('AnimalEggHatch')?.labels,
+    );
+    expect(catalogEntryOf('AnimalRanchChance')?.list).toBe('frequency');
+  });
+
+  it('writes the loot multipliers with the unit ×, and the removal lists with a hint', () => {
+    expect(catalogEntryOf('FoodLootNew')?.unit).toBe('×');
+    expect(catalogEntryOf('LootItemRemovalList')?.hint).toMatch(/vírgulas/);
+  });
+});
+
+describe('the third group of texts (E12-10)', () => {
+  const COUNTS = { xp: 39, character: 26, combat: 9 } as const;
+
+  it.each(Object.entries(COUNTS))(
+    'has all the options of %s, with no key repeated',
+    (id, total) => {
+      const entries = ENTRIES_BY_CATEGORY[id as keyof typeof COUNTS];
+
+      expect(entries).toHaveLength(total);
+      expect(new Set(entries.map((entry) => entry.key)).size).toBe(total);
+      expect(CATEGORIES.find((category) => category.id === id)?.expectedCount).toBe(total);
+    },
+  );
+
+  it('writes the XP of each skill with the unit ×, by the name of the skill', () => {
+    const skills = ENTRIES_BY_CATEGORY.xp.filter((entry) =>
+      entry.key.startsWith('MultiplierConfig.'),
+    );
+
+    expect(skills.filter((entry) => entry.unit === '×')).toHaveLength(skills.length - 1);
+    expect(catalogEntryOf('MultiplierConfig.Woodwork')?.name).toBe('XP de Carpintaria');
+  });
+
+  it('translates the long lists whole, never in part', () => {
+    expect(Object.keys(catalogEntryOf('NegativeTraitsPenalty')?.labels ?? {})).toHaveLength(4);
+    expect(Object.keys(catalogEntryOf('EnablePoisoning')?.labels ?? {})).toHaveLength(3);
+  });
+});
+
+describe('the last group of texts (E12-11) and the whole catalog', () => {
+  const COUNTS = {
+    vehicles: 21,
+    building: 4,
+    'meta-events': 7,
+    'world-map': 7,
+    system: 1,
+  } as const;
+
+  it.each(Object.entries(COUNTS))(
+    'has all the options of %s, with no key repeated',
+    (id, total) => {
+      const entries = ENTRIES_BY_CATEGORY[id as keyof typeof COUNTS];
+
+      expect(entries).toHaveLength(total);
+      expect(new Set(entries.map((entry) => entry.key)).size).toBe(total);
+      expect(CATEGORIES.find((category) => category.id === id)?.expectedCount).toBe(total);
+    },
+  );
+
+  it('describes each of the 270 options of the game, and the six mods are the E12-23 ones', () => {
+    const own = Object.entries(ENTRIES_BY_CATEGORY).filter(([id]) => id !== 'mods');
+
+    expect(own.reduce((sum, [, entries]) => sum + entries.length, 0)).toBe(270);
+    expect(ENTRIES_BY_CATEGORY.mods.length).toBeLessThanOrEqual(60);
+    for (const [id, entries] of own) {
+      expect(CATEGORIES.find((category) => category.id === id)?.expectedCount).toBe(entries.length);
+    }
+  });
+
+  it('uses the common list for the frequency of the basements, and its own for the six-value ones', () => {
+    expect(catalogEntryOf('Basement.SpawnFrequency')?.list).toBe('frequency');
+    expect(catalogEntryOf('LockedHouses')?.labels?.[6]).toBe('Muito frequente');
+    expect(catalogEntryOf('SurvivorHouseChance')?.labels?.[7]).toBe('Sempre tenta');
   });
 });

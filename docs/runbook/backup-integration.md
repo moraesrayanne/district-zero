@@ -216,6 +216,19 @@ mantenedora, numa sessão local:
 5. Para desfazer: restaurar o `backup.sh.bak-<data>` e apagar o `history.sh` e o histórico (a API
    tolera a falta do arquivo).
 
+### Situação na VPS
+
+A API já lê o histórico (épico E14) e funciona sem ele. Aplicar o `history.sh` ao `backup.sh` da VPS
+é da mantenedora (tarefa #316). Quando ela aplicar, registre aqui a data:
+
+| Etapa                                                 | Data        |
+| ----------------------------------------------------- | ----------- |
+| `backup.sh` passou a gravar o histórico               | a preencher |
+| Primeira linha do histórico conferida na tela Backups | a preencher |
+
+Enquanto a data estiver em branco, a tela Backups mostra só o último resultado e o aviso "O histórico
+completo começa depois da próxima execução do backup".
+
 ### Como a API lê
 
 - Arquivo ausente: o script ainda não grava o histórico. A API mostra pelo menos o último resultado.
@@ -227,6 +240,55 @@ mantenedora, numa sessão local:
 - Arquivo acima do limite de tamanho: ilegível, com aviso.
 
 Exemplos sintéticos, um por regra acima, em `apps/api/test/fixtures/backup/history/`.
+
+## O pedido de backup manual ("Criar backup agora")
+
+A API não executa nada: o botão da tela Backups só grava um arquivo, e quem roda o backup é a VPS
+([ADR-0016](../adr/0016-manual-backup-request.md)). Esta seção é o que a VPS precisa fazer; instalar
+muda o servidor e só acontece com o "sim" da mantenedora (tarefa E15-02).
+
+**O arquivo**
+
+- `<pasta-run>/backup-request`, ao lado de `backup.lock/` e do `backup-result.json`.
+- Conteúdo fixo (`request=1`), criado só se ainda não existe; **ninguém lê o conteúdo**: o arquivo
+  existir é o pedido. Quem pediu e quando ficam na Atividade da API, nunca no arquivo.
+- Dono UID 1000 (o mesmo da API e do usuário de manutenção), modo `640`. Só o envoltório o apaga.
+
+**O envoltório** (`deploy/backup/request-wrapper.sh`, teste: `node --test deploy/backup/request-wrapper.test.mjs`)
+
+Uma unidade `.path` do systemd (`PathExists=<pasta-run>/backup-request`) inicia um serviço `oneshot`
+que roda o envoltório. As duas variáveis vêm da unidade, nunca do pedido: `DZ_RUN_DIR` (a pasta
+`run/`) e `DZ_BACKUP_CMD` (o `backup.sh`, que roda sempre com `--manual`; o argumento só troca a
+`origin` do histórico para `manual`).
+
+| Situação do pedido                  | O que o envoltório faz                                                    |
+| ----------------------------------- | ------------------------------------------------------------------------- |
+| Não há arquivo                      | Sai sem fazer nada.                                                       |
+| Arquivo comum e recente             | Apaga o pedido **antes** e roda `backup.sh --manual`.                     |
+| Mais velho que 10 minutos           | Apaga sem rodar (a VPS estava fora quando foi pedido).                    |
+| Outro pedido há menos de 5 minutos  | Apaga sem rodar (segunda defesa; a API já exige 1 hora entre pedidos).    |
+| Pasta, link ou qualquer outra coisa | Move para `backup-request.rejected` sem seguir e não toca fora de `run/`. |
+
+A trava do backup e o `backup-result.json` continuam sendo a coordenação: o backup manual usa a mesma
+trava do das 03:00, e a API recusa o pedido com o servidor ligado.
+
+**Como a tela mostra**
+
+- Pedido feito e ainda sem a trava: "Aguardando o início do backup". Passados 10 minutos sem o
+  backup começar, a Atividade registra "pediu um backup que o servidor não chegou a iniciar".
+- Sem as unidades instaladas, o botão continua gravando o pedido e ninguém o consome: é o que
+  aparece como "aguardando".
+
+**Como desfazer:** `systemctl disable --now` da unidade `.path`, e apagar as duas unidades e o
+envoltório. O `backup.sh`, a trava e o cron das 03:00 não mudam.
+
+### Situação na VPS
+
+| Etapa                                                      | Data        |
+| ---------------------------------------------------------- | ----------- |
+| `backup.sh` aceita `--manual` (E15-02)                     | a preencher |
+| Unidades e envoltório instalados (E15-02)                  | a preencher |
+| Primeiro "Criar backup agora" conferido na janela (E15-07) | a preencher |
 
 ## Cópia do banco do dashboard
 

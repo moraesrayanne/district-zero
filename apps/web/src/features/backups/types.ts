@@ -24,4 +24,8 @@ export interface BackupsView {
   historyAvailable: boolean;
   // Some run is going on: the screen reads the list again by itself.
   running: boolean;
+  // A request that the server did not start yet.
+  requestPending: boolean;
+  // When the minimum interval between two requests ends (ISO); null when it already ended.
+  nextRequestAt: string | null;
 }

@@ -5,10 +5,25 @@ import { formatTime } from '@/shared/utils/datetime';
 
 import type { ActivityKind } from '../types';
 
+// One option of the world in the list of an action: the name in Portuguese and, when the action
+// changed its value, the value before and after, as the person saw them.
+export interface ActivityOption {
+  name: string;
+  before?: string;
+  after?: string;
+}
+
+// The most options the list of an item shows; the rest is "e mais N".
+export const ACTIVITY_OPTIONS_MAX = 15;
+
 export interface ActivityDescription {
   // What happened, to read after the name of the author: "ligou o servidor".
   text: string;
   detail?: string;
+  // The options of the world the action touched, with before and after when it changed them.
+  options?: ActivityOption[];
+  // How many more options than `options` the action touched.
+  more?: number;
   kind?: ActivityKind;
   // The mark of the avatar turns red.
   failed?: boolean;
@@ -31,6 +46,39 @@ const count = (details: Details, key: string): number | undefined => {
   const value = details[key];
   return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : undefined;
 };
+
+// The options the server kept in the details: `name`, and `before` and `after` when it changed
+// them. What does not look like an option is left out, and the list shows at most 15.
+function optionsOf(details: Details, key: string, total?: number) {
+  const value = details[key];
+  const all = (Array.isArray(value) ? value : []).flatMap((item: unknown): ActivityOption[] => {
+    if (typeof item !== 'object' || item === null) return [];
+    const record = item as Details;
+    const name = text(record, 'name') ?? text(record, 'key');
+    if (name === undefined) return [];
+    const before = text(record, 'before');
+    const after = text(record, 'after');
+    return [
+      { name, ...(before !== undefined && { before }), ...(after !== undefined && { after }) },
+    ];
+  });
+  const options = all.slice(0, ACTIVITY_OPTIONS_MAX);
+  const more = Math.max((total ?? all.length) - options.length, 0);
+  return { options, more };
+}
+
+// The changes of the world are listed beside the sentence; nothing is added when there are none.
+function withOptions(
+  base: ActivityDescription,
+  { options, more }: { options: ActivityOption[]; more: number },
+): ActivityDescription {
+  if (options.length === 0) return base;
+  return { ...base, options, ...(more > 0 && { more }) };
+}
+
+function optionCount(count: number): string {
+  return count === 1 ? '1 opção' : `${count} opções`;
+}
 
 const BACKUP_REASONS: Readonly<Record<string, string>> = {
   lock_timeout: 'o dashboard ficou com a trava durante toda a espera',
@@ -225,6 +273,17 @@ const DESCRIBERS: Record<ActivityAction, (details: Details) => ActivityDescripti
     };
   },
   'changes.created': (details) => {
+    if (details.type === 'sandbox.set') {
+      const { options, more } = optionsOf(details, 'settings', count(details, 'count'));
+      const total = count(details, 'count') ?? options.length;
+      return withOptions(
+        {
+          text: total === 0 ? 'alterou opções do Mundo' : `alterou ${optionCount(total)} do Mundo`,
+          kind: 'world',
+        },
+        { options, more },
+      );
+    }
     const title = text(details, 'title');
     return {
       text:
@@ -235,17 +294,37 @@ const DESCRIBERS: Record<ActivityAction, (details: Details) => ActivityDescripti
     };
   },
   'changes.discarded': (details) => {
-    const count = details.count;
+    const total = details.count;
     const text_ =
-      typeof count === 'number' && count > 1
-        ? `descartou ${count} mudanças pendentes`
+      typeof total === 'number' && total > 1
+        ? `descartou ${total} mudanças pendentes`
         : 'descartou uma mudança pendente';
-    return { text: text_, kind: 'mod' };
+    const changes = Array.isArray(details.changes) ? details.changes : [];
+    const worldOnly =
+      changes.length > 0 &&
+      changes.every((item) => (item as Details | null)?.type === 'sandbox.set');
+    if (!worldOnly) return { text: text_, kind: 'mod' };
+    const { options, more } = optionsOf(
+      { options: changes.map((item) => ({ name: (item as Details).title })) },
+      'options',
+      typeof total === 'number' ? total : undefined,
+    );
+    return withOptions({ text: text_, kind: 'world' }, { options, more });
   },
-  'changes.replaced': () => ({
-    text: 'substituiu uma mudança pendente de outra pessoa',
-    kind: 'mod',
-  }),
+  'changes.replaced': (details) => {
+    const replaced = details.replaced as Details | undefined;
+    const title = replaced && text(replaced, 'title');
+    if (!replaced || replaced.type !== 'sandbox.set') {
+      return { text: 'substituiu uma mudança pendente de outra pessoa', kind: 'mod' };
+    }
+    return {
+      text:
+        title === undefined
+          ? 'substituiu uma mudança pendente de outra pessoa no Mundo'
+          : `substituiu uma mudança pendente de outra pessoa em ${title}`,
+      kind: 'world',
+    };
+  },
   'changes.undone': (details) => {
     const keys = Array.isArray(details.keys)
       ? details.keys.filter((key): key is string => typeof key === 'string')
@@ -254,17 +333,28 @@ const DESCRIBERS: Record<ActivityAction, (details: Details) => ActivityDescripti
       keys.length > 0 ? `Linhas restauradas: ${keys.join(', ')}.` : undefined,
       details.externalEdit === true ? 'O arquivo tinha sido editado fora do painel.' : undefined,
     ].filter((part): part is string => part !== undefined);
-    return {
-      text: 'desfez as últimas mudanças do servidor',
-      kind: 'mod',
-      ...(parts.length > 0 && { detail: parts.join(' ') }),
-    };
+    const options = optionsOf(details, 'settings');
+    const onlyWorld = options.options.length > 0 && keys.length === options.options.length;
+    return withOptions(
+      {
+        text: 'desfez as últimas mudanças do servidor',
+        kind: onlyWorld ? 'world' : 'mod',
+        ...(parts.length > 0 && { detail: parts.join(' ') }),
+      },
+      options,
+    );
   },
-  'changes.applied': () => ({ text: 'aplicou as mudanças pendentes', kind: 'mod' }),
-  'changes.outside_edit': () => ({
-    text: 'viu o arquivo de opções do mundo ser editado fora do painel',
-    kind: 'mod',
-  }),
+  'changes.applied': (details) => {
+    const options = optionsOf(details, 'settings');
+    const mods = Array.isArray(details.mods) ? details.mods.length : 0;
+    const kind = options.options.length > 0 && mods === 0 ? 'world' : 'mod';
+    return withOptions({ text: 'aplicou as mudanças pendentes', kind }, options);
+  },
+  'changes.outside_edit': (details) =>
+    withOptions(
+      { text: 'viu o arquivo de opções do mundo ser editado fora do painel', kind: 'world' },
+      optionsOf({ options: list(details, 'keys').map((name) => ({ name })) }, 'options'),
+    ),
   'backup.lock_recovered': () => ({
     text: 'liberou o bloqueio de um backup que ficou preso',
     kind: 'backup',
@@ -278,6 +368,22 @@ const DESCRIBERS: Record<ActivityAction, (details: Details) => ActivityDescripti
       failed: true,
     };
   },
+  'backup.requested': () => ({ text: 'pediu um backup agora', kind: 'backup' }),
+  'backup.request_succeeded': () => ({ text: 'teve o backup pedido concluído', kind: 'backup' }),
+  'backup.request_failed': (details) => {
+    const reason = text(details, 'reason');
+    return {
+      text: 'teve o backup pedido falhar',
+      detail: reason === undefined ? undefined : BACKUP_REASONS[reason],
+      kind: 'backup',
+      failed: true,
+    };
+  },
+  'backup.request_expired': () => ({
+    text: 'pediu um backup que o servidor não chegou a iniciar',
+    kind: 'backup',
+    failed: true,
+  }),
   'alert.acknowledged': (details) => ({
     text:
       details.kind === 'backup.failed'

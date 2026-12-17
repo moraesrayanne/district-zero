@@ -3,7 +3,12 @@ import { applyEvents, parseUserLog, type OnlineMap } from '../../../core/user-lo
 import { type Clock } from '../../../platform/clock';
 import { type EventBus } from '../../../platform/events';
 import { type Logger } from '../../../platform/logger';
-import { type GameRunInfo, type UserLogSource } from './ports';
+import {
+  type GameRunInfo,
+  type PresenceEvent,
+  type PresenceSink,
+  type UserLogSource,
+} from './ports';
 
 export const READ_INTERVAL_MS = 5_000;
 // A known list that no reading confirmed for this long is not worth the name any more.
@@ -31,6 +36,8 @@ export interface PlayersServiceDeps {
   events: Pick<EventBus, 'publish'>;
   // Only counts and reasons: a name of a player never goes to the log.
   logger: Pick<Logger, 'warn'>;
+  // Hears every join and leave of the run, for the history. Optional: without it nothing is kept.
+  presence?: PresenceSink;
   repeat?: Repeater;
 }
 
@@ -45,7 +52,7 @@ export interface PlayersService {
 }
 
 export function createPlayersService(deps: PlayersServiceDeps): PlayersService {
-  const { source, run, clock, events, logger } = deps;
+  const { source, run, clock, events, logger, presence } = deps;
   const repeat = deps.repeat ?? repeatWithTimer;
 
   let online: OnlineMap = new Map();
@@ -61,6 +68,8 @@ export function createPlayersService(deps: PlayersServiceDeps): PlayersService {
   let publishedKey = '';
   let inFlight: Promise<OnlinePlayers> | null = null;
   let stopRepeating: (() => void) | null = null;
+  // The visits left open by a stopped container were closed already; null while it runs.
+  let closedWhileStopped = false;
 
   const nowMs = () => clock.now().getTime();
 
@@ -97,17 +106,34 @@ export function createPlayersService(deps: PlayersServiceDeps): PlayersService {
 
   // The events before the start of this run belong to a run that ended: whoever was connected
   // then and did not leave in the log (a crash) is not online now.
-  function takeIn(text: string, startedAt: Date) {
+  function takeIn(text: string, startedAt: Date): PresenceEvent[] {
     const { events: parsed, ignored } = parseUserLog(text);
     if (ignored > 0) logger.warn({ ignored }, 'lines of the players log could not be read');
+    const fresh: PresenceEvent[] = [];
     for (const event of parsed) {
       if (event.at.getTime() < startedAt.getTime()) continue;
+      fresh.push({ kind: event.kind, name: event.name, at: event.at });
       const before = online.size;
       online = applyEvents(online, [event]);
       if (online.size > 0) emptySince = null;
       else if (before > 0) emptySince = event.at;
     }
     if (online.size === 0 && emptySince === null) emptySince = startedAt;
+    return fresh;
+  }
+
+  // A failure here never touches the list of online players: the history is only a copy. The file
+  // is read again from the start and the sink takes the same events twice without harm.
+  async function keepHistory(work: (sink: PresenceSink) => Promise<void>): Promise<boolean> {
+    if (!presence) return true;
+    try {
+      await work(presence);
+      return true;
+    } catch (error) {
+      logger.warn({ err: error }, 'could not keep the history of the players');
+      source.forget();
+      return false;
+    }
   }
 
   async function readLog(startedAt: Date, ready: boolean): Promise<'ok' | PlayersUnknownReason> {
@@ -127,7 +153,10 @@ export function createPlayersService(deps: PlayersServiceDeps): PlayersService {
         online = new Map();
         emptySince = startedAt;
       }
-      takeIn(read.text, startedAt);
+      const fresh = takeIn(read.text, startedAt);
+      await keepHistory(async (sink) => {
+        for (const event of fresh) await sink.record(event);
+      });
       if (!read.more) return 'ok';
     }
   }
@@ -137,9 +166,18 @@ export function createPlayersService(deps: PlayersServiceDeps): PlayersService {
     if (game.kind === 'unknown') return unknown('SERVER_STATE_UNKNOWN');
     if (game.kind === 'stopped') {
       stopCycle();
+      if (!closedWhileStopped) {
+        closedWhileStopped = true;
+        await keepHistory((sink) => sink.endOpenVisits(clock.now()));
+      }
       return known();
     }
-    if (cycle !== game.startedAt.getTime()) startCycle(game.startedAt);
+    closedWhileStopped = false;
+    if (cycle !== game.startedAt.getTime()) {
+      startCycle(game.startedAt);
+      // A failure starts the run over on the next reading, which closes the old visits again.
+      if (!(await keepHistory((sink) => sink.endOpenVisits(game.startedAt)))) cycle = null;
+    }
     // Nobody gets in while the game loads, with or without a new file.
     if (game.loading) {
       online = new Map();

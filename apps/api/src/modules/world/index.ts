@@ -3,6 +3,7 @@ export { buildWorld, GAME_TABLES, NEW_OPTIONS_GROUP } from './build';
 export {
   NO_RULES,
   type ChangesOverview,
+  type InstalledMods,
   type WorldChanges,
   type WorldFiles,
   type WorldRules,

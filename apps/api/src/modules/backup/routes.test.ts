@@ -1,5 +1,6 @@
-import { BackupsResponse } from '@dz/shared';
+import { BackupRequestResponse, BackupsResponse, ErrorResponse } from '@dz/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { AppError } from '../../core/errors/app-error';
 import { buildApp } from '../../app/http';
 import { createSecurityFixture, type SecurityFixture } from '../../app/test-support';
 import { createBackupRoutes } from './routes';
@@ -12,11 +13,16 @@ let app: ReturnType<typeof buildApp>;
 let cookie: string;
 let history: HistoryRead;
 let status: BackupStatus;
+let asked: number;
+let outcome: () => Promise<BackupRequestResponse>;
 
 beforeEach(async () => {
   security = createSecurityFixture();
   cookie = await security.signIn(security.addUser('ana'));
   history = { kind: 'missing' };
+  asked = 0;
+  outcome = () =>
+    Promise.resolve({ requestedAt: security.clock.now().toISOString(), state: 'requested' });
   status = {
     state: 'unknown',
     reason: null,
@@ -30,8 +36,18 @@ beforeEach(async () => {
         runs: createBackupRunsService({
           history: { read: () => Promise.resolve(history) },
           backup: { getStatus: () => Promise.resolve(status) },
+          requests: {
+            overview: () =>
+              Promise.resolve({ request: null, nextRequestAt: null, manualStartedAt: null }),
+          },
           clock: security.clock,
         }),
+        requests: {
+          request: () => {
+            asked += 1;
+            return outcome();
+          },
+        },
       }),
     ],
     protection: security.protection,
@@ -87,5 +103,44 @@ describe('GET /api/backups', () => {
       runs: [],
       historyAvailable: false,
     });
+  });
+});
+
+describe('POST /api/backups', () => {
+  const post = (payload: object = {}, headers = security.browserHeaders(cookie)) =>
+    app.inject({ method: 'POST', url: '/api/backups', payload, headers });
+
+  it('needs a session', async () => {
+    expect((await post({}, security.browserHeaders())).statusCode).toBe(401);
+    expect(asked).toBe(0);
+  });
+
+  it('answers 202 in the contract and passes the author, not what the browser sent', async () => {
+    const response = await post();
+
+    expect(response.statusCode).toBe(202);
+    expect(BackupRequestResponse.parse(response.json()).state).toBe('requested');
+    expect(asked).toBe(1);
+  });
+
+  it('refuses a field in the body', async () => {
+    expect((await post({ command: 'rm' })).statusCode).toBe(400);
+    expect(asked).toBe(0);
+  });
+
+  it.each([
+    ['WRITES_BLOCKED', 423],
+    ['SERVER_BUSY', 409],
+    ['BACKUP_RUNNING', 409],
+    ['BACKUP_ALREADY_REQUESTED', 409],
+    ['INVALID_SERVER_STATE', 409],
+    ['BACKUP_TOO_SOON', 429],
+  ] as const)('answers %s with %i', async (code, statusCode) => {
+    outcome = () => Promise.reject(new AppError(code, 'refused'));
+
+    const response = await post();
+
+    expect(response.statusCode).toBe(statusCode);
+    expect(ErrorResponse.parse(response.json()).code).toBe(code);
   });
 });
