@@ -70,6 +70,7 @@ import {
 } from '../modules/mods';
 import { createEventsRoutes } from '../modules/events/routes';
 import { createMetrics, createMetricsRoutes, type Metrics } from '../modules/metrics';
+import { createPlayerHistoryRetention } from '../modules/players-history';
 import {
   createExecutor,
   createGameVersionReader,
@@ -174,6 +175,7 @@ export async function createApp(config: Config) {
   });
   const timeline = createTimeline(database.db, { users: auth, logger });
   const ipRetention = createIpRetention(database.db, { sessions, clock, logger });
+  const playerHistoryRetention = createPlayerHistoryRetention(database.db, { clock, logger });
   const login = createLogin(database.db, { auth, sessions, hasher, clock, activity, logger });
   const firstAccess = createFirstAccess(database.db, { auth, sessions, hasher, clock, activity });
   const account = createAccount(database.db, { auth, sessions, hasher, clock, activity });
@@ -417,8 +419,10 @@ export async function createApp(config: Config) {
     await autoShutdownScheduler.start();
     await metrics.start();
     await ipRetention.start();
+    await playerHistoryRetention.start();
   });
   app.addHook('onClose', () => {
+    playerHistoryRetention.stop();
     ipRetention.stop();
     metrics.stop();
     modLoadChecks.stop();
