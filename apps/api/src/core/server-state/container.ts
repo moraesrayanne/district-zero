@@ -134,7 +134,11 @@ function readsBeforeCorrecting(state: InternalState, current: ObservedContainer)
   const loading = status === 'starting' || status === 'updating';
   if (operation === null) {
     if (current.running) {
-      if (status === 'stopping' || status === 'off') return RECONCILE_AFTER_READS;
+      // "Com problema" after a stop that ran out of time: the container is still up and nothing
+      // else will take the status out of it.
+      if (status === 'stopping' || status === 'off' || status === 'problem') {
+        return RECONCILE_AFTER_READS;
+      }
       return null;
     }
     if (loading || status === 'on') return RECONCILE_AFTER_READS;
