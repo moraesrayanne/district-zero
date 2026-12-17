@@ -25,6 +25,10 @@ export function BackupStatusMark({ backup }: { backup: Backup }) {
     );
   }
 
+  if (backup.status === 'removed') {
+    return <span className="text-[13px] text-text-muted">Removido pela retenção</span>;
+  }
+
   return (
     <span className="inline-flex items-center gap-[7px] text-[13px] font-medium text-state-on-fg">
       <OkMarkIcon />

@@ -117,6 +117,179 @@ como execução interrompida. O tempo limite da trava do backup (4 horas, em
   no `backup.log`. O snapshot foi salvo, então o resultado continua `success`.
 - O `restic check` dominical é só informativo e não altera o resultado.
 
+## Histórico das execuções
+
+O `backup-result.json` guarda só a **última** execução. A lista de backups do dashboard (épico E14)
+precisa de várias; por isso o script também mantém `<pasta-run>/backup-history.jsonl`. A API só lê
+este arquivo (e o de resultado), nunca o repositório do restic: ler o restic exigiria a senha dele e o
+repositório montados no contêiner da API.
+
+- **Quem usa o quê:** o `backup-result.json` continua sendo a fonte do estado "em andamento" e do
+  alerta de falha. O histórico só serve à lista. Para uma mesma execução terminada, os campos em
+  comum (`status`, `startedAt`, `finishedAt`, `reason`, `exitCode`, `snapshotId`) são **iguais** nos
+  dois, para a lista e o alerta nunca discordarem.
+- **Formato:** JSONL, uma linha JSON por execução **terminada** (`success` ou `failure`; o `running`
+  não entra), em UTC como no arquivo de resultado.
+- **Permissão:** `644`, dono UID 1000, na mesma pasta do resultado.
+
+| Campo        | Quando aparece | Conteúdo                                                                            |
+| ------------ | -------------- | ----------------------------------------------------------------------------------- |
+| `version`    | sempre         | `1`. Campos novos podem ser acrescentados sem mudar o número                        |
+| `status`     | sempre         | `success` ou `failure`                                                              |
+| `startedAt`  | sempre         | Início da execução                                                                  |
+| `finishedAt` | sempre         | Fim da execução                                                                     |
+| `reason`     | só em failure  | Os mesmos códigos do arquivo de resultado                                           |
+| `exitCode`   | só em failure  | Código de saída do passo que falhou (número)                                        |
+| `snapshotId` | só em success  | Opcional: id curto do snapshot do restic (hexadecimal)                              |
+| `sizeBytes`  | só em success  | Opcional: inteiro, o `total_bytes_processed` do resumo do `restic backup`           |
+| `origin`     | opcional       | `scheduled` (padrão, se ausente) ou `manual` (usado pelo "Criar backup agora", E15) |
+| `removed`    | opcional       | `true` quando a retenção (`forget --prune`) já apagou o snapshot                    |
+
+O `sizeBytes` é o tamanho do que o backup **cobriu** (o mundo, o `Server`, o banco e as cópias), que
+é o número que a pessoa entende. O espaço novo ocupado no repositório, depois da deduplicação, é
+pequeno e não é registrado.
+
+### Como o script escreve
+
+- **Acrescentar:** uma linha por execução terminada, com um único `>>` e abaixo de 1 KB, para a linha
+  ser gravada inteira. Como o resultado, o JSON é montado só com valores fixos (datas, códigos,
+  números e ids hexadecimais): **nenhuma saída do restic entra**.
+- **Marcar `removed`:** depois do `forget --prune`, o script compara os ids que o repositório ainda
+  tem com os do histórico e reescreve o arquivo marcando `removed: true` nas linhas cujo snapshot
+  sumiu.
+- **Cortar:** na mesma reescrita, descarta as linhas com mais de **90 dias**. A tela mostra os
+  últimos 30 dias; o recorte é da API.
+- **Reescrever** é sempre de forma atômica: arquivo temporário na mesma pasta e `mv`.
+- Uma falha ao gravar o histórico não muda o resultado do backup: vira um aviso no `backup.log`, como
+  a falha de escrita do arquivo de resultado.
+
+### As funções prontas e como aplicá-las na VPS
+
+O que o script precisa para escrever o histórico está pronto e testado em
+[`deploy/backup/history.sh`](../../deploy/backup/history.sh) (funções de `bash`, sem `jq`). Todo valor
+que entra numa linha é conferido ali (datas, código do motivo, número, id hexadecimal), então nada
+que o restic imprime chega ao arquivo. O teste (`node --test deploy/backup/history.test.mjs`, no CI)
+reconstrói byte a byte as amostras de `apps/api/test/fixtures/backup/history/`.
+
+| Função                                                                        | Para quê                                                          |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `dz_history_append ARQ success INÍCIO FIM SNAPSHOT TAMANHO [origem]`          | Acrescenta a linha de sucesso (`-` no que não se sabe)            |
+| `dz_history_append ARQ failure INÍCIO FIM MOTIVO CÓDIGO [origem]`             | Acrescenta a linha de falha (motivo fora da lista vira `unknown`) |
+| `dz_history_size_from_summary` e `dz_history_snapshot_from_summary` (entrada) | Tiram o tamanho e o id curto do resumo do `restic backup --json`  |
+| `dz_history_mark_removed ARQ` (ids na entrada)                                | Marca `removed` nos snapshots que não estão mais na lista         |
+| `dz_history_trim ARQ CORTE` e `dz_history_cutoff DIAS`                        | Descarta o que começou antes do corte (90 dias)                   |
+
+Uso no `backup.sh`, em linhas gerais (os valores reais ficam só na VPS):
+
+```bash
+source "<pasta-do-script>/history.sh"
+HISTORY="<pasta-run>/backup-history.jsonl"
+
+# No fim de uma execução bem-sucedida (SUMMARY é a saída de `restic backup --json`, guardada em arquivo):
+dz_history_append "$HISTORY" success "$STARTED" "$FINISHED" \
+  "$(dz_history_snapshot_from_summary < "$SUMMARY")" "$(dz_history_size_from_summary < "$SUMMARY")" \
+  || echo "aviso: não gravou o histórico" >>"$LOG"
+
+# No fim de uma falha (e no `trap`): o mesmo motivo e código que vão para o arquivo de resultado.
+dz_history_append "$HISTORY" failure "$STARTED" "$FINISHED" "$REASON" "$EXIT_CODE" \
+  || echo "aviso: não gravou o histórico" >>"$LOG"
+
+# Depois do `forget --prune`, só se a listagem funcionou:
+restic snapshots --json | grep -o '"short_id":"[0-9a-f]*"' | cut -d'"' -f4 \
+  | dz_history_mark_removed "$HISTORY" || echo "aviso: não marcou os removidos" >>"$LOG"
+dz_history_trim "$HISTORY" "$(dz_history_cutoff 90)" || echo "aviso: não cortou o histórico" >>"$LOG"
+```
+
+Uma lista vazia de ids (a listagem do restic falhou) **não** marca nada como removido: a função
+recusa. Uma falha de qualquer chamada vira só um aviso no `backup.log`; o resultado do backup não
+muda.
+
+**Aplicar na VPS** é a parte `[VPS]` da tarefa #316 e só acontece com o "sim" explícito da
+mantenedora, numa sessão local:
+
+1. Copiar o `backup.sh` atual para `backup.sh.bak-<data>` (para voltar atrás) e o `history.sh` para a
+   pasta do script.
+2. Acrescentar ao script as chamadas acima; conferir a sintaxe com `bash -n backup.sh`.
+3. Rodar uma vez, com o servidor desligado ou o grupo avisado (cria um snapshot de verdade).
+4. Conferir: a linha nova no `backup-history.jsonl`, o `backup-result.json` igual ao de antes da
+   mudança e o alerta do Painel sem alteração. O backup das 03:00 seguinte deve rodar normalmente.
+5. Para desfazer: restaurar o `backup.sh.bak-<data>` e apagar o `history.sh` e o histórico (a API
+   tolera a falta do arquivo).
+
+### Situação na VPS
+
+A API já lê o histórico (épico E14) e funciona sem ele. Aplicar o `history.sh` ao `backup.sh` da VPS
+é da mantenedora (tarefa #316). Quando ela aplicar, registre aqui a data:
+
+| Etapa                                                 | Data        |
+| ----------------------------------------------------- | ----------- |
+| `backup.sh` passou a gravar o histórico               | a preencher |
+| Primeira linha do histórico conferida na tela Backups | a preencher |
+
+Enquanto a data estiver em branco, a tela Backups mostra só o último resultado e o aviso "O histórico
+completo começa depois da próxima execução do backup".
+
+### Como a API lê
+
+- Arquivo ausente: o script ainda não grava o histórico. A API mostra pelo menos o último resultado.
+- Última linha cortada (o script parou no meio de uma escrita): é descartada.
+- Linha que não é JSON, com campo faltando ou com `version` diferente de `1`: é ignorada com um
+  aviso (só a contagem, nunca o conteúdo), e as outras continuam sendo lidas.
+- Campo que a versão 1 não conhece é aceito; um `reason` desconhecido vira `unknown`.
+- Duas linhas com o mesmo `startedAt` (uma reescrita): vale a última.
+- Arquivo acima do limite de tamanho: ilegível, com aviso.
+
+Exemplos sintéticos, um por regra acima, em `apps/api/test/fixtures/backup/history/`.
+
+## O pedido de backup manual ("Criar backup agora")
+
+A API não executa nada: o botão da tela Backups só grava um arquivo, e quem roda o backup é a VPS
+([ADR-0016](../adr/0016-manual-backup-request.md)). Esta seção é o que a VPS precisa fazer; instalar
+muda o servidor e só acontece com o "sim" da mantenedora (tarefa E15-02).
+
+**O arquivo**
+
+- `<pasta-run>/backup-request`, ao lado de `backup.lock/` e do `backup-result.json`.
+- Conteúdo fixo (`request=1`), criado só se ainda não existe; **ninguém lê o conteúdo**: o arquivo
+  existir é o pedido. Quem pediu e quando ficam na Atividade da API, nunca no arquivo.
+- Dono UID 1000 (o mesmo da API e do usuário de manutenção), modo `640`. Só o envoltório o apaga.
+
+**O envoltório** (`deploy/backup/request-wrapper.sh`, teste: `node --test deploy/backup/request-wrapper.test.mjs`)
+
+Uma unidade `.path` do systemd (`PathExists=<pasta-run>/backup-request`) inicia um serviço `oneshot`
+que roda o envoltório. As duas variáveis vêm da unidade, nunca do pedido: `DZ_RUN_DIR` (a pasta
+`run/`) e `DZ_BACKUP_CMD` (o `backup.sh`, que roda sempre com `--manual`; o argumento só troca a
+`origin` do histórico para `manual`).
+
+| Situação do pedido                  | O que o envoltório faz                                                    |
+| ----------------------------------- | ------------------------------------------------------------------------- |
+| Não há arquivo                      | Sai sem fazer nada.                                                       |
+| Arquivo comum e recente             | Apaga o pedido **antes** e roda `backup.sh --manual`.                     |
+| Mais velho que 10 minutos           | Apaga sem rodar (a VPS estava fora quando foi pedido).                    |
+| Outro pedido há menos de 5 minutos  | Apaga sem rodar (segunda defesa; a API já exige 1 hora entre pedidos).    |
+| Pasta, link ou qualquer outra coisa | Move para `backup-request.rejected` sem seguir e não toca fora de `run/`. |
+
+A trava do backup e o `backup-result.json` continuam sendo a coordenação: o backup manual usa a mesma
+trava do das 03:00, e a API recusa o pedido com o servidor ligado.
+
+**Como a tela mostra**
+
+- Pedido feito e ainda sem a trava: "Aguardando o início do backup". Passados 10 minutos sem o
+  backup começar, a Atividade registra "pediu um backup que o servidor não chegou a iniciar".
+- Sem as unidades instaladas, o botão continua gravando o pedido e ninguém o consome: é o que
+  aparece como "aguardando".
+
+**Como desfazer:** `systemctl disable --now` da unidade `.path`, e apagar as duas unidades e o
+envoltório. O `backup.sh`, a trava e o cron das 03:00 não mudam.
+
+### Situação na VPS
+
+| Etapa                                                      | Data        |
+| ---------------------------------------------------------- | ----------- |
+| `backup.sh` aceita `--manual` (E15-02)                     | a preencher |
+| Unidades e envoltório instalados (E15-02)                  | a preencher |
+| Primeiro "Criar backup agora" conferido na janela (E15-07) | a preencher |
+
 ## Cópia do banco do dashboard
 
 Copiar o arquivo do SQLite com a API gravando pode gerar uma cópia corrompida. Por isso o script usa
@@ -136,6 +309,64 @@ sqlite3 <pasta-de-dados>/backup-copy/dashboard.db.tmp 'PRAGMA integrity_check;' 
   `backup.log`: não é falha.
 - A chave do 2FA (`DZ_TOTP_KEY`) e o `.env` **não** entram no backup. O banco vai, e a chave que
   protege os segredos dele fica só na VPS e na cópia da mantenedora.
+
+## Para onde o backup vai
+
+O script grava num repositório do restic, e o destino vem da variável `DZ_BACKUP_REPO`. Sem a
+variável, o destino é o Google Drive, pelo rclone. Com ela apontando para uma pasta da VPS, o
+destino é local. O resto do script (trava, resultado, histórico, retenção) não muda com o destino,
+e a API do dashboard não sabe qual está em uso: ela só lê o resultado.
+
+| Destino                         | Quando usar                                                                                          | O que ele protege                                                                                    |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Google Drive (padrão)           | Uso normal: a cópia fica fora da VPS.                                                                | Perda do disco, da VPS ou erro grave no servidor. Sujeito a limites de cota e de espaço da conta.    |
+| Pasta local da VPS (provisório) | Quando o Drive não pode ser usado (sem espaço, conta indisponível) e o backup não deve ficar parado. | Erro de operação, mod ruim, arquivo apagado ou corrompido. **Não** protege da perda do disco da VPS. |
+
+> [!WARNING]
+> A pasta local fica no mesmo disco do jogo. Enquanto ela for o destino, não há cópia fora da VPS:
+> trate-o como provisório e volte ao Drive assim que possível.
+
+Para trocar de destino, a variável é definida no cron do backup (valores reais só na VPS, fora do
+Git). Ao voltar ao Drive: tire a variável do cron e copie o que já existe no repositório local para
+o do Drive com `restic copy`, para não perder o histórico. O repositório local pode ser apagado
+depois de conferir que a cópia chegou. Cada destino tem a própria senha de repositório: guarde a
+do local junto da do Drive, na cópia da mantenedora.
+
+A retenção, a conferência semanal por amostra e o resultado funcionam igual nos dois. Uma falha de
+envio ao Drive por falta de espaço aparece como `restic_failed`: não é defeito do dashboard.
+
+## Restaurar o backup
+
+Testada em 2026-12-17 com o destino local, e vale igual para o Drive trocando o repositório. A
+restauração é sempre feita numa **pasta temporária**, nunca por cima dos arquivos do jogo, e a
+pasta é apagada no fim. Faça fora da janela do backup (03:00) e só com o "sim" da mantenedora.
+
+1. Confira o espaço livre (`df -h`) e o tamanho da restauração
+   (`restic stats latest --mode restore-size`).
+2. Veja os snapshots (`restic snapshots`) e escolha o último.
+3. Crie `<pasta-temporária>` com permissão `700` e restaure:
+   `restic restore latest --target <pasta-temporária> --verify`.
+4. Confira: o mundo, o `Server` e o `db` existem; a quantidade e o tamanho dos arquivos batem com
+   o snapshot (`restic ls`); a cópia do banco do dashboard abre e passa no
+   `PRAGMA integrity_check`.
+5. Apague `<pasta-temporária>`. Se o restic avisar de trava (backup rodando), pare e tente em
+   outro horário.
+
+O repositório é indicado por `<repositório-restic>` (com `-r` ou `RESTIC_REPOSITORY`) e a senha vem
+do arquivo ou da variável que o script já usa; nenhum valor real vai para o Git.
+
+### O que foi validado
+
+Com o repositório local, em 2026-12-17:
+
+- o backup terminou com `success` e o resultado e o histórico foram escritos como de costume;
+- `restic check --read-data` leu todos os dados do repositório, sem erro;
+- a restauração do último snapshot numa pasta temporária foi comparada com os arquivos reais do
+  jogo (mundo, `Server` e `db`), sem nenhuma diferença;
+- a pasta temporária foi apagada.
+
+Ainda não foi testada a restauração a partir do Drive: repetir este roteiro quando o destino
+voltar a ser o Drive.
 
 ## O que a VPS mostra, para calibrar o alerta
 

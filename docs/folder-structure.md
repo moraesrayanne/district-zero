@@ -27,11 +27,13 @@ district-zero/
 │   ├── compose.sim.yaml             sobreposição com o simulador, pastas de exemplo e dz.localhost (teste do Caddy)
 │   ├── Caddyfile                    HTTPS, cabeçalhos de segurança, proxy da /api
 │   ├── check-compose.mjs            CI: socket só no controller, só o Caddy com portas, endurecimento e pastas do jogo
+│   ├── backup/                      funções do histórico das execuções do backup (`history.sh`), para o `backup.sh` da VPS usar; teste com `node --test`. `request-wrapper.sh`: protótipo do envoltório do "Criar backup agora" (ADR-0016)
 │   ├── test/                        teste de integração pelo Caddy (Vitest, sem navegador; `yarn test:caddy`)
 │   └── .env.example                 todas as variáveis, só com valores de exemplo
 │
 ├── docs/                            PRD, arquitetura, ADRs, backlog (em pt-BR)
 │   ├── quality.md                   metas da §9: como medir (Lighthouse, navegadores, acessibilidade) e os resultados
+│   ├── releases/                    rascunho das notas e o checklist do PR de release de cada versão (`v1.0.0.md`)
 │   └── design/                      cópia do projeto de design (Specs, Design System e telas, *.dc.html)
 │
 ├── .github/
@@ -82,6 +84,7 @@ packages/shared/src/
 │   ├── server-status.ts    ServerStatus, StartStep, StateTone
 │   ├── author.ts           Author (usuário ou "Sistema")
 │   ├── alerts.ts           tipos e severidades dos alertas
+│   ├── auto-shutdown.ts    limites do tempo, motivos da espera e fases do desligamento automático
 │   └── changes.ts          tipos de pendência (mod.install, mod.remove, sandbox.set)
 ├── api/                    um arquivo por recurso: requisição + resposta de cada endpoint
 │   ├── auth.ts
@@ -89,6 +92,9 @@ packages/shared/src/
 │   ├── mods.ts
 │   ├── changes.ts
 │   ├── activity.ts
+│   ├── backups.ts          `GET /api/backups`: execuções (`BackupRun`) e se o histórico existe
+│   ├── server-log.ts       `GET /api/server/log`: linha, situação, nível e limites do fluxo do log ao vivo
+│   ├── auto-shutdown.ts    estado, resposta e corpo de `/api/auto-shutdown` (sem "minutos restantes": o navegador calcula)
 │   └── metrics.ts
 ├── events.ts               união de todos os eventos do SSE
 ├── errors.ts               formato único de erro + códigos estáveis
@@ -120,33 +126,36 @@ apps/api/src/
 │   │   ├── ports.ts                interfaces que o módulo precisa (relógio, hash…)
 │   │   ├── index.ts                o que o módulo expõe para os outros (o serviço público)
 │   │   └── service.test.ts         testes ao lado do código
-│   ├── server/                     supervisor, energia
+│   ├── server/                     supervisor, energia e o fluxo do log ao vivo (`log-routes.ts`, `GET /api/server/log`)
 │   │   └── players/                jogadores online: serviço, rota e portas (leitura do `*_user.txt`)
 │   ├── mods/                       instalados, Workshop, instalar, remover e a situação depois de ligar
 │   ├── changes/                    pendências, aplicar, descartar, desfazer
 │   ├── activity/                   registro de atividade
 │   ├── metrics/                    coleta e histórico
-│   ├── alerts/                     cálculo dos alertas, "marcar como visto"
-│   ├── backup/                     trava e resultado do backup
-│   └── world/                      (F2) SandboxVars
+│   ├── alerts/                     cálculo dos alertas, "marcar como visto", consulta da versão do jogo
+│   ├── players-history/            histórico de jogadores (BKP-04, ADR-0017): tabela `player_sessions` (só nome e horários), repositório, limpeza de 90 dias e o instante `ingestFrom`
+│   ├── backup/                     trava, resultado e histórico do backup: `history-file.ts` (lê o `backup-history.jsonl`), `history-reader.ts`, `runs-service.ts` (junta histórico e resultado) e `request-service.ts` (o pedido do "Criar backup agora": pré-condições, intervalo e acompanhamento) e `routes.ts` (`GET` e `POST /api/backups`)
+│   ├── auto-shutdown/              (F2) configuração (`settings`), rotas e o agendador do desligamento automático: reúne os dados da rodada, pede a decisão ao `core` e o desligamento ao executor
+│   └── world/                      esquema e valores do SandboxVars.lua; `catalog/` guarda o catálogo pt-BR das opções e a tabela dos mods
 │
 ├── core/                           regras puras: sem disco, sem rede, sem banco
 │   ├── ini/                        lê o district.ini e troca só Mods=, WorkshopItems=, Map=
-│   ├── lua/                        (F2) lê e grava o SandboxVars.lua
+│   ├── lua/                        lê e grava o SandboxVars.lua
 │   ├── mod-order/                  ordem por dependência, mapa antes de "Muldraugh, KY"
 │   ├── errors/                     `AppError`: erro com código, lançado pelos módulos
 │   ├── server-state/               máquina de estados (evento → estado) e o prazo de "Falhou ao ligar"
+│   ├── auto-shutdown/              a decisão do desligamento automático (função pura: dados da rodada → contar, esperar ou desligar)
 │   ├── app-manifest/               lê o `appmanifest_380870.acf` (KeyValues): build, data, ramo
-│   ├── log-markers/                reconhece SteamCMD, etapas, SERVER STARTED, mods; sanitiza linhas de log
+│   ├── log-markers/                reconhece SteamCMD, etapas, SERVER STARTED, mods; sanitiza linhas de log (`sanitizeLiveLogLine` esconde senhas, IPs e SteamIDs do log ao vivo) e deriva o nível da linha (`logLevelOf`)
 │   └── user-log/                   `*_user.txt` → entradas e saídas, e quem está online
 │
 ├── platform/                       adaptadores para o mundo de fora
 │   ├── db/                         SQLite + Drizzle: schema.ts, migrations/
 │   ├── controller-client/          cliente HTTP do controller + simulador (só fora de produção)
-│   ├── steam/                      cliente da Steam Web API, o modo gravado e os hosts das imagens
+│   ├── steam/                      cliente da Steam Web API, fonte do `buildid` do jogo, o modo gravado e os hosts das imagens
 │   ├── workshop-files/             leitura da pasta da Workshop (somente leitura): mod.info e mapas de cada item
 │   ├── files/                      gravação atômica, cópias, restrição de caminhos
-│   ├── events/                     barramento de eventos interno
+│   ├── events/                     barramento de eventos interno e o que os fluxos SSE têm em comum (`sse.ts`: cabeçalhos, batimento, teto de bytes)
 │   ├── game-logs/                  leitura incremental do `*_user.txt` atual (só leitura)
 │   ├── crypto/ · clock/ · logger/ · config/
 │
@@ -215,7 +224,7 @@ apps/web/src/
 │   ├── first-access.$step.tsx
 │   ├── index.tsx                   Painel (/)
 │   ├── mods.tsx · activity.tsx · account.tsx
-│   └── world.tsx (F2) · backups.tsx · log.tsx (F3)
+│   └── world.tsx · backups.tsx · log.tsx · players.history.tsx
 │
 ├── features/                       uma pasta por funcionalidade (espelha os módulos da API)
 │   ├── mods/                       (exemplo completo de uma feature)
@@ -234,9 +243,11 @@ apps/web/src/
 │   ├── power/                      PowerControls, ServerStepper, falha ao ligar
 │   ├── changes/                    PendingChanges
 │   ├── alerts/                     banners do Painel
+│   ├── dashboard/                  o Painel; `auto-shutdown/` guarda a API, os hooks, o cache do evento e a conta da contagem do cartão (o cartão em si é `shared/ui/AutoShutdownCard`)
 │   ├── activity/                   ActivityItem, linha do tempo
+│   ├── players-history/            histórico de jogadores (BKP-04): a tela só do computador, a lista por dia e o hook; o link "Ver histórico" fica no cartão de jogadores do Painel
 │   ├── account/                    senha, 2FA, sessões
-│   └── world/                      (F2) CategoryNav, SettingRow, ReviewDialog
+│   └── world/                      CategoryNav, SettingRow, ReviewDialog, ModGroupHeader
 │
 ├── shared/
 │   ├── ui/

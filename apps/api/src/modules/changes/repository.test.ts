@@ -1,4 +1,10 @@
-import type { AppliedKey, ChangeIntent, ModInstallIntent, ModRemoveIntent } from '@dz/shared';
+import type {
+  AppliedKey,
+  ChangeIntent,
+  ModInstallIntent,
+  ModRemoveIntent,
+  SandboxSetIntent,
+} from '@dz/shared';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppError } from '../../core/errors/app-error';
@@ -18,6 +24,16 @@ const install = (workshopId = '1111111111'): ModInstallIntent => ({
   modIds: [`mod${workshopId}`],
   maps: [],
   requires: [],
+});
+
+const sandbox = (key: string, value: number): SandboxSetIntent => ({
+  type: 'sandbox.set',
+  key,
+  value,
+  expectedPrevious: 4,
+  name: 'Opção de exemplo',
+  valueText: String(value),
+  previousText: '4',
 });
 
 const keys: AppliedKey[] = [
@@ -128,6 +144,77 @@ describe('addChange', () => {
 
     expect(second.setId).not.toBe(first.setId);
     expect(await setRows()).toHaveLength(2);
+  });
+});
+
+describe('addChanges', () => {
+  it('puts all of them in the same set, in one transaction', async () => {
+    const result = await repository.addChanges(
+      [{ intent: sandbox('A', 1) }, { intent: sandbox('B', 2) }, { intent: install() }],
+      ANA,
+    );
+
+    expect(result.added.map((entry) => entry.changeId)).toEqual([1, 2, 3]);
+    expect(result.added.every((entry) => entry.replaced.length === 0)).toBe(true);
+    expect(await setRows()).toHaveLength(1);
+    const pending = await repository.listPending();
+    expect(pending.map((change) => change.target)).toEqual([
+      'sandbox:A',
+      'sandbox:B',
+      'mod:1111111111',
+    ]);
+    expect(new Set(pending.map((change) => change.changeSetId))).toEqual(new Set([result.setId]));
+  });
+
+  it('takes the open set that is there, and replaces each entry its own changes', async () => {
+    const first = await repository.addChanges(
+      [{ intent: sandbox('A', 1) }, { intent: sandbox('B', 1) }],
+      BIA,
+    );
+
+    const result = await repository.addChanges(
+      [
+        { intent: sandbox('A', 2), replaces: [1] },
+        { intent: sandbox('B', 2), replaces: [2] },
+      ],
+      ANA,
+    );
+
+    expect(result.setId).toBe(first.setId);
+    expect(result.added).toEqual([
+      { changeId: 3, replaced: [1] },
+      { changeId: 4, replaced: [2] },
+    ]);
+    expect(await changeRow(1)).toMatchObject({
+      status: 'discarded',
+      replacedBy: 3,
+      resolvedByUserId: ANA,
+    });
+    expect(await changeRow(2)).toMatchObject({ status: 'discarded', replacedBy: 4 });
+  });
+
+  it('saves none when one of them is not valid', async () => {
+    const bad = { ...sandbox('B', 2), name: '' };
+
+    await expect(
+      repository.addChanges([{ intent: sandbox('A', 1) }, { intent: bad }], ANA),
+    ).rejects.toThrow();
+
+    expect(await setRows()).toEqual([]);
+    expect(await repository.listPending()).toEqual([]);
+  });
+
+  it('refuses a set that is being applied, and saves none', async () => {
+    const { setId } = await repository.addChange(install(), ANA);
+    await repository.markApplying(setId, keys, 9);
+
+    const error = await repository
+      .addChanges([{ intent: sandbox('A', 1) }, { intent: sandbox('B', 2) }], BIA)
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(AppError);
+    expect(error).toMatchObject({ code: 'CONFLICT' });
+    expect(await database.db.select().from(changes)).toHaveLength(1);
   });
 });
 
@@ -310,6 +397,31 @@ describe('markApplying', () => {
   });
 });
 
+describe('updateApplying', () => {
+  it('replaces the keys of a set that is applying and the operation that did it', async () => {
+    const { setId } = await repository.addChange(install(), ANA);
+    await repository.markApplying(setId, [keys[0]!], 9);
+
+    expect(await repository.updateApplying(setId, keys, 10)).toBe(true);
+
+    expect(await repository.getOpenSet()).toMatchObject({
+      status: 'applying',
+      appliedKeys: keys,
+      operationId: 10,
+    });
+  });
+
+  it('does nothing to a set that is pending, closed or missing', async () => {
+    const { setId } = await repository.addChange(install(), ANA);
+    expect(await repository.updateApplying(setId, keys, 10)).toBe(false);
+    expect((await repository.getOpenSet())?.appliedKeys).toBeNull();
+
+    await apply(setId);
+    expect(await repository.updateApplying(setId, [], 10)).toBe(false);
+    expect(await repository.updateApplying(999, keys, 10)).toBe(false);
+  });
+});
+
 describe('reopen', () => {
   it('takes an applying set back to pending, without the keys and the operation', async () => {
     const { setId } = await repository.addChange(install(), ANA);
@@ -324,6 +436,19 @@ describe('reopen', () => {
       operationId: null,
     });
     expect(await repository.markApplying(setId, keys, 10)).toBe(true);
+  });
+
+  it('keeps the keys it is told to keep, so the next attempt finds the value of before', async () => {
+    const { setId } = await repository.addChange(install(), ANA);
+    await repository.markApplying(setId, keys, 9);
+
+    expect(await repository.reopen(setId, [keys[0]!])).toBe(true);
+
+    expect(await repository.getOpenSet()).toMatchObject({
+      status: 'pending',
+      appliedKeys: [keys[0]],
+      operationId: null,
+    });
   });
 
   it('does nothing to a set that is pending or closed', async () => {
@@ -488,6 +613,33 @@ describe('listAppliedSince', () => {
     expect((await repository.listAppliedSince(NOW)).map((change) => change.id)).toEqual([
       a.changeId,
     ]);
+  });
+});
+
+describe('listLastSandboxApplied', () => {
+  it('gives the last applied change of each option, and leaves out the rest', async () => {
+    const first = await repository.addChange(sandbox('Zombies', 2), ANA);
+    const other = await repository.addChange(sandbox('Zone.Speed', 1), ANA);
+    await repository.addChange(install('1'), ANA);
+    await apply(first.setId);
+    clock.advance(60_000);
+
+    const second = await repository.addChange(sandbox('Zombies', 3), BIA);
+    const pending = await repository.addChange(sandbox('Zombies', 5), BIA);
+    const discarded = await repository.addChange(sandbox('Other', 1), BIA);
+    await repository.markDiscarded([discarded.changeId, pending.changeId], BIA);
+    await apply(second.setId);
+    await repository.addChange(sandbox('Zombies', 6), ANA);
+
+    const last = await repository.listLastSandboxApplied();
+
+    expect(last.map((change) => change.id)).toEqual([other.changeId, second.changeId]);
+    expect(last[1]).toMatchObject({ authorUserId: BIA, status: 'applied' });
+  });
+
+  it('is empty when nothing was applied', async () => {
+    await repository.addChange(sandbox('Zombies', 2), ANA);
+    expect(await repository.listLastSandboxApplied()).toEqual([]);
   });
 });
 

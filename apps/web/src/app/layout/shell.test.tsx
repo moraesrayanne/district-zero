@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -22,16 +22,6 @@ describe('SideNav footer', () => {
     expect(logout).toHaveBeenCalledTimes(1);
     expect(await screen.findByRole('heading', { level: 1, name: 'Entrar' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/login');
-  });
-
-  it('groups the later areas under "Em breve"', async () => {
-    await renderApp('/');
-
-    const nav = screen.getByRole('navigation', { name: 'Principal' });
-
-    expect(within(nav).getByText('Em breve')).toBeInTheDocument();
-    // The four main areas, then Backups and Log, which open with the sample screens on.
-    expect(within(nav).getAllByRole('link')).toHaveLength(6);
   });
 });
 

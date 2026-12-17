@@ -4,6 +4,7 @@ import {
   createAlertAcksRepository,
   createAlertsRoutes,
   createAlertsService,
+  createGameUpdateWatcher,
   type AlertsService,
 } from '../modules/alerts';
 import {
@@ -14,6 +15,12 @@ import {
   type ChangesService,
 } from '../modules/changes';
 import { type ServerFiles } from '../modules/changes/ports';
+import {
+  createWorldRoutes,
+  createWorldService,
+  validateChanges,
+  type WorldService,
+} from '../modules/world';
 import {
   createActivity,
   createActivityRoutes,
@@ -46,9 +53,15 @@ import {
 } from '../modules/auto-shutdown';
 import {
   createBackupLock,
+  createBackupRequestService,
+  createBackupRoutes,
   createBackupRunsRepository,
+  createBackupRunsService,
   createBackupService,
+  createHistoryReader,
   createResultReader,
+  type BackupRequestService,
+  type BackupRunsService,
 } from '../modules/backup';
 import {
   createModLoadChecks,
@@ -60,12 +73,22 @@ import {
 import { createEventsRoutes } from '../modules/events/routes';
 import { createMetrics, createMetricsRoutes, type Metrics } from '../modules/metrics';
 import {
+  createIngestFrom,
+  createPlayerHistory,
+  createPlayerHistoryRetention,
+  createPlayerHistoryRoutes,
+  createPlayerHistoryTimeline,
+  type PlayerHistoryTimeline,
+} from '../modules/players-history';
+import {
   createExecutor,
   createGameVersionReader,
+  GAME_APP_ID,
   createObservationsRepository,
   createOperationsRepository,
   createPlayersRoutes,
   createPlayersService,
+  createServerLogRoutes,
   createServerRoutes,
   createStartFailureService,
   createSupervisor,
@@ -78,12 +101,13 @@ import {
 } from '../modules/server';
 import { createControllerAdapter } from '../platform/controller-client';
 import { createStatfsDiskUsage } from '../platform/disk';
-import { createWorkshop } from '../platform/steam';
+import { createGameBuilds, createWorkshop } from '../platform/steam';
 import { createWorkshopFiles } from '../platform/workshop-files';
 import { createUserLogSource } from '../platform/game-logs';
 import { type Config } from '../platform/config';
 import { createSystemClock, type Clock } from '../platform/clock';
 import { createPasswordHasher, createSecretCipher } from '../platform/crypto';
+import { createFileBackupTrigger, createSimulatedBackupTrigger } from '../platform/backup-trigger';
 import { DATABASE_FILE, openDatabase, type Db } from '../platform/db';
 import { EventBus } from '../platform/events';
 import { createServerFiles } from '../platform/files';
@@ -109,11 +133,15 @@ export interface ModuleDeps {
   files: ServerFiles;
   changes: ChangesService;
   alerts: AlertsService;
+  backupRuns: BackupRunsService;
+  backupRequests: BackupRequestService;
   autoShutdown: AutoShutdownSettingsService;
   mods: ModsService;
+  world: WorldService;
   supervisor: Supervisor;
   executor: Executor;
   players: PlayersService;
+  playerHistoryTimeline: PlayerHistoryTimeline;
   startFailure: StartFailureService;
   metrics: Metrics;
 }
@@ -126,13 +154,18 @@ const MODULES: readonly ModuleFactory[] = [
   createAccountRoutes,
   createEventsRoutes,
   createServerRoutes,
+  ({ controller, sessions }) => createServerLogRoutes({ controller, sessions }),
   createPlayersRoutes,
+  ({ playerHistoryTimeline }) => createPlayerHistoryRoutes({ timeline: playerHistoryTimeline }),
   ({ metrics }) => createMetricsRoutes({ history: metrics.history }),
   ({ timeline }) => createActivityRoutes({ timeline }),
   ({ changes, passwordConfirmation }) => createChangesRoutes({ changes, passwordConfirmation }),
   ({ alerts }) => createAlertsRoutes({ alerts }),
+  ({ backupRuns, backupRequests }) =>
+    createBackupRoutes({ runs: backupRuns, requests: backupRequests }),
   ({ autoShutdown }) => createAutoShutdownRoutes({ autoShutdown }),
   ({ mods, passwordConfirmation }) => createModsRoutes({ mods, passwordConfirmation }),
+  ({ world }) => createWorldRoutes({ world }),
 ];
 
 // The only place that creates adapters and hands them to the modules, by hand and in order.
@@ -156,6 +189,7 @@ export async function createApp(config: Config) {
   });
   const timeline = createTimeline(database.db, { users: auth, logger });
   const ipRetention = createIpRetention(database.db, { sessions, clock, logger });
+  const playerHistoryRetention = createPlayerHistoryRetention(database.db, { clock, logger });
   const login = createLogin(database.db, { auth, sessions, hasher, clock, activity, logger });
   const firstAccess = createFirstAccess(database.db, { auth, sessions, hasher, clock, activity });
   const account = createAccount(database.db, { auth, sessions, hasher, clock, activity });
@@ -192,6 +226,31 @@ export async function createApp(config: Config) {
     clock,
     logger,
   });
+  const settingsRepository = createSettingsRepository(database.db);
+  const backupRequests = createBackupRequestService({
+    trigger:
+      controller.kind === 'simulated'
+        ? createSimulatedBackupTrigger({ runDir: config.dirs.run, writeGuard, clock, logger })
+        : createFileBackupTrigger({ runDir: config.dirs.run, writeGuard, clock, logger }),
+    settings: {
+      read: (key) => settingsRepository.read(key),
+      change: (key, decide) =>
+        settingsRepository.change(key, decide, { at: clock.now(), by: null }),
+    },
+    backup,
+    supervisor: { state: () => supervisor.state() },
+    executor: { currentOperation: () => executor.currentOperation() },
+    writeGuard,
+    activity,
+    clock,
+    logger,
+  });
+  const backupRuns = createBackupRunsService({
+    history: createHistoryReader({ runDir: config.dirs.run, clock, logger }),
+    backup,
+    requests: backupRequests,
+    clock,
+  });
   // The supervisor reads the current operation from the executor, which in turn needs the
   // supervisor to publish what it does: the port closes the loop.
   const operationsRepository = createOperationsRepository(database.db);
@@ -226,6 +285,7 @@ export async function createApp(config: Config) {
     activity,
     events,
     logger,
+    validateSandbox: validateChanges,
   });
   const executor = createExecutor({
     controller: controller.port,
@@ -233,6 +293,7 @@ export async function createApp(config: Config) {
     backupLock,
     operations: operationsRepository,
     hooks: createChangesHooks(changes),
+    backupRequests,
     activity,
     clock,
     logger,
@@ -265,11 +326,28 @@ export async function createApp(config: Config) {
       serverIsOff: () => supervisor.state().status === 'off',
     },
   });
+  const world = createWorldService({
+    files,
+    changes,
+    logger,
+    installedMods: {
+      workshopIds: async () => (await mods.listInstalled()).items.map((mod) => mod.workshopId),
+    },
+  });
+
+  const gameUpdate = createGameUpdateWatcher({
+    source: createGameBuilds(config),
+    appId: GAME_APP_ID,
+    installed: () => supervisor.state().game,
+    clock,
+    logger,
+  });
 
   const alerts = createAlertsService({
     backup,
     changes,
     server: { externalStart: () => supervisor.state().externalStart },
+    gameUpdate,
     acks: createAlertAcksRepository(database.db),
     activity,
     events,
@@ -278,10 +356,16 @@ export async function createApp(config: Config) {
   });
 
   const autoShutdown = createAutoShutdownSettings({
-    repository: createSettingsRepository(database.db),
+    repository: settingsRepository,
     events,
     activity,
     clock,
+    logger,
+  });
+
+  const playerHistoryTimeline = createPlayerHistoryTimeline(database.db, { clock });
+  const playerHistory = createPlayerHistory(database.db, {
+    ingestFrom: createIngestFrom({ store: createSettingsRepository(database.db), clock }),
     logger,
   });
 
@@ -291,6 +375,7 @@ export async function createApp(config: Config) {
     clock,
     events,
     logger,
+    presence: playerHistory,
   });
 
   const autoShutdownScheduler = createAutoShutdownScheduler({
@@ -342,11 +427,15 @@ export async function createApp(config: Config) {
         files,
         changes,
         alerts,
+        backupRuns,
+        backupRequests,
         autoShutdown,
         mods,
+        world,
         supervisor,
         executor,
         players,
+        playerHistoryTimeline,
         startFailure,
         metrics,
       }),
@@ -368,17 +457,23 @@ export async function createApp(config: Config) {
     await supervisor.start();
     await modLoadChecks.start();
     await backup.start();
+    await backupRequests.start();
     await alerts.start();
+    await gameUpdate.start();
     await players.start();
     await autoShutdownScheduler.start();
     await metrics.start();
     await ipRetention.start();
+    await playerHistoryRetention.start();
   });
   app.addHook('onClose', () => {
+    playerHistoryRetention.stop();
     ipRetention.stop();
     metrics.stop();
     modLoadChecks.stop();
     alerts.stop();
+    gameUpdate.stop();
+    backupRequests.stop();
     backup.stop();
     autoShutdownScheduler.stop();
     players.stop();

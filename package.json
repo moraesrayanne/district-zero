@@ -20,6 +20,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "world:check": "yarn workspace @dz/api world:check",
+    "test:commitlint": "node --test commitlint.config.test.js",
     "test:caddy": "vitest run --config deploy/test/vitest.config.ts"
   },
   "packageManager": "yarn@4.19.0",

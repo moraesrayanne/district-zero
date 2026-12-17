@@ -20,6 +20,7 @@ import { Route as DevUiRouteImport } from './routes/dev.ui';
 import { Route as FirstAccessStepRouteImport } from './routes/first-access.$step';
 import { Route as LoginIndexRouteImport } from './routes/login.index';
 import { Route as Login2faRouteImport } from './routes/login.2fa';
+import { Route as PlayersHistoryRouteImport } from './routes/players.history';
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -76,6 +77,11 @@ const Login2faRoute = Login2faRouteImport.update({
   path: '/login/2fa',
   getParentRoute: () => rootRouteImport,
 } as any);
+const PlayersHistoryRoute = PlayersHistoryRouteImport.update({
+  id: '/players/history',
+  path: '/players/history',
+  getParentRoute: () => rootRouteImport,
+} as any);
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute;
@@ -88,6 +94,7 @@ export interface FileRoutesByFullPath {
   '/dev/ui': typeof DevUiRoute;
   '/first-access/$step': typeof FirstAccessStepRoute;
   '/login/2fa': typeof Login2faRoute;
+  '/players/history': typeof PlayersHistoryRoute;
   '/login/': typeof LoginIndexRoute;
 }
 export interface FileRoutesByTo {
@@ -101,6 +108,7 @@ export interface FileRoutesByTo {
   '/dev/ui': typeof DevUiRoute;
   '/first-access/$step': typeof FirstAccessStepRoute;
   '/login/2fa': typeof Login2faRoute;
+  '/players/history': typeof PlayersHistoryRoute;
   '/login': typeof LoginIndexRoute;
 }
 export interface FileRoutesById {
@@ -115,6 +123,7 @@ export interface FileRoutesById {
   '/dev/ui': typeof DevUiRoute;
   '/first-access/$step': typeof FirstAccessStepRoute;
   '/login/2fa': typeof Login2faRoute;
+  '/players/history': typeof PlayersHistoryRoute;
   '/login/': typeof LoginIndexRoute;
 }
 export interface FileRouteTypes {
@@ -130,6 +139,7 @@ export interface FileRouteTypes {
     | '/dev/ui'
     | '/first-access/$step'
     | '/login/2fa'
+    | '/players/history'
     | '/login/';
   fileRoutesByTo: FileRoutesByTo;
   to:
@@ -143,6 +153,7 @@ export interface FileRouteTypes {
     | '/dev/ui'
     | '/first-access/$step'
     | '/login/2fa'
+    | '/players/history'
     | '/login';
   id:
     | '__root__'
@@ -156,6 +167,7 @@ export interface FileRouteTypes {
     | '/dev/ui'
     | '/first-access/$step'
     | '/login/2fa'
+    | '/players/history'
     | '/login/';
   fileRoutesById: FileRoutesById;
 }
@@ -170,6 +182,7 @@ export interface RootRouteChildren {
   DevUiRoute: typeof DevUiRoute;
   FirstAccessStepRoute: typeof FirstAccessStepRoute;
   Login2faRoute: typeof Login2faRoute;
+  PlayersHistoryRoute: typeof PlayersHistoryRoute;
   LoginIndexRoute: typeof LoginIndexRoute;
 }
 
@@ -252,6 +265,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Login2faRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    '/players/history': {
+      id: '/players/history';
+      path: '/players/history';
+      fullPath: '/players/history';
+      preLoaderRoute: typeof PlayersHistoryRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
   }
 }
 
@@ -266,6 +286,7 @@ const rootRouteChildren: RootRouteChildren = {
   DevUiRoute: DevUiRoute,
   FirstAccessStepRoute: FirstAccessStepRoute,
   Login2faRoute: Login2faRoute,
+  PlayersHistoryRoute: PlayersHistoryRoute,
   LoginIndexRoute: LoginIndexRoute,
 };
 export const routeTree = rootRouteImport

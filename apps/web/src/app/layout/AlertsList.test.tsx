@@ -9,7 +9,6 @@ import { setViewportWidth } from '@/test/match-media';
 import {
   alertsState,
   changesState,
-  delay,
   http,
   HttpResponse,
   makePendingChange,
@@ -32,6 +31,11 @@ const RUNNING: Alert = {
   kind: 'backup.running',
   id: 'backup.running',
   data: { since: '2026-12-09T06:00:00.000Z' },
+};
+const GAME_UPDATE: Alert = {
+  kind: 'game.update_available',
+  id: 'game.update_available',
+  data: { branch: 'example-branch', installedBuildId: '1000001', latestBuildId: '1000002' },
 };
 const PENDING: Alert = {
   kind: 'changes.pending',
@@ -83,18 +87,29 @@ const send = (queryClient: ReturnType<typeof createTestQueryClient>, alerts: Ale
     handleServerEvent({ type: 'alerts', data: { alerts } }, queryClient);
   });
 
-// Marks the failure as seen and waits until the button shows "Marcando…", so the test pushes the
-// event only after the click was handled; the slow answer keeps the request pending until then.
-async function markFailureAsSeen(user: ReturnType<typeof userEvent.setup>) {
+// Holds the answer of the mark until the test lets it go: a timer would let the answer arrive
+// before a slow machine got to look at the "Marcando…" state.
+function holdAckAnswers() {
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   server.use(
     http.post('/api/alerts/:id/ack', async ({ params }) => {
-      await delay(60);
+      await gate;
       const id = decodeURIComponent(String(params.id));
       alertsState.acks().push(id);
       alertsState.set(alertsState.alerts().filter((alert) => alert.id !== id));
       return new HttpResponse(null, { status: 204 });
     }),
   );
+  return release;
+}
+
+// Marks the failure as seen and waits until the button shows "Marcando…", so the test pushes the
+// event only after the click was handled; the held answer keeps the request pending until then.
+async function markFailureAsSeen(user: ReturnType<typeof userEvent.setup>) {
+  holdAckAnswers();
   await user.click(await screen.findByRole('button', { name: 'Marcar como visto' }));
   return screen.findByRole('button', { name: 'Marcando…' });
 }
@@ -149,13 +164,7 @@ describe('the failure of the backup', () => {
 
   it('marks it as seen: loading, then it goes away with the event, and the mark is sent', async () => {
     const user = userEvent.setup();
-    server.use(
-      http.post('/api/alerts/:id/ack', async ({ params }) => {
-        await delay(60);
-        alertsState.acks().push(decodeURIComponent(String(params.id)));
-        return new HttpResponse(null, { status: 204 });
-      }),
-    );
+    const release = holdAckAnswers();
     const { queryClient } = await open([FAILED]);
 
     await user.click(await screen.findByRole('button', { name: 'Marcar como visto' }));
@@ -166,6 +175,7 @@ describe('the failure of the backup', () => {
     );
     expect(screen.getByRole('alert')).toBeInTheDocument();
     send(queryClient, []);
+    release();
     await waitFor(() => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
@@ -215,6 +225,17 @@ describe('the other alerts', () => {
     );
   });
 
+  it('says there is a new version of the game, with the branch and no action', async () => {
+    await open([GAME_UPDATE]);
+
+    const banner = await screen.findByRole('status');
+    expect(banner).toHaveTextContent('Nova versão do jogo');
+    expect(banner).toHaveTextContent(
+      'Há uma versão mais nova do jogo no branch "example-branch". Ela é baixada sozinha no próximo Ligar.',
+    );
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
   it('shows the pending changes and the unapplied ones, with the restart wired to the action', async () => {
     onePending();
     const user = userEvent.setup();
@@ -229,9 +250,9 @@ describe('the other alerts', () => {
 
   it('keeps the order of the API', async () => {
     onePending();
-    await open([FAILED, UNAPPLIED, PENDING, RUNNING]);
+    await open([FAILED, UNAPPLIED, PENDING, RUNNING, GAME_UPDATE]);
 
-    await screen.findByText('Backup em andamento');
+    await screen.findByText('Nova versão do jogo');
     const titles = Array.from(
       document.querySelectorAll('[data-slot="banner"] p.font-semibold'),
     ).map((title) => title.textContent);
@@ -240,6 +261,7 @@ describe('the other alerts', () => {
       'Pendências não aplicadas',
       'Alterações pendentes',
       'Backup em andamento',
+      'Nova versão do jogo',
     ]);
   });
 
@@ -254,8 +276,9 @@ describe('the other alerts', () => {
 
   it('has no accessibility violations', async () => {
     onePending();
-    const { container } = await open([FAILED, UNAPPLIED, RUNNING]);
+    const { container } = await open([FAILED, UNAPPLIED, RUNNING, GAME_UPDATE]);
     await screen.findByText('Backup em andamento');
+    await screen.findByText('Nova versão do jogo');
     await screen.findByText('Pendências não aplicadas');
 
     expect(await axe(container)).toHaveNoViolations();

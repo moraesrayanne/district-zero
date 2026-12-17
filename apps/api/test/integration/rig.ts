@@ -46,6 +46,7 @@ import {
   type ChangesService,
 } from '../../src/modules/changes';
 import { type ServerFiles } from '../../src/modules/changes/ports';
+import { createWorldRoutes, createWorldService, validateChanges } from '../../src/modules/world';
 import {
   createModLoadChecks,
   createModLoadRepository,
@@ -204,12 +205,14 @@ export async function createRig(options: RigOptions = {}) {
   for (const dir of [serverDir, dataDir, runDir]) mkdirSync(dir);
   const iniPath = path.join(serverDir, 'district.ini');
   cpSync(FIXTURE_INI, iniPath);
-  cpSync(FIXTURE_SANDBOX_VARS, path.join(serverDir, 'district_SandboxVars.lua'));
+  const sandboxPath = path.join(serverDir, 'district_SandboxVars.lua');
+  cpSync(FIXTURE_SANDBOX_VARS, sandboxPath);
   const originalIni = readFileSync(iniPath);
   // A copy of the synthetic Workshop folder: a test may add the item that the simulator loads.
   const workshopDir = path.join(root, 'workshop');
   cpSync(WORKSHOP_FIXTURES, workshopDir, { recursive: true });
   const copiesDir = path.join(dataDir, 'file-copies', 'serverIni');
+  const sandboxCopiesDir = path.join(dataDir, 'file-copies', 'sandboxVars');
 
   const rewrite: { transform?: (text: string) => string } = {};
   const simulator = new ControllerSimulator({
@@ -315,6 +318,7 @@ export async function createRig(options: RigOptions = {}) {
     activity,
     events,
     logger: captured.logger,
+    validateSandbox: validateChanges,
   });
   const executor: Executor = createExecutor({
     controller,
@@ -460,6 +464,7 @@ export async function createRig(options: RigOptions = {}) {
       }),
       createChangesRoutes({ changes, passwordConfirmation }),
       createModsRoutes({ mods, passwordConfirmation }),
+      createWorldRoutes({ world: createWorldService({ files, changes }) }),
     ],
     protection: fixture.protection,
   });
@@ -506,6 +511,9 @@ export async function createRig(options: RigOptions = {}) {
 
   const rig = {
     api,
+    app,
+    fixture,
+    cookies,
     authors,
     changes,
     repository,
@@ -526,9 +534,14 @@ export async function createRig(options: RigOptions = {}) {
     iniBytes: () => readFileSync(iniPath),
     iniText: () => readFileSync(iniPath, 'utf8'),
     writeIni: (text: string) => writeFileSync(iniPath, text),
+    sandboxText: () => readFileSync(sandboxPath, 'utf8'),
+    writeSandbox: (text: string) => writeFileSync(sandboxPath, text),
+    // The backup script takes its lock with a mkdir in run/ (docs/runbook/backup-lock.md).
+    takeBackupLock: () => mkdirSync(path.join(runDir, 'backup.lock')),
     // The folder of the server before and after: only the ini may differ.
     photograph: () => photograph(serverDir),
     copies: () => (existsSync(copiesDir) ? readdirSync(copiesDir).length : 0),
+    sandboxCopies: () => (existsSync(sandboxCopiesDir) ? readdirSync(sandboxCopiesDir).length : 0),
     rewriteIniOnStop: (transform: (text: string) => string) => {
       rewrite.transform = transform;
     },

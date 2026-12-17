@@ -356,7 +356,11 @@ describe('the Painel with the real server', () => {
     }
 
     const shortcuts = screen.getByRole('navigation', { name: 'Atalhos' });
-    expect(shortcuts).not.toHaveTextContent(/opções|há \d/);
+    expect(shortcuts).not.toHaveTextContent(/há \d/);
+    // The Mundo line is the file's own options, read from the server: never a made-up number.
+    expect(
+      await within(shortcuts).findByText(/^\d+ opções · \d+ alteradas? do padrão$/),
+    ).toBeInTheDocument();
 
     // No invented capacity next to the count of players.
     expect(screen.queryByText(/\/ 32/)).toBeNull();
@@ -648,6 +652,19 @@ describe('the Painel with the real server', () => {
 
       expect(await within(card).findByText('Jogador1')).toBeInTheDocument();
       expect(within(card).queryByText('Não foi possível confirmar quem está jogando')).toBeNull();
+    });
+
+    it('has a link to the history of the players, which opens it', async () => {
+      serve(ON);
+      const user = userEvent.setup();
+      await openPainel();
+
+      const card = screen.getByRole('region', { name: 'Jogadores online' });
+      await user.click(within(card).getByRole('link', { name: 'Ver histórico' }));
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Histórico de jogadores' }),
+      ).toBeInTheDocument();
     });
 
     it('has no accessibility violation when it could not confirm', async () => {

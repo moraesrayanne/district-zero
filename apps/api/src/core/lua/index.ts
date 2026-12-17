@@ -15,7 +15,12 @@ export {
   type LuaValueType,
 } from './lua';
 export {
+  isWritableText,
   replaceSandboxValues,
+  restoreSandboxLiterals,
+  type LiteralRestoration,
+  type LiteralRestore,
+  type RestoreSkip,
   type SandboxChange,
   type SandboxReplacement,
   type SandboxValueInput,

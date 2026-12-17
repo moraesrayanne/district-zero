@@ -1,5 +1,6 @@
 import { COMMON_LISTS } from './lists';
 import { ENTRIES_BY_CATEGORY } from './entries';
+import { MOD_TABLES, type ModTable } from './mod-tables';
 import { type CatalogEntry } from './types';
 
 export const FALLBACK_HELP = 'Sem descrição em português ainda.';
@@ -13,15 +14,32 @@ export function fallbackFor(key: string): { name: string; help: string } {
 export interface Catalog {
   entries: readonly CatalogEntry[];
   entryOf(key: string): CatalogEntry | undefined;
+  mods: readonly ModTable[];
+  // The mod that owns a table of the file; undefined for a table the catalog does not know yet.
+  modOf(table: string): ModTable | undefined;
 }
 
-export function createCatalog(entries: readonly CatalogEntry[]): Catalog {
+export function createCatalog(
+  entries: readonly CatalogEntry[],
+  mods: readonly ModTable[] = [],
+): Catalog {
   const byKey = new Map<string, CatalogEntry>();
   for (const entry of entries) if (!byKey.has(entry.key)) byKey.set(entry.key, entry);
-  return { entries, entryOf: (key) => byKey.get(key) };
+  // Two items of the Workshop on the same table make one group: the first one stays.
+  const byTable = new Map<string, ModTable>();
+  for (const mod of mods) if (!byTable.has(mod.table)) byTable.set(mod.table, mod);
+  return {
+    entries,
+    entryOf: (key) => byKey.get(key),
+    mods: [...byTable.values()],
+    modOf: (table) => byTable.get(table),
+  };
 }
 
-export const catalog: Catalog = createCatalog(Object.values(ENTRIES_BY_CATEGORY).flat());
+export const catalog: Catalog = createCatalog(
+  Object.values(ENTRIES_BY_CATEGORY).flat(),
+  MOD_TABLES,
+);
 
 export const catalogEntryOf = (key: string): CatalogEntry | undefined => catalog.entryOf(key);
 

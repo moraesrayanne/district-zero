@@ -262,6 +262,21 @@ describe('what happens without the dashboard', () => {
     expect(rig.recorded).toEqual([{ actor: 'system', action: 'server.external_start' }]);
   });
 
+  it('gives "failed" to a game started outside the dashboard that never says it is ready', async () => {
+    const rig = createRig({ scenario: 'hang' });
+    await rig.supervisor.start();
+    await rig.simulator.start();
+    await rig.advance(2_000);
+    expect(rig.supervisor.state()).toMatchObject({ status: 'starting', externalStart: true });
+
+    await rig.advance(9 * 60_000);
+    expect(rig.supervisor.state().status).toBe('starting');
+    await rig.advance(2 * 60_000);
+
+    expect(rig.supervisor.state().status).toBe('failed');
+    expect(rig.recorded.map((entry) => entry.action)).toContain('server.start_failed');
+  });
+
   it('shows "problem" when the container dies and the unexpected restart when it comes back', async () => {
     const rig = createRig();
     await bootToOn(rig);

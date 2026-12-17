@@ -17,7 +17,7 @@ describe('handleServerEvent', () => {
     expect(heartbeat).toHaveBeenCalledExactlyOnceWith(event.data, queryClient);
   });
 
-  it('reads the pending changes and the installed list again when they change', () => {
+  it('reads the pending changes, the installed list and the world options again when they change', () => {
     const queryClient = new QueryClient();
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
 
@@ -25,7 +25,8 @@ describe('handleServerEvent', () => {
 
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['changes'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['mods', 'installed'] });
-    expect(invalidate).toHaveBeenCalledTimes(2);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['world'] });
+    expect(invalidate).toHaveBeenCalledTimes(3);
   });
 
   it('reads the installed list again when a start was checked', () => {

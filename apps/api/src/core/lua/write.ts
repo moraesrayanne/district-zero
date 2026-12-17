@@ -26,6 +26,11 @@ const BREAKS_THE_LUA = /["\\\p{C}\u2028\u2029]|--|\]\]/u;
 const TEXT_MAX = 200;
 const MAX_DECIMAL_PLACES = 6;
 
+// A text the writer accepts: printable, short, with nothing that could change what the file does.
+export function isWritableText(value: string): boolean {
+  return value.length <= TEXT_MAX && !BREAKS_THE_LUA.test(value);
+}
+
 function fail(code: LuaErrorCode, message: string, path: string): never {
   throw new LuaError(code, message, { key: path });
 }
@@ -69,9 +74,7 @@ function literalFor(entry: LuaEntry, value: unknown): string | undefined {
       : integerLiteral(value, path);
   }
   if (typeof value === 'boolean') return String(value);
-  if (typeof value !== 'string' || value.length > TEXT_MAX || BREAKS_THE_LUA.test(value)) {
-    return invalid(path);
-  }
+  if (typeof value !== 'string' || !isWritableText(value)) return invalid(path);
   return `"${value}"`;
 }
 
@@ -157,4 +160,91 @@ export function replaceSandboxValues(
 
   verify(entries, result, literals);
   return { text: result, applied };
+}
+
+export interface LiteralRestore {
+  path: string;
+  // The Lua literal as the file had it (`4`, `1.0`, `true`, `"abc"`), to go back with the same bytes.
+  literal: string;
+}
+
+export type RestoreSkip = 'missing' | 'unreadable';
+
+export interface LiteralRestoration {
+  text: string;
+  // The options put back, and those that were not, with why: the file has no such option any more
+  // (`missing`), or the literal is not one the reader recognizes for the type of the option
+  // (`unreadable`). The rest is restored all the same.
+  restored: string[];
+  skipped: { path: string; reason: RestoreSkip }[];
+}
+
+// What the reader makes of a literal alone: the kind it is, or undefined when it is not exactly one
+// number, yes-or-no or safe text. Never throws.
+function recognizedKind(literal: string): LuaEntry['kind'] | undefined {
+  if (literal.trim() !== literal || literal === '') return undefined;
+  let entries: LuaEntry[];
+  try {
+    entries = readSandboxVars(`SandboxVars = {\n    K = ${literal},\n}\n`);
+  } catch {
+    return undefined;
+  }
+  const [entry, ...rest] = entries;
+  if (entry === undefined || rest.length > 0 || entry.path !== 'K' || entry.literal !== literal) {
+    return undefined;
+  }
+  if (typeof entry.value === 'string' && !isWritableText(entry.value)) return undefined;
+  return entry.kind;
+}
+
+// The undo of `replaceSandboxValues`: puts the literals that the file had before, byte for byte
+// (`1.0` goes back as `1.0`, never as `1`). A literal is accepted only if the reader recognizes it
+// as a number, a yes-or-no or a safe text of the type of the option, the same that the game wrote;
+// anything else, and an option that is gone from the file, is left out and reported, and the rest
+// goes back. Throws LuaError only for a file that cannot be read, a path asked twice or a result
+// that does not read as expected.
+export function restoreSandboxLiterals(
+  text: string,
+  restores: readonly LiteralRestore[],
+): LiteralRestoration {
+  const entries = readSandboxVars(text);
+  const byPath = new Map(entries.map((entry) => [entry.path, entry]));
+
+  const asked = new Set<string>();
+  const edits: Edit[] = [];
+  const literals = new Map<string, string>();
+  const restored: string[] = [];
+  const skipped: LiteralRestoration['skipped'] = [];
+
+  for (const { path, literal } of restores) {
+    if (asked.has(path)) {
+      return fail('LUA_KEY_DUPLICATED', 'The same option was asked to change twice', path);
+    }
+    asked.add(path);
+
+    const entry = byPath.get(path);
+    if (entry === undefined) {
+      skipped.push({ path, reason: 'missing' });
+      continue;
+    }
+    if (recognizedKind(literal) !== entry.kind) {
+      skipped.push({ path, reason: 'unreadable' });
+      continue;
+    }
+    restored.push(path);
+    if (entry.literal === literal) continue;
+    literals.set(path, literal);
+    edits.push({ start: entry.valueStart, end: entry.valueEnd, literal });
+  }
+
+  if (edits.length === 0) return { text, restored, skipped };
+
+  const result = [...edits]
+    .sort((a, b) => b.start - a.start)
+    .reduce(
+      (current, edit) => current.slice(0, edit.start) + edit.literal + current.slice(edit.end),
+      text,
+    );
+  verify(entries, result, literals);
+  return { text: result, restored, skipped };
 }

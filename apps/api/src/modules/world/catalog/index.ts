@@ -12,4 +12,5 @@ export {
   labelsOf,
   type Catalog,
 } from './lookup';
+export { MOD_TABLES, type ModTable } from './mod-tables';
 export { ALLOWED_UNITS, type CatalogEntry, type CatalogUnit } from './types';
