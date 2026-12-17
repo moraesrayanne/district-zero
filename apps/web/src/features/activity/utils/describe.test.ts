@@ -111,7 +111,7 @@ describe('describeActivity', () => {
     });
     expect(describeActivity('changes.outside_edit', {})).toEqual({
       text: 'viu o arquivo de opções do mundo ser editado fora do painel',
-      kind: 'mod',
+      kind: 'world',
     });
   });
 
@@ -261,5 +261,111 @@ describe('describeActivity', () => {
         'voltou a contar o desligamento automático',
       );
     });
+  });
+});
+
+describe('describeActivity: the options of the Mundo', () => {
+  const settings = [
+    { key: 'Zombies', name: 'População de zumbis', before: 'Normal', after: 'Baixa' },
+    { key: 'NightLength', name: 'Duração da noite', before: 'Normal', after: 'Longa' },
+    { key: 'Helicopter', name: 'Frequência do helicóptero', before: 'Rara', after: 'Frequente' },
+  ];
+
+  it('says "alterou 3 opções do Mundo", with each option before and after', () => {
+    expect(
+      describeActivity('changes.created', { type: 'sandbox.set', count: 3, settings }),
+    ).toEqual({
+      text: 'alterou 3 opções do Mundo',
+      kind: 'world',
+      options: [
+        { name: 'População de zumbis', before: 'Normal', after: 'Baixa' },
+        { name: 'Duração da noite', before: 'Normal', after: 'Longa' },
+        { name: 'Frequência do helicóptero', before: 'Rara', after: 'Frequente' },
+      ],
+    });
+  });
+
+  it('shows 15 options and says how many more there are', () => {
+    const many = Array.from({ length: 20 }, (_, index) => ({
+      key: `K${index}`,
+      name: `Opção ${index}`,
+      before: 'a',
+      after: 'b',
+    }));
+    const { options, more, text } = describeActivity('changes.created', {
+      type: 'sandbox.set',
+      count: 30,
+      settings: many,
+    });
+
+    expect(text).toBe('alterou 30 opções do Mundo');
+    expect(options).toHaveLength(15);
+    expect(more).toBe(15);
+  });
+
+  it('keeps the mods on their own line and the kind "mod"', () => {
+    expect(describeActivity('changes.created', { type: 'mod.install', title: 'Example' })).toEqual({
+      text: 'deixou uma mudança pendente: Example',
+      kind: 'mod',
+    });
+  });
+
+  it('lists the options an application wrote, the kind following what it applied', () => {
+    expect(describeActivity('changes.applied', { settings, mods: [] })).toMatchObject({
+      text: 'aplicou as mudanças pendentes',
+      kind: 'world',
+    });
+    expect(
+      describeActivity('changes.applied', { settings, mods: [{ type: 'mod.install' }] }),
+    ).toMatchObject({
+      kind: 'mod',
+    });
+    expect(describeActivity('changes.applied', {})).toEqual({
+      text: 'aplicou as mudanças pendentes',
+      kind: 'mod',
+    });
+  });
+
+  it('names the options of a discard, a replacement, an undo and an outside edit', () => {
+    expect(
+      describeActivity('changes.discarded', {
+        count: 2,
+        changes: [
+          { type: 'sandbox.set', title: 'Duração da noite' },
+          { type: 'sandbox.set', title: 'População de zumbis' },
+        ],
+      }),
+    ).toEqual({
+      text: 'descartou 2 mudanças pendentes',
+      kind: 'world',
+      options: [{ name: 'Duração da noite' }, { name: 'População de zumbis' }],
+    });
+    expect(
+      describeActivity('changes.replaced', {
+        replaced: { type: 'sandbox.set', title: 'Duração da noite' },
+      }),
+    ).toEqual({
+      text: 'substituiu uma mudança pendente de outra pessoa em Duração da noite',
+      kind: 'world',
+    });
+    expect(
+      describeActivity('changes.undone', {
+        keys: ['Zombies'],
+        settings: [{ key: 'Zombies', name: 'População de zumbis' }],
+      }),
+    ).toMatchObject({ kind: 'world', options: [{ name: 'População de zumbis' }] });
+    expect(
+      describeActivity('changes.outside_edit', { keys: ['Zombies', 'NightLength'] }),
+    ).toMatchObject({ kind: 'world', options: [{ name: 'Zombies' }, { name: 'NightLength' }] });
+  });
+
+  it('ignores a list that is not one, never writing undefined', () => {
+    const { text, options } = describeActivity('changes.created', {
+      type: 'sandbox.set',
+      settings: 'x',
+    });
+
+    expect(options).toBeUndefined();
+    expect(text).not.toMatch(/undefined|null/);
   });
 });

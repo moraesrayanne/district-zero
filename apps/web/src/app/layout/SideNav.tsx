@@ -1,7 +1,8 @@
 import { Link, useRouter } from '@tanstack/react-router';
 
 import { useLogout, useSessionUser } from '@/features/auth';
-import { usePendingCount } from '@/features/dashboard';
+import { useWorldPendingCount } from '@/features/changes';
+import { DASHBOARD_MOCK, usePendingCount } from '@/features/dashboard';
 import { Logo, NavIcon, SignOutIcon, type NavIconName } from '@/shared/ui/icons';
 
 import { NavItem } from './NavItem';
@@ -21,6 +22,11 @@ const NAV_ITEMS: readonly NavEntry[] = [
   { to: '/log', icon: 'log' },
 ];
 
+// The sample Painel counts its own pending list; the real one counts the options of the Mundo
+// that wait for the next cycle, which come from the server and go away when they are applied. The
+// choice is a constant of the build, so the hooks always run in the same order.
+const useWorldBadge = DASHBOARD_MOCK ? usePendingCount : () => useWorldPendingCount();
+
 const FOOTER_ITEM = 'flex min-w-0 flex-1 items-center gap-2.5 rounded-[8px] p-2 text-left';
 
 // 212 px, as in DZ Sidebar. The labels come from each route's staticData, so they live in one
@@ -29,7 +35,7 @@ export function SideNav() {
   const router = useRouter();
   const user = useSessionUser();
   const { signOut, isSigningOut } = useLogout();
-  const pendingCount = usePendingCount();
+  const pendingCount = useWorldBadge();
   const labelOf = (to: NavEntry['to']) => router.routesByPath[to].options.staticData?.title ?? '';
 
   const userBlock = (
