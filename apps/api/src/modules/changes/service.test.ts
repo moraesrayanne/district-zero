@@ -694,6 +694,17 @@ describe('applyPending with the options of the world', () => {
     expect(await rig.repository.getOpenSet()).toBeNull();
   });
 
+  it('still makes the copy of the restart cycle of the district.ini when only the other file is written', async () => {
+    const rig = createRig();
+    await rig.repository.addChange(sandbox('Zombies', 2, 4), BIA.id);
+
+    await rig.changes.applyPending(OPERATION, { snapshot: true });
+
+    expect(rig.written).toEqual(['sandboxVars']);
+    expect(rig.sandboxCopies()).toBe(1);
+    expect(rig.copies()).toBe(1);
+  });
+
   it('writes the district.ini first and then the SandboxVars.lua, one copy of each', async () => {
     const rig = createRig();
     await rig.repository.addChange(installB(), BIA.id);

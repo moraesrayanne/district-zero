@@ -11,21 +11,22 @@ Origem: issue #118 (E11-07), [ADR-0007](adr/0007-frontend-spa-architecture.md) e
 
 ## 1. O que o CI já verifica (sem navegador)
 
-| Meta                                  | Verificação                                                                                                       | Onde fica                                    | Limite                                                         |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | -------------------------------------------------------------- |
-| Estado do servidor na tela em até 5 s | A API com o simulador, relógio real: uma mudança de estado chega em `/api/events`                                 | `apps/api/src/app/performance-goals.test.ts` | 4,5 s (o meio segundo que sobra é da tela desenhar)            |
-| Gravação confirmada em até 2 s        | A API com o simulador, servidor desligado, relógio real: `POST /api/mods` (instalar um mod) responde com sucesso  | `apps/api/src/app/performance-goals.test.ts` | 1,5 s (o meio segundo que sobra é da tela desenhar)            |
-| Painel em até 2 s no 4G               | Orçamento do JavaScript que a rota `/` carrega (entrada, rota e página do Painel), em gzip                        | `apps/web/test/bundle-size.test.ts`          | 225 KB (medido 217,1 KB em 2026-12-15; 203,9 KB em 2026-12-08) |
-| Acessibilidade (WCAG 2.x A e AA)      | `vitest-axe` em todas as rotas, no computador e no celular; um teste falha se uma rota nova ficar sem verificação | `apps/web/src/app/a11y-routes.test.tsx`      | sem violações                                                  |
-| Contraste de cores                    | O `jsdom` não calcula cores: o teste dos pares de tokens cobre o contraste                                        | `apps/web/src/shared/ui/theme.test.ts`       | pares do Specs                                                 |
-| Marca de carregamento                 | O Painel marca `dz:panel-ready` quando o estado do servidor aparece pela primeira vez                             | `apps/web/src/shared/utils/performance.ts`   | usada na medição da seção 2                                    |
+| Meta                                  | Verificação                                                                                                                                                   | Onde fica                                    | Limite                                                         |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | -------------------------------------------------------------- |
+| Estado do servidor na tela em até 5 s | A API com o simulador, relógio real: uma mudança de estado chega em `/api/events`                                                                             | `apps/api/src/app/performance-goals.test.ts` | 4,5 s (o meio segundo que sobra é da tela desenhar)            |
+| Gravação confirmada em até 2 s        | A API com o simulador, servidor desligado, relógio real: `POST /api/mods` (instalar um mod) responde com sucesso                                              | `apps/api/src/app/performance-goals.test.ts` | 1,5 s (o meio segundo que sobra é da tela desenhar)            |
+| Gravação do Mundo em até 2 s          | A API com o simulador, servidor desligado, relógio real: `POST /api/world/changes` com 1 e com 20 opções, num `SandboxVars.lua` de 330 opções gerado no teste | `apps/api/src/app/performance-goals.test.ts` | 1,5 s para cada pedido (o mesmo orçamento da linha acima)      |
+| Painel em até 2 s no 4G               | Orçamento do JavaScript que a rota `/` carrega (entrada, rota e página do Painel), em gzip                                                                    | `apps/web/test/bundle-size.test.ts`          | 225 KB (medido 217,1 KB em 2026-12-15; 203,9 KB em 2026-12-08) |
+| Acessibilidade (WCAG 2.x A e AA)      | `vitest-axe` em todas as rotas, no computador e no celular; um teste falha se uma rota nova ficar sem verificação                                             | `apps/web/src/app/a11y-routes.test.tsx`      | sem violações                                                  |
+| Contraste de cores                    | O `jsdom` não calcula cores: o teste dos pares de tokens cobre o contraste                                                                                    | `apps/web/src/shared/ui/theme.test.ts`       | pares do Specs                                                 |
+| Marca de carregamento                 | O Painel marca `dz:panel-ready` quando o estado do servidor aparece pela primeira vez                                                                         | `apps/web/src/shared/utils/performance.ts`   | usada na medição da seção 2                                    |
 
 O orçamento do bundle sobe só por decisão explícita: quem fizer o JavaScript crescer troca o número
 no mesmo PR e explica o motivo. O limite de 225 KB já estava abaixo de "medido mais 10%" (239 KB)
 quando a #118 foi fechada, e foi mantido de propósito: a folga é de 3,7%, e a próxima funcionalidade
 que encostar nele precisa de uma decisão.
 
-Os dois testes de tempo usam o relógio real e esperas por condição (nada de `vi.useFakeTimers`).
+Os testes de tempo usam o relógio real e esperas por condição (nada de `vi.useFakeTimers`).
 Se um deles ficar instável no CI, registre e investigue a causa; não suba o limite sem decisão.
 
 ## 2. Painel em até 2 s no 4G (manual, Lighthouse)
@@ -121,10 +122,11 @@ Um resultado fora da meta vira uma issue de bug ligada à tela dona, e não uma 
 
 ## 6. Resultados já registrados
 
-| Data       | Meta                                     | Resultado                                                                         | Como                                                             |
-| ---------- | ---------------------------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| 2026-12-08 | Bundle da rota `/`                       | 203,9 KB em gzip (entrada, rota e página do Painel)                               | `yarn workspace @dz/web build` e o cálculo do teste de orçamento |
-| 2026-12-08 | Painel no celular, 375 x 812 e 320 x 640 | Último elemento acima do rodapé; botão de 52 px de altura; sem rolagem horizontal | navegador embutido, modo de exemplo (PR #197)                    |
-| 2026-12-08 | Estado em até 5 s                        | Passa com folga: a mudança chega em `/api/events` bem antes de 4,5 s              | `apps/api/src/app/performance-goals.test.ts`, no CI              |
-| 2026-12-15 | Gravação em até 2 s, servidor desligado  | Passa com folga: instalar um mod responde em bem menos de 1,5 s                   | `apps/api/src/app/performance-goals.test.ts`, no CI              |
-| 2026-12-15 | Bundle da rota `/`                       | 217,1 KB em gzip (entrada, rota e página do Painel); limite mantido em 225 KB     | `yarn workspace @dz/web build` e o cálculo do teste de orçamento |
+| Data       | Meta                                     | Resultado                                                                                                                                                      | Como                                                             |
+| ---------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| 2026-12-08 | Bundle da rota `/`                       | 203,9 KB em gzip (entrada, rota e página do Painel)                                                                                                            | `yarn workspace @dz/web build` e o cálculo do teste de orçamento |
+| 2026-12-08 | Painel no celular, 375 x 812 e 320 x 640 | Último elemento acima do rodapé; botão de 52 px de altura; sem rolagem horizontal                                                                              | navegador embutido, modo de exemplo (PR #197)                    |
+| 2026-12-08 | Estado em até 5 s                        | Passa com folga: a mudança chega em `/api/events` bem antes de 4,5 s                                                                                           | `apps/api/src/app/performance-goals.test.ts`, no CI              |
+| 2026-12-15 | Gravação em até 2 s, servidor desligado  | Passa com folga: instalar um mod responde em bem menos de 1,5 s                                                                                                | `apps/api/src/app/performance-goals.test.ts`, no CI              |
+| 2026-12-17 | Gravação do Mundo em até 2 s             | Passa com folga: 1 opção em cerca de 40 a 52 ms e 20 opções em cerca de 39 a 50 ms, num arquivo de 330 opções (3 execuções locais); orçamento de 1,5 s mantido | `apps/api/src/app/performance-goals.test.ts`, no CI              |
+| 2026-12-15 | Bundle da rota `/`                       | 217,1 KB em gzip (entrada, rota e página do Painel); limite mantido em 225 KB                                                                                  | `yarn workspace @dz/web build` e o cálculo do teste de orçamento |
