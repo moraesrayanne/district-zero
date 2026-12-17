@@ -126,7 +126,7 @@ apps/api/src/
 │   ├── changes/                    pendências, aplicar, descartar, desfazer
 │   ├── activity/                   registro de atividade
 │   ├── metrics/                    coleta e histórico
-│   ├── alerts/                     cálculo dos alertas, "marcar como visto"
+│   ├── alerts/                     cálculo dos alertas, "marcar como visto", consulta da versão do jogo
 │   ├── backup/                     trava e resultado do backup
 │   └── world/                      (F2) SandboxVars
 │
@@ -143,7 +143,7 @@ apps/api/src/
 ├── platform/                       adaptadores para o mundo de fora
 │   ├── db/                         SQLite + Drizzle: schema.ts, migrations/
 │   ├── controller-client/          cliente HTTP do controller + simulador (só fora de produção)
-│   ├── steam/                      cliente da Steam Web API, o modo gravado e os hosts das imagens
+│   ├── steam/                      cliente da Steam Web API, fonte do `buildid` do jogo, o modo gravado e os hosts das imagens
 │   ├── workshop-files/             leitura da pasta da Workshop (somente leitura): mod.info e mapas de cada item
 │   ├── files/                      gravação atômica, cópias, restrição de caminhos
 │   ├── events/                     barramento de eventos interno

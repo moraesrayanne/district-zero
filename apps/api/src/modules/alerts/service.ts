@@ -7,6 +7,7 @@ import { type ActivityService } from '../activity';
 import { type BackupService } from '../backup';
 import { type PendingChange } from '@dz/shared';
 import { computeAlerts, type PendingSummary } from './compute';
+import { type GameUpdateWatcher } from './game-update';
 import { type AlertAcksRepository } from './repository';
 
 export interface AlertsService {
@@ -27,6 +28,7 @@ export interface AlertsServiceDeps {
   backup: Pick<BackupService, 'getStatus' | 'onChange'>;
   changes: { list(): Promise<Pick<PendingChange, 'author'>[]> };
   server: { externalStart(): boolean };
+  gameUpdate: Pick<GameUpdateWatcher, 'current' | 'onChange'>;
   acks: AlertAcksRepository;
   activity: Pick<ActivityService, 'record'>;
   events: Pick<EventBus, 'publish' | 'subscribe'>;
@@ -35,7 +37,7 @@ export interface AlertsServiceDeps {
 }
 
 export function createAlertsService(deps: AlertsServiceDeps): AlertsService {
-  const { backup, changes, server, acks, activity, events, clock, logger } = deps;
+  const { backup, changes, server, gameUpdate, acks, activity, events, clock, logger } = deps;
   let lastPublished: string | null = null;
   let running: Promise<void> | null = null;
   let again = false;
@@ -65,6 +67,7 @@ export function createAlertsService(deps: AlertsServiceDeps): AlertsService {
       backup: status,
       changes: pending,
       externalStart: server.externalStart(),
+      gameUpdate: await readSource('game update', () => gameUpdate.current()),
       // Without the marks the failure is shown again, rather than hidden by mistake.
       acks: marked ?? new Set(),
     });
@@ -124,6 +127,7 @@ export function createAlertsService(deps: AlertsServiceDeps): AlertsService {
     async start() {
       unsubscribes = [
         backup.onChange(() => void refresh()),
+        gameUpdate.onChange(() => void refresh()),
         events.subscribe((event) => {
           if (event.type === 'changes' || event.type === 'server.state') void refresh();
         }),

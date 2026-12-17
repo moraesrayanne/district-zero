@@ -1,7 +1,12 @@
 import type { Alert, AlertKind } from '@dz/shared';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
-import { BackupFailedBanner, BackupRunningBanner, useAlerts } from '@/features/alerts';
+import {
+  BackupFailedBanner,
+  BackupRunningBanner,
+  GameUpdateBanner,
+  useAlerts,
+} from '@/features/alerts';
 import { PendingChangesAlert, UnappliedChangesAlert } from '@/features/changes';
 import { Button } from '@/shared/ui/primitives/button';
 
@@ -26,6 +31,7 @@ const RENDERERS: Renderers = {
   ),
   'backup.running': (alert) => <BackupRunningBanner alert={alert} />,
   'changes.pending': () => <PendingChangesAlert />,
+  'game.update_available': (alert) => <GameUpdateBanner alert={alert} />,
   'changes.unapplied': (_alert, { onRestartToApply }) => (
     <UnappliedChangesAlert
       action={
