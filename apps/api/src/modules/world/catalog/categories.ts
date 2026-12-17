@@ -12,23 +12,25 @@ export interface CatalogCategory {
   expectedCount: number;
 }
 
-// How many options each category has on the design of the screen Mundo.
+// How many options each category has in the real SandboxVars.lua of the game (Build 42), by the
+// map of the pages of the Sandbox menu. The design had other numbers (it was a draft); this is the
+// count of the file, confirmed in E12-01.
 const EXPECTED_COUNTS: Record<WorldCategoryId, number> = {
-  'zombie-population': 18,
-  'zombie-behavior': 24,
-  time: 14,
-  nature: 22,
-  utilities: 8,
-  loot: 41,
-  xp: 16,
-  character: 38,
-  combat: 21,
-  vehicles: 19,
-  building: 17,
-  'meta-events': 23,
-  'world-map': 27,
-  mods: 31,
-  system: 11,
+  'zombie-population': 20,
+  'zombie-behavior': 29,
+  time: 11,
+  nature: 39,
+  utilities: 12,
+  loot: 45,
+  xp: 39,
+  character: 26,
+  combat: 9,
+  vehicles: 21,
+  building: 4,
+  'meta-events': 7,
+  'world-map': 7,
+  mods: 60,
+  system: 1,
 };
 
 // In the order of the screen, which is the order of WORLD_CATEGORY_IDS. The names and notes are the

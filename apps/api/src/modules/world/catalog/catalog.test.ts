@@ -208,25 +208,15 @@ describe('the example file of the game', () => {
   // task that fills a category (E12-08 to E12-11) takes its keys out of this list.
   const NOT_DESCRIBED_YET = [
     'VERSION',
-    'Zombies',
-    'ZombieMigrate',
-    'StartYear',
-    'WaterShutModifier',
     'FoodLootNew',
     'RollsMultiplier',
     'LootItemRemovalList',
-    'GeneratorSpawning',
     'HoursForCorpseRemoval',
     'DaysForRottenFoodRemoval',
     'TrafficJam',
     'AnimalMilkIncModifier',
     'PlaceDirtAboveground',
     'Basement.SpawnFrequency',
-    'ZombieLore.Speed',
-    'ZombieLore.DoorOpeningPercentage',
-    'ZombieConfig.PopulationMultiplier',
-    'ZombieConfig.PopulationPeakDay',
-    'ZombieConfig.ZombiesCountBeforeDelete',
   ];
   const MOD_TABLES = ['ExampleMod', 'ExampleLib'];
 
@@ -282,5 +272,45 @@ describe('the mods of the catalog', () => {
       expect(entry.help).not.toBe('');
       expect(MOD_TABLES.some((mod) => entry.key.startsWith(`${mod.table}.`))).toBe(true);
     }
+  });
+});
+
+describe('the first group of texts (E12-08)', () => {
+  const COUNTS = {
+    'zombie-population': 20,
+    'zombie-behavior': 29,
+    time: 11,
+    utilities: 12,
+  } as const;
+
+  it.each(Object.entries(COUNTS))(
+    'has all the options of %s, with no key repeated',
+    (id, total) => {
+      const entries = ENTRIES_BY_CATEGORY[id as keyof typeof COUNTS];
+
+      expect(entries).toHaveLength(total);
+      expect(new Set(entries.map((entry) => entry.key)).size).toBe(total);
+      expect(CATEGORIES.find((category) => category.id === id)?.expectedCount).toBe(total);
+    },
+  );
+
+  it('gives the right gender to the lists and keeps the order of the game', () => {
+    expect(catalogEntryOf('Zombies')?.labels).toEqual({
+      1: 'Insana',
+      2: 'Muito alta',
+      3: 'Alta',
+      4: 'Normal',
+      5: 'Baixa',
+      6: 'Nenhuma',
+    });
+    expect(Object.keys(catalogEntryOf('DayLength')?.labels ?? {})).toHaveLength(27);
+    expect(catalogEntryOf('DayLength')?.labels?.[27]).toBe('Tempo real');
+  });
+
+  it('says in the help of the population that it changes along with the Zombies option', () => {
+    expect(catalogEntryOf('ZombieConfig.PopulationMultiplier')?.help).toMatch(
+      /muda sozinho quando você escolhe uma População de zumbis/,
+    );
+    expect(catalogEntryOf('Zombies')?.help).toMatch(/multiplicador de população/);
   });
 });
