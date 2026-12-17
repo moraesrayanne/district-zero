@@ -1,9 +1,10 @@
 import type { StartFailure } from '@dz/shared';
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { axe } from '@/test/axe';
+import { renderWithProviders } from '@/test/render';
 
 import { StartFailurePanel } from './StartFailurePanel';
 
@@ -30,29 +31,31 @@ function stubClipboard(writeText: (text: string) => Promise<void>) {
 }
 
 describe('StartFailurePanel', () => {
-  it('says the time limit in minutes, with the times of São Paulo, and shows the lines', () => {
-    render(<StartFailurePanel failure={TIMEOUT} />);
+  it('says the time limit in minutes, with the times of São Paulo, and shows the lines', async () => {
+    await renderWithProviders(<StartFailurePanel failure={TIMEOUT} />);
 
     expect(screen.getByText('O servidor não terminou de ligar em 10 minutos')).toBeInTheDocument();
     expect(screen.getByText(/Tentativa das 20:04, falhou às 20:14/)).toBeInTheDocument();
     expect(block()).toHaveTextContent('LOG : Loading world');
   });
 
-  it('shows the text of a line as text, never as HTML', () => {
-    render(<StartFailurePanel failure={TIMEOUT} />);
+  it('shows the text of a line as text, never as HTML', async () => {
+    await renderWithProviders(<StartFailurePanel failure={TIMEOUT} />);
 
     expect(block()).toHaveTextContent('<b>not html</b>');
     expect(document.querySelector('pre b')).toBeNull();
   });
 
-  it('gives the reason of a game that stopped by itself', () => {
-    render(<StartFailurePanel failure={{ ...TIMEOUT, reason: 'exited', timeoutMinutes: null }} />);
+  it('gives the reason of a game that stopped by itself', async () => {
+    await renderWithProviders(
+      <StartFailurePanel failure={{ ...TIMEOUT, reason: 'exited', timeoutMinutes: null }} />,
+    );
 
     expect(screen.getByText('O jogo encerrou durante a inicialização')).toBeInTheDocument();
   });
 
-  it('gives the reason of a game that restarts in a loop', () => {
-    render(
+  it('gives the reason of a game that restarts in a loop', async () => {
+    await renderWithProviders(
       <StartFailurePanel failure={{ ...TIMEOUT, reason: 'restart_loop', timeoutMinutes: null }} />,
     );
 
@@ -61,8 +64,8 @@ describe('StartFailurePanel', () => {
     ).toBeInTheDocument();
   });
 
-  it('opens the full log in another tab, safely', () => {
-    render(<StartFailurePanel failure={TIMEOUT} />);
+  it('opens the full log in another tab, safely', async () => {
+    await renderWithProviders(<StartFailurePanel failure={TIMEOUT} />);
 
     const link = screen.getByRole('link', { name: /Ver o log completo/ });
     expect(link).toHaveAttribute('href', '/api/server/start-failure/log');
@@ -71,12 +74,29 @@ describe('StartFailurePanel', () => {
     expect(link.textContent).toContain('(abre em outra aba)');
   });
 
+  it('opens the live log in the app, next to the full log of the attempt', async () => {
+    const { router } = await renderWithProviders(<StartFailurePanel failure={TIMEOUT} />);
+    const user = userEvent.setup();
+
+    const live = screen.getByRole('link', { name: 'Abrir o log ao vivo' });
+    expect(live).toHaveAttribute('href', '/log');
+    expect(live).not.toHaveAttribute('target');
+    expect(screen.getByRole('link', { name: /Ver o log completo/ })).toHaveAttribute(
+      'href',
+      '/api/server/start-failure/log',
+    );
+
+    await user.click(live);
+
+    expect(router.state.location.pathname).toBe('/log');
+  });
+
   it('copies the lines and says so', async () => {
     const user = userEvent.setup();
     // After the setup of user-event, which installs a clipboard of its own.
     const writeText = vi.fn(() => Promise.resolve());
     stubClipboard(writeText);
-    render(<StartFailurePanel failure={TIMEOUT} />);
+    await renderWithProviders(<StartFailurePanel failure={TIMEOUT} />);
 
     await user.click(screen.getByRole('button', { name: 'Copiar linhas' }));
 
@@ -84,22 +104,22 @@ describe('StartFailurePanel', () => {
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Linhas copiadas'));
   });
 
-  it('warns that only the last lines are shown when the list was cut', () => {
-    render(<StartFailurePanel failure={{ ...TIMEOUT, truncated: true }} />);
+  it('warns that only the last lines are shown when the list was cut', async () => {
+    await renderWithProviders(<StartFailurePanel failure={{ ...TIMEOUT, truncated: true }} />);
 
     expect(block()).toHaveTextContent('Só as últimas linhas aparecem aqui');
   });
 
-  it('says the log could not be read, and keeps the link, when there are no lines', () => {
-    render(<StartFailurePanel failure={{ ...TIMEOUT, lines: [] }} />);
+  it('says the log could not be read, and keeps the link, when there are no lines', async () => {
+    await renderWithProviders(<StartFailurePanel failure={{ ...TIMEOUT, lines: [] }} />);
 
     expect(screen.getByText(/Não foi possível ler o log desta tentativa/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Copiar linhas' })).toBeNull();
     expect(screen.getByRole('link', { name: /Ver o log completo/ })).toBeInTheDocument();
   });
 
-  it('keeps the way to the full log when the failure itself could not be read', () => {
-    render(<StartFailurePanel failure={undefined} />);
+  it('keeps the way to the full log when the failure itself could not be read', async () => {
+    await renderWithProviders(<StartFailurePanel failure={undefined} />);
 
     expect(screen.getByText('Não foi possível ler o motivo desta tentativa')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Ver o log completo/ })).toBeInTheDocument();
@@ -107,8 +127,10 @@ describe('StartFailurePanel', () => {
 
   it('has the block of lines reachable by keyboard, with a label, and no axe violation', async () => {
     const user = userEvent.setup();
-    const { container } = render(<StartFailurePanel failure={TIMEOUT} />);
+    const { container } = await renderWithProviders(<StartFailurePanel failure={TIMEOUT} />);
 
+    // Copy, the full log, the live log, then the block.
+    await user.tab();
     await user.tab();
     await user.tab();
     await user.tab();
