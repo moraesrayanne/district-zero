@@ -21,6 +21,7 @@ limpas de dados sensíveis e revisadas pela mantenedora. O `.gitattributes` marc
 | `players/2026-12-05_20-26_user.txt`         | `zomboid/Logs/2026-12-05_20-26_user.txt`, o arquivo inteiro na hora da coleta                                           | entradas e saídas de jogadores                 |
 | `ini/district.ini`                          | `zomboid/Server/district.ini`, reduzido (ver abaixo)                                                                    | estrutura, `Mods=`, `WorkshopItems=` e `Map=`  |
 | `lua/sandbox-vars.lua`                      | escrito à mão no formato do `SandboxVars.lua` do jogo, só com valores padrão (ver abaixo)                               | uma opção de cada formato e duas seções de mod |
+| `steamapps/workshop/appworkshop_108600.acf` | escrito à mão no formato do arquivo do SteamCMD, a partir da leitura da issue #281 (ver o fim deste arquivo)            | os 3 itens de exemplo, um deles desatualizado  |
 
 Todos os arquivos estão em ASCII ou UTF-8 sem BOM, com fim de linha LF, como no servidor.
 
@@ -247,3 +248,34 @@ união de todos os lugares.
 | `1000000008` | `mod.info` acima de 64 KB (recusado)                                                            |
 | `1000000009` | pasta do item sem `mods/` (download em andamento)                                               |
 | `1000000010` | `mod.info` só em `common`                                                                       |
+
+## `steamapps/workshop/appworkshop_108600.acf`: o registro da Workshop do SteamCMD
+
+**Sintético**, escrito à mão (spike #281, E17-01): nenhum valor, caminho ou dado do servidor real
+entrou. O formato (KeyValues da Valve, com tabs; todos os valores são texto) foi conferido contra o
+arquivo real da VPS, lido só para leitura. Fica em `<steamapps>/workshop/`, ao lado de `content/`: no
+contêiner da API, `/srv/game/steamapps/workshop/appworkshop_108600.acf` (a pasta `steamapps` é montada
+inteira, só leitura).
+
+Os três itens usam os Workshop IDs `1000000001` a `1000000003` e o `time_updated` de
+`steam/details-*.json` (`1765000000`), para um teste juntar os dois lados:
+
+| Item         | `timeupdated` | Contra a Steam (`1765000000`)                                    |
+| ------------ | ------------- | ---------------------------------------------------------------- |
+| `1000000001` | `1765000000`  | em dia                                                           |
+| `1000000002` | `1764000000`  | **desatualizado**: o autor publicou depois do que está instalado |
+| `1000000003` | `1765000000`  | em dia                                                           |
+
+- **Raiz:** `appid`, `SizeOnDisk` (a soma dos `size` dos itens), `NeedsUpdate`, `NeedsDownload`,
+  `TimeLastUpdated`, `TimeLastFullCheck`, `TimeLastAppRan` e `LastBuildID`. No servidor real, todos
+  menos `appid` e `SizeOnDisk` ficam em `0`: não servem de sinal.
+- **`WorkshopItemsInstalled`:** um bloco por item, com a chave igual ao Workshop ID: `size` (bytes),
+  `timeupdated` (segundos desde 1970, UTC) e `manifest`.
+- **`WorkshopItemDetails`:** os mesmos itens com `manifest`, `timeupdated`, `timetouched`,
+  `latest_timeupdated` e `latest_manifest`.
+- `timeupdated` é a data em que o **autor** publicou a versão instalada, não a do download.
+  `latest_*` é o que o SteamCMD viu na última verificação; `timetouched` é igual para todos os itens e
+  não é a data de download de nenhum.
+- Os manifestos (`9000000000000000001`...) e `timetouched` (`1765100000`) são inventados.
+- O arquivo real não trouxe o `subscribedby` nem outro dado de pessoa; o leitor deve ler só as chaves
+  acima e ignorar o resto.

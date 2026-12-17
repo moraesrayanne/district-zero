@@ -1,0 +1,59 @@
+"AppWorkshop"
+{
+	"appid"		"108600"
+	"SizeOnDisk"		"6291456"
+	"NeedsUpdate"		"0"
+	"NeedsDownload"		"0"
+	"TimeLastUpdated"		"0"
+	"TimeLastFullCheck"		"0"
+	"TimeLastAppRan"		"0"
+	"LastBuildID"		"0"
+	"WorkshopItemsInstalled"
+	{
+		"1000000001"
+		{
+			"size"		"1048576"
+			"timeupdated"		"1765000000"
+			"manifest"		"9000000000000000001"
+		}
+		"1000000002"
+		{
+			"size"		"2097152"
+			"timeupdated"		"1764000000"
+			"manifest"		"9000000000000000002"
+		}
+		"1000000003"
+		{
+			"size"		"3145728"
+			"timeupdated"		"1765000000"
+			"manifest"		"9000000000000000003"
+		}
+	}
+	"WorkshopItemDetails"
+	{
+		"1000000001"
+		{
+			"manifest"		"9000000000000000001"
+			"timeupdated"		"1765000000"
+			"timetouched"		"1765100000"
+			"latest_timeupdated"		"1765000000"
+			"latest_manifest"		"9000000000000000001"
+		}
+		"1000000002"
+		{
+			"manifest"		"9000000000000000002"
+			"timeupdated"		"1764000000"
+			"timetouched"		"1765100000"
+			"latest_timeupdated"		"1764000000"
+			"latest_manifest"		"9000000000000000002"
+		}
+		"1000000003"
+		{
+			"manifest"		"9000000000000000003"
+			"timeupdated"		"1765000000"
+			"timetouched"		"1765100000"
+			"latest_timeupdated"		"1765000000"
+			"latest_manifest"		"9000000000000000003"
+		}
+	}
+}
