@@ -1,5 +1,10 @@
 export { createServerRoutes } from './routes';
-export { createGameVersionReader, noGameVersion, type GameVersionSource } from './game-version';
+export {
+  createGameVersionReader,
+  GAME_APP_ID,
+  noGameVersion,
+  type GameVersionSource,
+} from './game-version';
 export { createObservationsRepository } from './repository';
 export { createStartFailureService, type StartFailureService } from './start-failure';
 export { createSupervisor, type Supervisor, type SupervisorDeps } from './supervisor';

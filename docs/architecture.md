@@ -114,7 +114,7 @@ apps/api/src/
     changes/              pendências, grupos de mudanças, aplicar, desfazer
     activity/             registro de atividade, retenção do IP
     metrics/              coleta, agregação, consultas de histórico
-    alerts/               cálculo dos alertas e "marcar como visto"
+    alerts/               cálculo dos alertas, "marcar como visto" e a consulta da versão do jogo
     backup/               trava do backup, leitura do resultado do backup
     auto-shutdown/        configuração do desligamento automático e o agendador que decide e pede o desligamento (F2)
   core/                   Puro, sem dependências, muito testado
@@ -127,7 +127,7 @@ apps/api/src/
   platform/               Adaptadores (implementam as portas que os módulos declaram)
     db/                   conexão SQLite, esquema, migrações
     controller-client/    cliente HTTP do controller e o simulador (só fora de produção)
-    steam/                cliente da Steam Web API
+    steam/                cliente da Steam Web API e da fonte do `buildid` mais novo do jogo
     files/                gravação atômica, cópias, restrição de caminhos
     crypto/               cifragem do segredo TOTP (AES-256-GCM, chave do ambiente)
     clock/, events/, logger/, config/
