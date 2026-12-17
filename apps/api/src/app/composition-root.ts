@@ -53,9 +53,13 @@ import {
 } from '../modules/auto-shutdown';
 import {
   createBackupLock,
+  createBackupRoutes,
   createBackupRunsRepository,
+  createBackupRunsService,
   createBackupService,
+  createHistoryReader,
   createResultReader,
+  type BackupRunsService,
 } from '../modules/backup';
 import {
   createModLoadChecks,
@@ -74,6 +78,7 @@ import {
   createOperationsRepository,
   createPlayersRoutes,
   createPlayersService,
+  createServerLogRoutes,
   createServerRoutes,
   createStartFailureService,
   createSupervisor,
@@ -117,6 +122,7 @@ export interface ModuleDeps {
   files: ServerFiles;
   changes: ChangesService;
   alerts: AlertsService;
+  backupRuns: BackupRunsService;
   autoShutdown: AutoShutdownSettingsService;
   mods: ModsService;
   world: WorldService;
@@ -135,11 +141,13 @@ const MODULES: readonly ModuleFactory[] = [
   createAccountRoutes,
   createEventsRoutes,
   createServerRoutes,
+  ({ controller, sessions }) => createServerLogRoutes({ controller, sessions }),
   createPlayersRoutes,
   ({ metrics }) => createMetricsRoutes({ history: metrics.history }),
   ({ timeline }) => createActivityRoutes({ timeline }),
   ({ changes, passwordConfirmation }) => createChangesRoutes({ changes, passwordConfirmation }),
   ({ alerts }) => createAlertsRoutes({ alerts }),
+  ({ backupRuns }) => createBackupRoutes({ runs: backupRuns }),
   ({ autoShutdown }) => createAutoShutdownRoutes({ autoShutdown }),
   ({ mods, passwordConfirmation }) => createModsRoutes({ mods, passwordConfirmation }),
   ({ world }) => createWorldRoutes({ world }),
@@ -201,6 +209,11 @@ export async function createApp(config: Config) {
     activity,
     clock,
     logger,
+  });
+  const backupRuns = createBackupRunsService({
+    history: createHistoryReader({ runDir: config.dirs.run, clock, logger }),
+    backup,
+    clock,
   });
   // The supervisor reads the current operation from the executor, which in turn needs the
   // supervisor to publish what it does: the port closes the loop.
@@ -363,6 +376,7 @@ export async function createApp(config: Config) {
         files,
         changes,
         alerts,
+        backupRuns,
         autoShutdown,
         mods,
         world,

@@ -2,8 +2,9 @@ import { accountHandlers } from './account';
 import { alertsHandlers } from './alerts';
 import { authHandlers } from './auth';
 import { autoShutdownHandlers } from './auto-shutdown';
+import { backupsHandlers } from './backups';
 import { changesHandlers } from './changes';
-import { eventsHandlers } from './events';
+import { eventsHandlers, serverLogHandlers } from './events';
 import { activityHandlers } from './activity';
 import { healthHandlers } from './health';
 import { metricsHandlers } from './metrics';
@@ -23,7 +24,9 @@ export const defaultHandlers = [
   ...changesHandlers,
   ...alertsHandlers,
   ...autoShutdownHandlers,
+  ...backupsHandlers,
   ...modsHandlers,
   ...worldHandlers,
   ...eventsHandlers,
+  ...serverLogHandlers,
 ];

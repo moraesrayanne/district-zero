@@ -55,6 +55,7 @@ export const ERROR_CODES = [
   'SETTING_READ_ONLY',
   'SETTING_VALUE_INVALID',
   'SANDBOX_VARS_INVALID',
+  'LOG_STREAMS_LIMIT',
 ] as const;
 
 export const ErrorCode = z.enum(ERROR_CODES);

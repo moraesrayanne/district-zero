@@ -77,23 +77,11 @@ definem layout nem tokens.
 
 ## Telas fora do primeiro corte
 
-As telas Backups e Log já existem no front, fiéis ao design e com dados de exemplo, mas **ficam fechadas na produção** (issue #166). O que as liga é a variável
-`VITE_SAMPLE_SCREENS`:
-
-| Ambiente | Valor | Efeito |
-| --- | --- | --- |
-| Desenvolvimento (`yarn dev`) | `true`, em `apps/web/.env.development` | As telas abrem pelo menu e pelos atalhos do Painel. |
-| Testes (Vitest) | `true`, em `vitest.config.ts` | Os testes das telas rodam; o teste do portão troca para `false`. |
-| Produção (`yarn build`) | ausente, vale `false` | O item do menu vira "Em breve" (o atalho de Conta no rodapé deixa de ser link), a rota volta para o Painel e o código e os dados de exemplo das telas nem entram no pacote. |
-
-Para ver as telas num build, use `$env:VITE_SAMPLE_SCREENS='true'; yarn workspace @dz/web build` (só para
-conferência local; o `test:dist` falha de propósito com esse valor). Quando a API de cada tela
-existir, o portão dela sai de `apps/web/src/app/features.ts`.
-
-O Mundo já saiu desse grupo (E12): a tela lê `GET /api/world` e abre em qualquer build, sem
-`VITE_SAMPLE_SCREENS`. Os dados de exemplo dela viraram fixture de teste
-(`apps/web/src/features/world/test/`), servida pelo MSW, e não entram no pacote. Em
-`yarn dev` o Mundo precisa da API local: use `VITE_DEV_FAKE_SESSION=false`.
+Não há mais telas fechadas: Backups (E14-05) e Log (E14-08) leem a API como as demais e abrem em
+qualquer build. Os dados de exemplo delas foram apagados, e o portão `VITE_SAMPLE_SCREENS` deixou
+de existir. O Mundo (E12) saiu antes do mesmo grupo: lê `GET /api/world`, e os dados de exemplo dele
+viraram fixture de teste (`apps/web/src/features/world/test/`), servida pelo MSW, que não entra no
+pacote. Em `yarn dev` essas telas precisam da API local: use `VITE_DEV_FAKE_SESSION=false`.
 
 ## Segurança
 

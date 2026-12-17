@@ -78,7 +78,12 @@ function settingOf(setting: ApiSetting, byKey: ReadonlyMap<string, ApiSetting>):
       name: setting.drivenBy.name,
       exceptValue: String(setting.drivenBy.exceptValue),
     },
-    pending: setting.pending && { author: setting.pending.author },
+    pending: setting.pending && {
+      changeId: setting.pending.changeId,
+      author: setting.pending.author,
+      value: textOf(setting, setting.pending.value),
+      at: setting.pending.createdAt,
+    },
     modifiedBy: setting.lastChange?.author,
   };
 }
@@ -100,11 +105,7 @@ export function toCatalog(response: WorldResponse): WorldCatalog {
     ),
   );
 
-  // The conflicts come with the change of another person (E12-21); until then there are none.
-  return {
-    categories: response.categories.map((category) => categoryOf(category, byKey)),
-    conflicts: [],
-  };
+  return { categories: response.categories.map((category) => categoryOf(category, byKey)) };
 }
 
 function wireValueOf(setting: WorldSetting, value: SettingValue): WorldChange['value'] | null {

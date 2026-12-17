@@ -1,26 +1,27 @@
-// The shape of what the Backups screen shows. It lives here until the backups API (E12) exists;
-// then it moves to @dz/shared as a Zod schema and the sample repository keeps returning it.
+// What the Backups screen shows, already in words: the API sends instants and codes
+// (@dz/shared), `view.ts` turns them into this.
 
-export type BackupStatus = 'done' | 'running' | 'failed';
+export type BackupStatus = 'done' | 'running' | 'failed' | 'removed';
 
 export interface Backup {
+  // The `startedAt` of the run: it never repeats.
   id: string;
-  // "Hoje, 03:00", "03 dez, 03:00": the server writes it, in the viewer's time zone.
+  // "Hoje, 03:00", "Ontem, 03:00", "03 dez, 03:00": always in the time of Brasilia.
   date: string;
-  // "2,3 GB"; empty while the backup runs or when it failed.
+  // "2,3 GB"; absent while the backup runs, when it failed or when the retention took it away.
   size?: string;
   origin: 'Automático' | 'Manual';
   status: BackupStatus;
-  // Why it failed ("disco cheio"), for the status column.
+  // Why it failed, in lower case, to follow "Falhou · ".
   reason?: string;
 }
 
-export interface BackupsOverview {
-  // "Automático todo dia às 03:00 · guarda os últimos 7"
-  schedule: string;
-  // "Disco: 41 de 80 GB · backups usam 14,6 GB"
-  disk: string;
+export interface BackupsView {
   backups: Backup[];
-  // The sentence of the failure of today, in full, when there is one.
-  failureNotice?: string;
+  // The sentence under the banner of the failure, when the newest run failed.
+  failure?: { title: string; description: string };
+  // false while the script does not write the history yet.
+  historyAvailable: boolean;
+  // Some run is going on: the screen reads the list again by itself.
+  running: boolean;
 }

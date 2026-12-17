@@ -1,6 +1,7 @@
 import { LinkIcon, LockIcon, OctagonIcon, RestoreIcon, SwapIcon } from '@/shared/ui/icons';
 import { authorName } from '@/shared/utils/author';
 import { cn } from '@/shared/utils/cn';
+import { formatRelative } from '@/shared/utils/datetime';
 
 import { formatValue, isChanged } from '../logic';
 import type { SettingValue, WorldConflict, WorldSetting } from '../types';
@@ -16,6 +17,8 @@ interface SettingRowProps {
   conflict?: WorldConflict;
   // The value follows another option the person just changed (the population and its multiplier).
   autoLinked: boolean;
+  // What the server said is wrong with the value; it goes away when the person edits the option.
+  serverError?: string;
   onChange: (value: SettingValue) => void;
   onRestore: () => void;
 }
@@ -32,6 +35,7 @@ export function SettingRow({
   saved,
   conflict,
   autoLinked,
+  serverError,
   onChange,
   onRestore,
 }: SettingRowProps) {
@@ -119,12 +123,17 @@ export function SettingRow({
             )}
           >
             <SwapIcon size={12} />
-            {authorName(conflict.author)} mudou para &quot;{conflict.value}&quot; há{' '}
-            {conflict.minutesAgo} min. Salvar vai substituir.
+            {authorName(conflict.author)} já alterou esta opção para &quot;{conflict.value}&quot;{' '}
+            {formatRelative(conflict.at)}. Você decide na revisão.
           </p>
         )}
       </div>
-      <SettingControl setting={setting} value={value} onChange={onChange} />
+      <SettingControl
+        setting={setting}
+        value={value}
+        serverError={serverError}
+        onChange={onChange}
+      />
       <div className="justify-self-end">
         {changed && !locked && (
           <button
