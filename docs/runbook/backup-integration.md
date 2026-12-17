@@ -163,6 +163,59 @@ pequeno e não é registrado.
 - Uma falha ao gravar o histórico não muda o resultado do backup: vira um aviso no `backup.log`, como
   a falha de escrita do arquivo de resultado.
 
+### As funções prontas e como aplicá-las na VPS
+
+O que o script precisa para escrever o histórico está pronto e testado em
+[`deploy/backup/history.sh`](../../deploy/backup/history.sh) (funções de `bash`, sem `jq`). Todo valor
+que entra numa linha é conferido ali (datas, código do motivo, número, id hexadecimal), então nada
+que o restic imprime chega ao arquivo. O teste (`node --test deploy/backup/history.test.mjs`, no CI)
+reconstrói byte a byte as amostras de `apps/api/test/fixtures/backup/history/`.
+
+| Função                                                                        | Para quê                                                          |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `dz_history_append ARQ success INÍCIO FIM SNAPSHOT TAMANHO [origem]`          | Acrescenta a linha de sucesso (`-` no que não se sabe)            |
+| `dz_history_append ARQ failure INÍCIO FIM MOTIVO CÓDIGO [origem]`             | Acrescenta a linha de falha (motivo fora da lista vira `unknown`) |
+| `dz_history_size_from_summary` e `dz_history_snapshot_from_summary` (entrada) | Tiram o tamanho e o id curto do resumo do `restic backup --json`  |
+| `dz_history_mark_removed ARQ` (ids na entrada)                                | Marca `removed` nos snapshots que não estão mais na lista         |
+| `dz_history_trim ARQ CORTE` e `dz_history_cutoff DIAS`                        | Descarta o que começou antes do corte (90 dias)                   |
+
+Uso no `backup.sh`, em linhas gerais (os valores reais ficam só na VPS):
+
+```bash
+source "<pasta-do-script>/history.sh"
+HISTORY="<pasta-run>/backup-history.jsonl"
+
+# No fim de uma execução bem-sucedida (SUMMARY é a saída de `restic backup --json`, guardada em arquivo):
+dz_history_append "$HISTORY" success "$STARTED" "$FINISHED" \
+  "$(dz_history_snapshot_from_summary < "$SUMMARY")" "$(dz_history_size_from_summary < "$SUMMARY")" \
+  || echo "aviso: não gravou o histórico" >>"$LOG"
+
+# No fim de uma falha (e no `trap`): o mesmo motivo e código que vão para o arquivo de resultado.
+dz_history_append "$HISTORY" failure "$STARTED" "$FINISHED" "$REASON" "$EXIT_CODE" \
+  || echo "aviso: não gravou o histórico" >>"$LOG"
+
+# Depois do `forget --prune`, só se a listagem funcionou:
+restic snapshots --json | grep -o '"short_id":"[0-9a-f]*"' | cut -d'"' -f4 \
+  | dz_history_mark_removed "$HISTORY" || echo "aviso: não marcou os removidos" >>"$LOG"
+dz_history_trim "$HISTORY" "$(dz_history_cutoff 90)" || echo "aviso: não cortou o histórico" >>"$LOG"
+```
+
+Uma lista vazia de ids (a listagem do restic falhou) **não** marca nada como removido: a função
+recusa. Uma falha de qualquer chamada vira só um aviso no `backup.log`; o resultado do backup não
+muda.
+
+**Aplicar na VPS** é a parte `[VPS]` da tarefa #316 e só acontece com o "sim" explícito da
+mantenedora, numa sessão local:
+
+1. Copiar o `backup.sh` atual para `backup.sh.bak-<data>` (para voltar atrás) e o `history.sh` para a
+   pasta do script.
+2. Acrescentar ao script as chamadas acima; conferir a sintaxe com `bash -n backup.sh`.
+3. Rodar uma vez, com o servidor desligado ou o grupo avisado (cria um snapshot de verdade).
+4. Conferir: a linha nova no `backup-history.jsonl`, o `backup-result.json` igual ao de antes da
+   mudança e o alerta do Painel sem alteração. O backup das 03:00 seguinte deve rodar normalmente.
+5. Para desfazer: restaurar o `backup.sh.bak-<data>` e apagar o `history.sh` e o histórico (a API
+   tolera a falta do arquivo).
+
 ### Como a API lê
 
 - Arquivo ausente: o script ainda não grava o histórico. A API mostra pelo menos o último resultado.

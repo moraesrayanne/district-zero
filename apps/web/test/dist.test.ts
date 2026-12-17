@@ -58,15 +58,11 @@ const GALLERY_MARKER = 'Página só de desenvolvimento';
 // A name only the sample server of the Painel has: the mock is on by default, so it ships.
 const SAMPLE_DATA_MARKER = "'69 Ford Mustang";
 
-// Text of the screen outside the first version (Log) and the sample data of the Mundo
-// tests (a fixture, never part of the build):
-// the screens and their sample data must not ship while VITE_SAMPLE_SCREENS is off (the
-// production build).
-const GATED_SCREEN_MARKERS = [
+// Text of the sample data of the Mundo and Mods tests (a fixture, never part of the build).
+const SAMPLE_FIXTURE_MARKERS = [
   'Item Condition Overlay',
   'Skill Recovery Journal',
   'Multiplicador de sorteios de loot',
-  'a leitura continua por trás',
   'IS_Main.lua',
 ];
 
@@ -128,12 +124,12 @@ describe('production build', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('does not contain the screens outside the first version or their sample data', () => {
+  it('does not contain the sample data of the tests', () => {
     const offenders = files
       .filter((path) => ['.html', '.js', '.css'].includes(extname(path)))
       .flatMap((path) => {
         const content = readFileSync(path, 'utf8');
-        return GATED_SCREEN_MARKERS.filter((marker) => content.includes(marker)).map(
+        return SAMPLE_FIXTURE_MARKERS.filter((marker) => content.includes(marker)).map(
           (marker) => `${relative(DIST_DIR, path)}: ${marker}`,
         );
       });

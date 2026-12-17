@@ -27,6 +27,7 @@ district-zero/
 │   ├── compose.sim.yaml             sobreposição com o simulador, pastas de exemplo e dz.localhost (teste do Caddy)
 │   ├── Caddyfile                    HTTPS, cabeçalhos de segurança, proxy da /api
 │   ├── check-compose.mjs            CI: socket só no controller, só o Caddy com portas, endurecimento e pastas do jogo
+│   ├── backup/                      funções do histórico das execuções do backup (`history.sh`), para o `backup.sh` da VPS usar; teste com `node --test`
 │   ├── test/                        teste de integração pelo Caddy (Vitest, sem navegador; `yarn test:caddy`)
 │   └── .env.example                 todas as variáveis, só com valores de exemplo
 │
