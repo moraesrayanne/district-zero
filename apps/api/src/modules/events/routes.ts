@@ -3,21 +3,20 @@ import { type DzEvent } from '@dz/shared/events';
 import { type FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { AppError } from '../../core/errors/app-error';
 import { type Clock } from '../../platform/clock';
+import {
+  SSE_HEADERS,
+  SSE_HEARTBEAT_INTERVAL_MS,
+  SSE_MAX_BUFFERED_BYTES,
+  SSE_RETRY_MS,
+} from '../../platform/events/sse';
 import { type EventBus } from '../../platform/events';
 import { type SessionsService } from '../auth';
 
-export const HEARTBEAT_INTERVAL_MS = 15_000;
+export const HEARTBEAT_INTERVAL_MS = SSE_HEARTBEAT_INTERVAL_MS;
 export const MAX_STREAMS = 20;
-export const MAX_BUFFERED_BYTES = 1024 * 1024;
-const RETRY_MS = 3000;
-
-const STREAM_HEADERS = {
-  'Content-Type': 'text/event-stream; charset=utf-8',
-  'Cache-Control': 'no-cache, no-transform',
-  Connection: 'keep-alive',
-  // Tells proxies that honor it (nginx) not to hold the stream in a buffer.
-  'X-Accel-Buffering': 'no',
-};
+export const MAX_BUFFERED_BYTES = SSE_MAX_BUFFERED_BYTES;
+const RETRY_MS = SSE_RETRY_MS;
+const STREAM_HEADERS = SSE_HEADERS;
 
 export interface EventsDeps {
   events: EventBus;

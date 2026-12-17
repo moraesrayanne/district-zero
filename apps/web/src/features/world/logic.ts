@@ -1,6 +1,6 @@
 import { parseDecimalInput } from '@/shared/utils/number-input';
 
-import type { SettingValue, WorldCategory, WorldGroup, WorldSetting } from './types';
+import type { SettingValue, WorldCategory, WorldConflict, WorldGroup, WorldSetting } from './types';
 
 // What the person has typed and not saved yet: only the options whose value differs from the
 // saved one.
@@ -59,6 +59,25 @@ export function isLinkedEdit(setting: WorldSetting, edits: Edits): boolean {
   const driver = setting.drivenBy;
   if (!driver || edits[setting.key] === undefined) return false;
   return edits[driver.key] !== undefined && edits[driver.key] !== driver.exceptValue;
+}
+
+// Another person has a change waiting on an option this person edited. `me` is the id of the
+// signed-in user; with no session known there is nothing to compare, and the server decides.
+export function conflictOf(
+  setting: WorldSetting,
+  edits: Edits,
+  me: number | null,
+): WorldConflict | undefined {
+  const { pending } = setting;
+  if (!pending || edits[setting.key] === undefined || me === null) return undefined;
+  if (pending.author.kind === 'user' && pending.author.id === me) return undefined;
+  return {
+    key: setting.key,
+    name: setting.name,
+    author: pending.author,
+    value: formatValue(setting, pending.value),
+    at: pending.at,
+  };
 }
 
 // What the API says is wrong with a value (its `reason`), in the words of the screen.

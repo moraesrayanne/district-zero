@@ -196,6 +196,10 @@ const OPTIONS: Partial<Record<WorldCategory['id'], WorldSetting[]>> = {
 };
 
 export function worldFixture(): WorldResponse {
+  return structuredClone(build());
+}
+
+function build(): WorldResponse {
   const ids = Object.keys(COUNTS) as WorldCategory['id'][];
   return {
     categories: ids.map((id) => ({
