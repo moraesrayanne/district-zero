@@ -117,10 +117,56 @@ correspondente nas tabelas das seções 2, 3 e 4, com data e versão.
 - [ ] Auditoria de acessibilidade do Lighthouse no Painel, no login e na Conta (seção 4).
 - [ ] Passada só com o teclado, zoom de 200% e 320 px (seção 4).
 - [ ] Leitor de tela no Windows (NVDA) e no iPhone (VoiceOver) (seção 4).
+- [ ] Telas Backups e Log: roteiro da seção 6, com o simulador e depois com o backup real.
 
 Um resultado fora da meta vira uma issue de bug ligada à tela dona, e não uma mudança de meta.
 
-## 6. Resultados já registrados
+## 6. Conferência manual: telas Backups e Log (épico E14)
+
+O que só o navegador mostra (ADR-0013: sem E2E por enquanto). Rode com o simulador (`yarn dev`
+na raiz, ou o compose local) e, depois que a mantenedora aplicar o `history.sh` na VPS (#316), repita
+os passos 1 a 4 com o backup real. Para provar a lista com falha e a em andamento sem a VPS, escreva
+arquivos sintéticos em `<pasta-run>` (os exemplos de `apps/api/test/fixtures/backup/` servem: copie
+`failure-restic_failed.json` ou `running.json` para `backup-result.json`, e um de `history/` para
+`backup-history.jsonl`).
+
+**Backups (BKP-01)**
+
+1. Lista com sucesso e falha: a mais nova no topo; datas como "Hoje, 03:00" e "Ontem, 03:00" no
+   horário de Brasília; tamanho em GB; situação com ícone e texto (não só cor); a falha de hoje tem o
+   aviso no topo com o motivo em português e o mesmo motivo no alerta do Painel.
+2. Backup em andamento: a linha de hoje diz "Em andamento"; ao terminar (troque o
+   `backup-result.json` para `success`), a tela muda sozinha em até 30 s, sem recarregar.
+3. Histórico ausente (apague o `backup-history.jsonl`): a tela mostra o último resultado e o aviso
+   "O histórico completo começa depois da próxima execução do backup".
+4. Linha removida pela retenção (`removed: true`): "Removido pela retenção", sem tamanho.
+5. Não há botão de restaurar nem de excluir. No celular, a rota mostra o aviso de só computador.
+
+**Log (BKP-02)**
+
+6. Log ao vivo: ao abrir, chegam as últimas linhas e, com o servidor ligado, as novas em poucos
+   segundos; INFO, WARN e ERROR escritos, não só coloridos.
+7. Pausar e retomar: ao pausar, a tela para; o botão conta as linhas novas; ao retomar, nenhuma se
+   perdeu.
+8. Copiar sem dado sensível: com o filtro "Erros" ligado, colar o trecho num editor: só o que estava
+   na tela, sem senha, IP nem identificador da Steam (procure por `[oculto]` onde havia um).
+9. Servidor desligado: aparece "Servidor desligado · mostrando a última execução" com as últimas
+   linhas. Ligue o servidor e, em até cerca de 15 s, o log volta a correr.
+10. Fechar a tela: ao sair para outra tela, o fluxo termina (na aba Rede do navegador, a conexão de
+    `server/log` fecha e, ao abrir a tela de novo, o fluxo abre sem recusa). Abrir 3 abas do Log: a terceira
+    diz "Há outro log aberto; feche-o e tente de novo", sem ficar tentando sozinha.
+11. Teclado e leitor de tela (NVDA, VoiceOver): a lista do log recebe o foco, rola com as setas e
+    **não** lê cada linha nova; só a faixa de situação ("Ao vivo", "Pausado", "Servidor desligado",
+    "Reconectando…") é anunciada. Pausar, Retomar, Copiar e o filtro têm foco visível.
+
+| Verificação                              | Onde                | Resultado  | Data | Versão |
+| ---------------------------------------- | ------------------- | ---------- | ---- | ------ |
+| Backups: passos 1 a 5 (simulador)        | Compose local       | a conferir |      |        |
+| Backups: passos 1 a 4 com o backup real  | Produção            | a conferir |      |        |
+| Log: passos 6 a 10                       | Compose local       | a conferir |      |        |
+| Log: passo 11 (teclado e leitor de tela) | Janela de validação | a conferir |      |        |
+
+## 7. Resultados já registrados
 
 | Data       | Meta                                     | Resultado                                                                                                                                                      | Como                                                             |
 | ---------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |

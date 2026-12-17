@@ -191,12 +191,34 @@ As opções de um mod recém-instalado só aparecem depois que o servidor liga u
 
 ### 6.7 Backups e log do servidor (F3)
 
-| ID     | Requisito                                                                                                                                                         |
-| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| BKP-01 | Lista de backups com data, tamanho e situação.                                                                                                                    |
-| BKP-02 | Log do servidor em tempo real, somente leitura, com as ações pausar e copiar.                                                                                     |
-| BKP-03 | Ação "Criar backup agora" (em aberto: o script de backup roda no servidor, fora dos contêineres do dashboard, e é preciso definir uma forma segura de acioná-lo). |
-| BKP-04 | Histórico de jogadores: quem entrou e quando (em aberto).                                                                                                         |
+| ID     | Requisito                                                                                                                                                                                                                                                                |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| BKP-01 | Lista de backups com data, tamanho e situação.                                                                                                                                                                                                                           |
+| BKP-02 | Log do servidor em tempo real, somente leitura, com as ações pausar e copiar.                                                                                                                                                                                            |
+| BKP-03 | Ação "Criar backup agora" (o script de backup roda no servidor, fora dos contêineres do dashboard: a forma segura de acioná-lo, um arquivo de pedido em `run/` que a VPS consome, está no [ADR-0016](adr/0016-manual-backup-request.md); a implementação é o épico E15). |
+| BKP-04 | Histórico de jogadores: quem entrou e quando (em aberto).                                                                                                                                                                                                                |
+
+**Entregues (épico E14):** BKP-01 e BKP-02. Decisões que valem daqui em diante:
+
+- **De onde vem a lista (BKP-01).** O script de backup grava um histórico, uma linha por execução, em
+  `backup-history.jsonl` ao lado do `backup-result.json`; a API lê só esses dois arquivos e nunca o
+  repositório do restic (ler o restic exigiria a senha dele dentro do contêiner da API). O formato
+  está em [`runbook/backup-integration.md`](runbook/backup-integration.md).
+- **O que a lista mostra.** As execuções dos últimos 30 dias, no máximo 60, da mais recente para a
+  mais antiga: data, tamanho (o que o script anotou ao terminar, sem consultar o restic) e
+  situação (em andamento, concluído, falhou com o motivo, não executado, removido pela retenção).
+  A lista e o alerta de falha do Painel saem da mesma fonte, então nunca se contradizem. Sem o
+  histórico (script antigo), a tela mostra ao menos o último resultado e avisa.
+- **Só o que a API sabe.** A tela diz "Automático todo dia às 03:00" e o disco do servidor; não diz
+  quantos backups o restic guarda nem quanto o repositório ocupa.
+- **Log próprio (BKP-02).** O log ao vivo tem um fluxo SSE dedicado (`GET /api/server/log`), aberto
+  só enquanto a tela Log está aberta, para o volume do log não disputar o canal de estado que todas
+  as telas usam. No máximo 2 fluxos ao mesmo tempo (o controller aceita 4 e o supervisor usa um).
+- **Dados sensíveis.** Toda linha passa por um filtro na API antes de sair: senhas, endereços IP
+  (com ou sem porta) e identificadores da Steam (SteamID64) viram `[oculto]`; nomes de jogadores
+  ficam. O que o navegador recebe, e o que "Copiar" leva, já está filtrado.
+- **Somente leitura.** Nenhuma das duas telas restaura, exclui ou cria backups; BKP-03 segue em
+  aberto (épico E15).
 
 ## 7. Regras de funcionamento
 
@@ -260,8 +282,8 @@ O contêiner do jogo usa a política de reinício `unless-stopped`: o Docker o r
 | Atividade   | Registro de ações e eventos de segurança.                                        | F1   |
 | Conta       | Senha, 2FA e sessões.                                                            | F1   |
 | Mundo       | Configurações do `SandboxVars.lua`.                                              | F2   |
-| Backups     | Lista de backups.                                                                | F3   |
-| Log         | Log do servidor em tempo real.                                                   | F3   |
+| Backups     | Lista de backups (entregue no épico E14).                                        | F3   |
+| Log         | Log do servidor em tempo real (entregue no épico E14).                           | F3   |
 
 A identidade visual é definida em uma especificação de design separada. O tema é escuro.
 
