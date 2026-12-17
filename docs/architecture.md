@@ -110,7 +110,7 @@ apps/api/src/
     auth/                 login, TOTP, sessões, bloqueio, nova senha em ações sensíveis
     server/               supervisor, máquina de estados, energia, jogadores
     mods/                 instalados, busca na Workshop, instalar e remover, proteções
-    world/                esquema e valores do SandboxVars (F2)
+    world/                esquema e valores do SandboxVars.lua, validação e catálogo pt-BR (a gravação é do `changes`)
     changes/              pendências, grupos de mudanças, aplicar, desfazer
     activity/             registro de atividade, retenção do IP
     metrics/              coleta, agregação, consultas de histórico
@@ -244,8 +244,8 @@ apps/web/src/
   estrutura da aplicação; os eventos gravam direto no cache (estado, métricas, jogadores) ou
   invalidam consultas (pendências, atividade, mods). Ao reconectar, todas as consultas ativas são
   refeitas.
-- **Formulários**: React Hook Form + os esquemas Zod de `@dz/shared`. A tela Mundo (F2) é montada
-  de forma genérica a partir de um esquema que a API extrai do `SandboxVars.lua`.
+- **Formulários**: React Hook Form + os esquemas Zod de `@dz/shared`. A tela Mundo é montada
+  de forma genérica a partir de um esquema que a API extrai do `SandboxVars.lua` (`GET /api/world`).
 - **Restrições do celular (§8.2)**: uma proteção de rota baseada em media query mostra "Esta área
   só está disponível no computador". É uma questão de experiência, não de segurança: a API não
   diferencia dispositivos.
