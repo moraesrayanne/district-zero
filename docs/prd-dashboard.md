@@ -191,12 +191,12 @@ As opções de um mod recém-instalado só aparecem depois que o servidor liga u
 
 ### 6.7 Backups e log do servidor (F3)
 
-| ID     | Requisito                                                                                                                                                                                                                                                                |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| BKP-01 | Lista de backups com data, tamanho e situação.                                                                                                                                                                                                                           |
-| BKP-02 | Log do servidor em tempo real, somente leitura, com as ações pausar e copiar.                                                                                                                                                                                            |
-| BKP-03 | Ação "Criar backup agora" (o script de backup roda no servidor, fora dos contêineres do dashboard: a forma segura de acioná-lo, um arquivo de pedido em `run/` que a VPS consome, está no [ADR-0016](adr/0016-manual-backup-request.md); a implementação é o épico E15). |
-| BKP-04 | Histórico de jogadores: quem entrou e quando (em aberto).                                                                                                                                                                                                                |
+| ID     | Requisito                                                                                                                                                                                                                                                                                                                                       |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| BKP-01 | Lista de backups com data, tamanho e situação.                                                                                                                                                                                                                                                                                                  |
+| BKP-02 | Log do servidor em tempo real, somente leitura, com as ações pausar e copiar.                                                                                                                                                                                                                                                                   |
+| BKP-03 | Ação "Criar backup agora" (o script de backup roda no servidor, fora dos contêineres do dashboard: a forma segura de acioná-lo, um arquivo de pedido em `run/` que a VPS consome, está no [ADR-0016](adr/0016-manual-backup-request.md); a implementação é o épico E15).                                                                        |
+| BKP-04 | Histórico de jogadores: quem entrou e quando. Entra no produto, guardando só o nome no jogo e os horários de entrada e saída, por 90 dias, numa tela só do computador aberta por um link na lista de jogadores do Painel; nunca IP, identificador da Steam nem posição ([ADR-0017](adr/0017-player-history.md); a implementação é o épico E15). |
 
 **Entregues (épico E14):** BKP-01 e BKP-02. Decisões que valem daqui em diante:
 
@@ -283,6 +283,7 @@ O contêiner do jogo usa a política de reinício `unless-stopped`: o Docker o r
 | Conta       | Senha, 2FA e sessões.                                                            | F1   |
 | Mundo       | Configurações do `SandboxVars.lua`.                                              | F2   |
 | Backups     | Lista de backups (entregue no épico E14).                                        | F3   |
+| Histórico   | Sessões dos jogadores, por dia (sub-rota do Painel, sem item no menu; BKP-04).   | F3   |
 | Log         | Log do servidor em tempo real (entregue no épico E14).                           | F3   |
 
 A identidade visual é definida em uma especificação de design separada. O tema é escuro.
@@ -485,7 +486,7 @@ Mudanças no servidor que a implementação exige. Cada uma é feita na hora da 
 | 6   | Fase da ação "Verificar atualizações" dos mods.                                   | Decidido: F2, como aviso automático (sem botão). O SteamCMD já atualiza os mods a cada inicialização; o MVP não precisa dele.                                                                                             |
 | 7   | Biblioteca de componentes da interface.                                           | Decidido: shadcn/ui + Tailwind (ADR-0011).                                                                                                                                                                                |
 | 8   | Biblioteca de acesso ao SQLite.                                                   | A definir.                                                                                                                                                                                                                |
-| 9   | Prazos de retenção: IP na Atividade, cópias de arquivo e amostras de métricas.    | 90 dias, 20 cópias e 30 dias (agregados por minuto; as amostras brutas ficam 24 h), respectivamente.                                                                                                                      |
+| 9   | Prazos de retenção: IP na Atividade, cópias de arquivo e amostras de métricas.    | 90 dias, 20 cópias e 30 dias (agregados por minuto; as amostras brutas ficam 24 h), respectivamente. O histórico de jogadores (BKP-04) também fica 90 dias.                                                               |
 | 10  | Manter a política `unless-stopped` no contêiner do jogo.                          | Manter.                                                                                                                                                                                                                   |
 | 11  | Domínio do dashboard.                                                             | Definir antes da publicação.                                                                                                                                                                                              |
 

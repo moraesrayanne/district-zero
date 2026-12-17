@@ -292,10 +292,10 @@ Critérios de aceite do épico #120. As tarefas E12-23 e E12-25 dependem do que 
 
 ## 6. Fase 3 · Extras (épicos, detalhar depois)
 
-| Épico                 | Conteúdo                                                                               |
-| --------------------- | -------------------------------------------------------------------------------------- |
-| E14 · Backups e log   | BKP-01 (lista de backups), BKP-02 (log ao vivo, pausar e copiar)                       |
-| E15 · Itens em aberto | BKP-03 ("Criar backup agora", forma segura a definir), BKP-04 (histórico de jogadores) |
+| Épico                 | Conteúdo                                                                                                                                                                          |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| E14 · Backups e log   | BKP-01 (lista de backups), BKP-02 (log ao vivo, pausar e copiar)                                                                                                                  |
+| E15 · Itens em aberto | BKP-03 ("Criar backup agora", forma segura a definir), BKP-04 (histórico de jogadores: decidido no [ADR-0017](adr/0017-player-history.md), entra com nome e horários por 90 dias) |
 
 ### E16 · Testes ponta a ponta (Playwright)
 
