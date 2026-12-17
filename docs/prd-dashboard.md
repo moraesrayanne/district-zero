@@ -217,8 +217,11 @@ As opções de um mod recém-instalado só aparecem depois que o servidor liga u
 - **Dados sensíveis.** Toda linha passa por um filtro na API antes de sair: senhas, endereços IP
   (com ou sem porta) e identificadores da Steam (SteamID64) viram `[oculto]`; nomes de jogadores
   ficam. O que o navegador recebe, e o que "Copiar" leva, já está filtrado.
-- **Somente leitura.** Nenhuma das duas telas restaura, exclui ou cria backups; BKP-03 segue em
-  aberto (épico E15).
+- **Somente leitura, com uma exceção.** Nenhuma das duas telas restaura ou exclui backups. A tela
+  Backups cria um backup na hora (BKP-03, entregue na E15): o botão pede o backup por um arquivo em
+  `run/` que a VPS consome ([ADR-0016](adr/0016-manual-backup-request.md)), só com o servidor
+  desligado, um pedido por vez e no mínimo 1 hora entre pedidos; o pedido e o resultado vão para a
+  Atividade com o autor.
 
 ## 7. Regras de funcionamento
 
