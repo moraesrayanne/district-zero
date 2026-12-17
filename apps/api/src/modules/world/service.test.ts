@@ -44,10 +44,10 @@ describe('getWorld', () => {
       name: 'População de zumbis',
     });
     expect(zombies?.undescribed).toBeUndefined();
-    const traffic = categories
+    const modOption = categories
       .flatMap((c) => c.groups.flatMap((g) => g.settings))
-      .find((s) => s.key === 'TrafficJam');
-    expect(traffic).toMatchObject({ kind: 'bool', undescribed: true });
+      .find((s) => s.key === 'ExampleMod.TankCost');
+    expect(modOption).toMatchObject({ undescribed: true });
   });
 
   it('asks the installed mods for the group of a mod whose section is not in the file yet', async () => {
