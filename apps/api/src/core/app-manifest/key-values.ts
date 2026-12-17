@@ -82,3 +82,11 @@ function parseBlock(tokens: Token[], start: number, nested: boolean): [KeyValues
 export function parseKeyValues(text: string): KeyValues {
   return parseBlock(tokenize(text), 0, false)[0];
 }
+
+// The child of a block by its name; the keys of the KeyValues are not case sensitive.
+export function lookup(block: KeyValues, name: string): string | KeyValues | undefined {
+  const key = Object.keys(block).find(
+    (candidate) => candidate.toLowerCase() === name.toLowerCase(),
+  );
+  return key === undefined ? undefined : block[key];
+}

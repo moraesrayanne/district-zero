@@ -13,5 +13,11 @@ export {
 } from './ports';
 export { createModLoadChecks, judgeLoads, statusOfItem, type ModLoadChecks } from './load-checks';
 export { createModLoadRepository } from './load-repository';
+export {
+  createInstalledVersionReader,
+  noInstalledVersions,
+  WORKSHOP_REGISTRY_FILE,
+  type InstalledVersionSource,
+} from './workshop-registry';
 export { createModsRoutes } from './routes';
 export { createModsService, type ModsService, type ModsServiceDeps } from './service';
