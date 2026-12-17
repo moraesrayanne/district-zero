@@ -144,8 +144,12 @@ function createRig(options: RigOptions = {}) {
   const beforeReplaceFile: Partial<Record<ConfigFileName, () => void>> = {};
   const failWrite: { name?: ConfigFileName } = {};
   const written: ConfigFileName[] = [];
+  const read: ConfigFileName[] = [];
   const files: ServerFiles = {
-    readConfigFile: (name) => realFiles.readConfigFile(name),
+    readConfigFile: (name) => {
+      read.push(name);
+      return realFiles.readConfigFile(name);
+    },
     snapshot: (name, reason) => {
       calls.push('files.snapshot');
       return realFiles.snapshot(name, reason);
@@ -269,6 +273,7 @@ function createRig(options: RigOptions = {}) {
     beforeReplace,
     beforeReplaceFile,
     failWrite,
+    read,
     written,
     sandboxText: () => readFileSync(sandboxPath, 'utf8'),
     writeSandbox: (text: string) => writeFileSync(sandboxPath, text),
@@ -1991,6 +1996,199 @@ describe('undo', () => {
     const rejected = results.find((result) => result.status === 'rejected');
     expect(rejected?.status === 'rejected' && (rejected.reason as AppError).code).toBe(
       'SERVER_BUSY',
+    );
+  });
+});
+
+describe('undo of the options of the world', () => {
+  const sandboxSet = (
+    key: string,
+    value: number | boolean | string,
+    before: number | boolean | string,
+  ) => sandbox(key, value, before);
+
+  async function cycleThenFailure(rig: Rig, work: () => Promise<unknown>) {
+    await rig.start();
+    await work();
+    await failedStart(rig);
+    rig.simulator.setScenario('normal');
+  }
+
+  async function undoAndWait(rig: Rig) {
+    await rig.changes.undo(ANA);
+    await rig.advanceUntil(() => rig.supervisor.state().status === 'on');
+  }
+
+  it('puts back the two files, byte for byte, after a cycle with a mod and options', async () => {
+    const rig = createRig();
+    await cycleThenFailure(rig, async () => {
+      await rig.changes.submitMany(
+        [
+          sandboxSet('Zombies', 2, 4),
+          sandboxSet('HoursForCorpseRemoval', 72, 216),
+          sandboxSet('ZombieMigrate', false, true),
+        ],
+        BIA,
+      );
+      await rig.changes.submit(installB(), ANA);
+    });
+    expect(rig.sandboxText()).not.toBe(SANDBOX);
+    expect(rig.iniText()).not.toBe(INI);
+    rig.written.length = 0;
+
+    await undoAndWait(rig);
+
+    expect(rig.iniText()).toBe(INI);
+    expect(rig.sandboxText()).toBe(SANDBOX);
+    expect(rig.written).toEqual(['serverIni', 'sandboxVars']);
+    expect(rig.sandboxCopies()).toBe(2);
+    const sets = await rig.repository.listAppliedSets(null);
+    expect(sets.map((set) => set.kind)).toEqual(['undo']);
+    expect(sets[0]?.appliedKeys.map((key) => `${key.file}:${key.key}`)).toEqual([
+      'serverIni:Mods',
+      'serverIni:WorkshopItems',
+      'sandboxVars:Zombies',
+      'sandboxVars:HoursForCorpseRemoval',
+      'sandboxVars:ZombieMigrate',
+    ]);
+  });
+
+  it('restores `1.0` as `1.0`, the literal the file had', async () => {
+    const rig = createRig();
+    await cycleThenFailure(rig, () =>
+      rig.changes.submitMany([sandboxSet('HoursForCorpseRemoval', 72, 216)], ANA),
+    );
+    expect(rig.sandboxText()).toContain('HoursForCorpseRemoval = 72.0,');
+
+    await undoAndWait(rig);
+
+    expect(rig.sandboxText()).toContain('HoursForCorpseRemoval = 216.0,');
+    expect(rig.sandboxText()).toBe(SANDBOX);
+  });
+
+  it('does not even read the district.ini when the cycle only changed options', async () => {
+    const rig = createRig();
+    await cycleThenFailure(rig, () => rig.changes.submitMany([sandboxSet('Zombies', 2, 4)], ANA));
+    rig.writeIni('not a valid file for the writer\n');
+    rig.read.length = 0;
+    rig.written.length = 0;
+
+    await undoAndWait(rig);
+
+    expect(rig.read).toEqual(['sandboxVars']);
+    expect(rig.written).toEqual(['sandboxVars']);
+    expect(rig.sandboxText()).toBe(SANDBOX);
+    expect(rig.iniText()).toBe('not a valid file for the writer\n');
+  });
+
+  it('goes back to the value of before the first of two sets of the cycle', async () => {
+    const rig = createRig();
+    await cycleThenFailure(rig, async () => {
+      await rig.changes.submitMany([sandboxSet('Zombies', 2, 4)], ANA);
+      await rig.changes.submitMany([sandboxSet('Zombies', 1, 2)], BIA);
+    });
+    expect(rig.sandboxText()).toContain('Zombies = 1,');
+
+    await undoAndWait(rig);
+
+    expect(rig.sandboxText()).toBe(SANDBOX);
+    expect((await rig.repository.getChange(1))?.status).toBe('rolled_back');
+    expect((await rig.repository.getChange(2))?.status).toBe('rolled_back');
+  });
+
+  it('restores an option edited outside and says so; an option the game took out is listed', async () => {
+    const rig = createRig();
+    await cycleThenFailure(rig, () =>
+      rig.changes.submitMany(
+        [sandboxSet('Zombies', 2, 4), sandboxSet('FoodLootNew', 1.5, 0.8)],
+        ANA,
+      ),
+    );
+    rig.writeSandbox(
+      rig
+        .sandboxText()
+        .replace('Zombies = 2,', 'Zombies = 3,')
+        .replace(/.*FoodLootNew = 1.5,\n/, ''),
+    );
+
+    await undoAndWait(rig);
+
+    expect(rig.sandboxText()).toContain('Zombies = 4,');
+    expect(rig.sandboxText()).not.toContain('FoodLootNew');
+    const [entry] = activityOf(rig, 'changes.undone');
+    expect(entry?.details).toMatchObject({
+      keys: ['Zombies', 'FoodLootNew'],
+      settings: [
+        { key: 'Zombies', name: 'Opção Zombies' },
+        { key: 'FoodLootNew', name: 'Opção FoodLootNew' },
+      ],
+      skipped: [{ key: 'FoodLootNew', reason: 'missing' }],
+      externalEdit: true,
+    });
+    expect(JSON.stringify(entry?.details)).not.toContain('senha');
+  });
+
+  it('shows the keys of both files and the pending changes it puts aside, with no values of the file', async () => {
+    const rig = createRig();
+    await cycleThenFailure(rig, async () => {
+      await rig.changes.submit(installB(), ANA);
+      await rig.changes.submitMany([sandboxSet('Zombies', 2, 4)], BIA);
+    });
+    rig.simulator.setScenario('start_fail');
+    await rig.repository.addChange(sandboxSet('ZombieMigrate', false, true), BIA.id);
+
+    const preview = await rig.changes.undoPreview();
+
+    expect(preview.available).toBe(true);
+    expect(preview.keys).toEqual([
+      { file: 'serverIni', key: 'Mods' },
+      { file: 'serverIni', key: 'WorkshopItems' },
+      { file: 'sandboxVars', key: 'Zombies' },
+    ]);
+    expect(preview.changes.map((change) => change.intent.type)).toEqual([
+      'mod.install',
+      'sandbox.set',
+    ]);
+    expect(preview.pendingCount).toBe(1);
+    expect(JSON.stringify(preview)).not.toContain('senha');
+  });
+
+  it('finishes when it is done again after a failure between the two files', async () => {
+    const rig = createRig();
+    await cycleThenFailure(rig, async () => {
+      await rig.changes.submit(installB(), ANA);
+      await rig.changes.submitMany([sandboxSet('Zombies', 2, 4)], ANA);
+    });
+    rig.written.length = 0;
+    rig.failWrite.name = 'sandboxVars';
+
+    await rig.changes.undo(ANA);
+    await rig.advanceUntil(() => rig.executor.currentOperation() === null);
+
+    expect(rig.iniText()).toBe(INI);
+    expect(rig.sandboxText()).not.toBe(SANDBOX);
+    expect((await rig.repository.listAppliedSets(null)).map((set) => set.kind)).toEqual([
+      'normal',
+      'normal',
+    ]);
+
+    await undoAndWait(rig);
+
+    expect(rig.sandboxText()).toBe(SANDBOX);
+    expect(rig.iniText()).toBe(INI);
+    expect((await rig.repository.listAppliedSets(null)).map((set) => set.kind)).toEqual(['undo']);
+  });
+
+  it('retries a file that changed between the read and the write', async () => {
+    const rig = createRig();
+    await cycleThenFailure(rig, () => rig.changes.submitMany([sandboxSet('Zombies', 2, 4)], ANA));
+    rig.beforeReplaceFile.sandboxVars = () =>
+      rig.writeSandbox(rig.sandboxText().replace('ZombieMigrate = true', 'ZombieMigrate = false'));
+
+    await undoAndWait(rig);
+
+    expect(rig.sandboxText()).toBe(
+      SANDBOX.replace('ZombieMigrate = true', 'ZombieMigrate = false'),
     );
   });
 });

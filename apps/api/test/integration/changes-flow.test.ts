@@ -168,6 +168,46 @@ describe('as pendências e a gravação dos arquivos', () => {
     expect(activityOf(rig, 'changes.undone')).toHaveLength(1);
   });
 
+  it('8b. mod e opção do mundo, a partida falhar e desfazer devolve os dois arquivos byte a byte', async () => {
+    const rig = await createRig();
+    await rig.boot();
+    const before = rig.photograph();
+    await rig.changes.submit(MOD_B(), rig.authors.ana);
+    await rig.changes.submitMany(
+      [
+        {
+          type: 'sandbox.set',
+          key: 'HoursForCorpseRemoval',
+          value: 72,
+          expectedPrevious: 216,
+          name: 'Remoção de corpos',
+          valueText: '72 horas',
+          previousText: '216 horas',
+        },
+      ],
+      rig.authors.bea,
+    );
+    expect(
+      Object.keys(rig.photograph()).filter((name) => rig.photograph()[name] !== before[name]),
+    ).toEqual(['district.ini', 'district_SandboxVars.lua']);
+    rig.simulator.setScenario('start_fail');
+    await rig.api.post('/api/server/start', {});
+    await rig.advanceUntil(() => rig.supervisor.state().status === 'failed');
+    await rig.waitForIdle();
+    const preview = UndoPreviewResponse.parse((await rig.api.get('/api/changes/undo')).json());
+    expect(preview.keys.map(({ file }) => file)).toEqual(['serverIni', 'serverIni', 'sandboxVars']);
+
+    rig.simulator.setScenario('normal');
+    const accepted = await rig.api.post('/api/changes/undo', { password: PASSWORD });
+    expect(accepted.statusCode).toBe(202);
+    await rig.advanceUntil(() => rig.supervisor.state().status === 'on');
+
+    const after = rig.photograph();
+    expect(after['district.ini']).toBe(before['district.ini']);
+    expect(after['district_SandboxVars.lua']).toBe(before['district_SandboxVars.lua']);
+    expect(activityOf(rig, 'changes.undone')).toHaveLength(1);
+  });
+
   it('9. a API reinicia com o grupo em aplicação: fecha se o arquivo já tem, volta a pendente se não', async () => {
     const keys = [{ file: 'serverIni', key: 'Mods', previous: 'old', applied: 'new' }] as const;
 
