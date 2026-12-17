@@ -1,12 +1,14 @@
 import type { AutoShutdownState } from '@dz/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
 
 import { DASHBOARD_MOCK } from '../config';
 import { autoShutdownKeys } from '../keys';
 import { useDashboardRepository } from '../repository';
-import type { AutoShutdownChange } from '../types';
+import type { AutoShutdownChange, DashboardSnapshot } from '../types';
 
 import { autoShutdownApi } from './api';
+import { stopReasonOf } from './stop-reason';
 
 // The state of the automatic shutdown lives in the query cache, like every other (ADR-0007): the
 // `autoshutdown` event of the stream writes straight into it. The sample mode keeps the numbers in
@@ -18,6 +20,19 @@ export function useAutoShutdown() {
     enabled: !DASHBOARD_MOCK,
     staleTime: Infinity,
   });
+}
+
+// The real state does not say why the server stopped: the automatic shutdown knows when it last
+// stopped it. Until that is read the reason stays empty, so the line never guesses. The sample
+// snapshot already carries its own reason.
+export function useWithStopReason(snapshot: DashboardSnapshot | undefined) {
+  const { data } = useAutoShutdown();
+
+  return useMemo(() => {
+    if (!snapshot || DASHBOARD_MOCK) return snapshot;
+    const stopReason = data ? stopReasonOf(snapshot.stoppedAt, data.lastIdleStopAt) : null;
+    return snapshot.stopReason === stopReason ? snapshot : { ...snapshot, stopReason };
+  }, [snapshot, data]);
 }
 
 // The new value shows at once and goes back if the server refuses; the answer of the server (and

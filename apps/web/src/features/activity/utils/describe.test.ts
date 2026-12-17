@@ -164,4 +164,102 @@ describe('describeActivity', () => {
     );
     expect(describeActivity('auth.locked', { until: 'not a date' })).not.toHaveProperty('detail');
   });
+
+  describe('the automatic shutdown', () => {
+    const system = { kind: 'system' } as const;
+    const user = { kind: 'user' } as const;
+
+    it('says the stop of the Sistema is by inactivity, and the stop of a person is not', () => {
+      expect(describeActivity('server.stop', { result: 'succeeded' }, system)).toEqual({
+        text: 'desligou o servidor por inatividade',
+        kind: 'power',
+      });
+      expect(describeActivity('server.stop', { result: 'succeeded' }, user).text).toBe(
+        'desligou o servidor',
+      );
+      expect(describeActivity('server.stop', { result: 'succeeded' }).text).toBe(
+        'desligou o servidor',
+      );
+    });
+
+    it('says the stop by inactivity failed, with the reason of the failure', () => {
+      expect(
+        describeActivity(
+          'server.stop',
+          { result: 'failed', errorCode: 'STOP_WAIT_EXCEEDED' },
+          system,
+        ),
+      ).toEqual({
+        text: 'não conseguiu desligar o servidor por inatividade',
+        kind: 'power',
+        failed: true,
+        detail: 'O servidor não parou a tempo.',
+      });
+    });
+
+    it('does not change the other actions of the Sistema', () => {
+      expect(describeActivity('server.start', { result: 'succeeded' }, system).text).toBe(
+        'ligou o servidor',
+      );
+    });
+
+    it.each<[Record<string, unknown>, string]>([
+      [
+        { enabled: true, minutes: 30, previousEnabled: false, previousMinutes: 30 },
+        'ativou o desligamento automático (30 min)',
+      ],
+      [
+        { enabled: true, minutes: 45, previousEnabled: false, previousMinutes: 30 },
+        'ativou o desligamento automático (45 min)',
+      ],
+      [
+        { enabled: false, minutes: 30, previousEnabled: true, previousMinutes: 30 },
+        'desativou o desligamento automático',
+      ],
+      [
+        { enabled: true, minutes: 45, previousEnabled: true, previousMinutes: 30 },
+        'mudou o desligamento automático de 30 para 45 min',
+      ],
+      [{ enabled: true, minutes: 45 }, 'mudou o desligamento automático'],
+      [{}, 'mudou o desligamento automático'],
+    ])('writes the change of the settings (%j)', (details, text) => {
+      expect(describeActivity('autoshutdown.changed', details)).toEqual({ text, kind: 'power' });
+    });
+
+    it.each<[string, string]>([
+      [
+        'players_unknown',
+        'não conseguiu confirmar se há jogadores; desligamento automático em espera',
+      ],
+      ['server_problem', 'viu o servidor com problema; desligamento automático em espera'],
+      [
+        'controller_unreachable',
+        'ficou sem contato com o servidor; desligamento automático em espera',
+      ],
+      ['writes_blocked', 'viu as gravações bloqueadas; desligamento automático em espera'],
+      ['operation_running', 'viu uma operação em andamento; desligamento automático em espera'],
+      ['backup_running', 'viu um backup em andamento; desligamento automático em espera'],
+      ['backup_window', 'entrou na janela do backup; desligamento automático em espera'],
+    ])('says why it waits: %s', (reason, text) => {
+      expect(describeActivity('autoshutdown.suspended', { reason })).toEqual({
+        text,
+        kind: 'power',
+      });
+    });
+
+    it('waits with a plain sentence for a reason this front does not know', () => {
+      expect(describeActivity('autoshutdown.suspended', { reason: 'future' }).text).toBe(
+        'colocou o desligamento automático em espera',
+      );
+      expect(describeActivity('autoshutdown.suspended', { reason: 'toString' }).text).toBe(
+        'colocou o desligamento automático em espera',
+      );
+    });
+
+    it('says it went back to counting', () => {
+      expect(describeActivity('autoshutdown.resumed', { from: 'backup_window' }).text).toBe(
+        'voltou a contar o desligamento automático',
+      );
+    });
+  });
 });

@@ -65,6 +65,7 @@ export function snapshotFromApi({ state, players, previous }: FromApiInput): Das
     startedAt: state.onlineSince,
     startedApprox: state.onlineSinceApprox,
     stoppedAt: state.status === 'off' ? state.statusSince : null,
+    // Why it stopped comes from the automatic shutdown (E13-07), which the page joins in.
     stopReason: null,
     lastOnAt: state.status === 'on' ? state.observedAt : base.lastOnAt,
     externalStart: state.externalStart,

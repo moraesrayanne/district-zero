@@ -85,4 +85,26 @@ describe('prepareDevData', () => {
       'mine',
     );
   });
+
+  it('copies the example SandboxVars.lua once and leaves an existing one alone', async () => {
+    const base = path.join(root, 'dev');
+    const exampleSandboxVars = path.join(root, 'sandbox-vars.lua');
+    writeFileSync(exampleSandboxVars, 'SandboxVars = {}\n');
+    const target = path.join(base, 'Server', 'district_SandboxVars.lua');
+
+    const first = await prepareDevData(configIn(base), { exampleIni, exampleSandboxVars });
+    expect(first.createdSandboxVars).toBe(true);
+    expect(readFileSync(target, 'utf8')).toBe('SandboxVars = {}\n');
+
+    writeFileSync(target, 'mine');
+    const second = await prepareDevData(configIn(base), { exampleIni, exampleSandboxVars });
+    expect(second.createdSandboxVars).toBe(false);
+    expect(readFileSync(target, 'utf8')).toBe('mine');
+  });
+
+  it('does not create a SandboxVars.lua when no example is given', async () => {
+    const base = path.join(root, 'dev');
+    const result = await prepareDevData(configIn(base), { exampleIni });
+    expect(result.createdSandboxVars).toBe(false);
+  });
 });

@@ -52,6 +52,7 @@ import { WORKSHOP_FIXTURES } from '../workshop';
 
 // The reduced sample of the real district.ini (Build 42.22.2): comments, many keys and long lines.
 const FIXTURE_INI = new URL('../fixtures/ini/district.ini', import.meta.url);
+const FIXTURE_SANDBOX_VARS = new URL('../fixtures/lua/sandbox-vars.lua', import.meta.url);
 export const PASSWORD = 'senha-certa-falsa';
 
 const yieldToEventLoop = () => new Promise<void>((resolve) => setImmediate(resolve));
@@ -140,6 +141,7 @@ export async function createRig(options: RigOptions = {}) {
   for (const dir of [serverDir, dataDir, runDir]) mkdirSync(dir);
   const iniPath = path.join(serverDir, 'district.ini');
   cpSync(FIXTURE_INI, iniPath);
+  cpSync(FIXTURE_SANDBOX_VARS, path.join(serverDir, 'district_SandboxVars.lua'));
   const originalIni = readFileSync(iniPath);
   // A copy of the synthetic Workshop folder: a test may add the item that the simulator loads.
   const workshopDir = path.join(root, 'workshop');
