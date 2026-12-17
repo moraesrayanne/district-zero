@@ -216,6 +216,19 @@ mantenedora, numa sessão local:
 5. Para desfazer: restaurar o `backup.sh.bak-<data>` e apagar o `history.sh` e o histórico (a API
    tolera a falta do arquivo).
 
+### Situação na VPS
+
+A API já lê o histórico (épico E14) e funciona sem ele. Aplicar o `history.sh` ao `backup.sh` da VPS
+é da mantenedora (tarefa #316). Quando ela aplicar, registre aqui a data:
+
+| Etapa                                                 | Data        |
+| ----------------------------------------------------- | ----------- |
+| `backup.sh` passou a gravar o histórico               | a preencher |
+| Primeira linha do histórico conferida na tela Backups | a preencher |
+
+Enquanto a data estiver em branco, a tela Backups mostra só o último resultado e o aviso "O histórico
+completo começa depois da próxima execução do backup".
+
 ### Como a API lê
 
 - Arquivo ausente: o script ainda não grava o histórico. A API mostra pelo menos o último resultado.
