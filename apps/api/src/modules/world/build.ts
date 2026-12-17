@@ -110,6 +110,37 @@ function placeOf(entry: LuaEntry, catalog: Catalog) {
   return { category: described.category, group: undefined } as const;
 }
 
+export const MOD_SECTION_MISSING =
+  'As opções aparecem depois que o servidor ligar uma vez com este mod.';
+
+// How a group is called: a mod of the catalog has its name, tile and page in the Workshop; a table
+// that the catalog does not know yet is shown by the name of the table, with no link.
+function groupHeadOf(category: string, table: string, catalog: Catalog) {
+  const mod = category === 'mods' ? catalog.modOf(table) : undefined;
+  if (mod === undefined) return { name: table };
+  return { name: mod.name, abbr: mod.abbr, workshopId: mod.workshopId };
+}
+
+// An installed mod of the catalog whose table is not in the file yet: the game writes it only
+// after it starts once with the mod. A mod that is not installed any more, with the table still in
+// the file, is kept by its options (the file is the truth).
+function sectionsMissing(
+  named: readonly (readonly [string | undefined, WorldGroup])[],
+  catalog: Catalog,
+  installed: ReadonlySet<string>,
+): WorldGroup[] {
+  const present = new Set(named.map(([table]) => table));
+  return catalog.mods
+    .filter((mod) => installed.has(mod.workshopId) && !present.has(mod.table))
+    .map((mod) => ({
+      name: mod.name,
+      abbr: mod.abbr,
+      workshopId: mod.workshopId,
+      emptyNote: MOD_SECTION_MISSING,
+      settings: [],
+    }));
+}
+
 // The whole screen as data, from what the file has (the order of the file is kept inside each
 // group). Pure: it reads nothing and never keeps anything.
 export function buildWorld(
@@ -117,6 +148,7 @@ export function buildWorld(
   catalog: Catalog,
   overview: SandboxOverview,
   rules: WorldRules,
+  installed: ReadonlySet<string> = new Set(),
 ): WorldCategory[] {
   const groups = new Map<string, Map<string | undefined, WorldGroup>>();
   const counts = new Map<string, number>();
@@ -126,7 +158,7 @@ export function buildWorld(
     const inCategory = groups.get(category) ?? new Map<string | undefined, WorldGroup>();
     groups.set(category, inCategory);
     const target = inCategory.get(group) ?? {
-      ...(group === undefined ? {} : { name: group }),
+      ...(group === undefined ? {} : groupHeadOf(category, group, catalog)),
       settings: [],
     };
     inCategory.set(group, target);
@@ -139,7 +171,11 @@ export function buildWorld(
     // The unnamed group of a category that is not "Mods" is always there, even when empty.
     const unnamed = found?.get(undefined) ?? { settings: [] };
     const named = [...(found?.entries() ?? [])].filter(([group]) => group !== undefined);
-    const list = [...(id === 'mods' ? [] : [unnamed]), ...named.map(([, group]) => group)];
+    const list = [
+      ...(id === 'mods' ? [] : [unnamed]),
+      ...named.map(([, group]) => group),
+      ...(id === 'mods' ? sectionsMissing(named, catalog, installed) : []),
+    ];
     return {
       id,
       name,
