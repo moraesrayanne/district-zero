@@ -22,7 +22,7 @@ interface NavEntry {
 const NAV_ITEMS: readonly NavEntry[] = [
   { to: '/', icon: 'painel' },
   { to: '/mods', icon: 'mods' },
-  { to: '/world', icon: 'mundo', screen: 'world' },
+  { to: '/world', icon: 'mundo' },
   { to: '/activity', icon: 'atividade' },
   { to: '/backups', icon: 'backups', screen: 'backups', later: true },
   { to: '/log', icon: 'log', screen: 'log', later: true },

@@ -68,7 +68,14 @@ export function SettingRow({
             <span className="text-[11.5px] font-medium text-mark-changed-fg">{changedLabel}</span>
           )}
           {locked && (
-            <span className="text-[11.5px] font-medium text-mark-locked">Somente leitura</span>
+            <span className="text-[11.5px] font-medium text-mark-locked">
+              Somente leitura{setting.readOnlyReason ? ` · ${setting.readOnlyReason}` : ''}
+            </span>
+          )}
+          {setting.pending && (
+            <span className="rounded-pill border border-mark-changed px-2 py-0.5 text-[11.5px] font-medium text-pending-action">
+              pendente · {authorName(setting.pending.author)}
+            </span>
           )}
           {setting.caution && (
             <span className="inline-flex items-center gap-[5px] rounded-pill border border-border-hover px-2 py-0.5 text-[11.5px] font-medium text-mark-caution">
@@ -78,7 +85,12 @@ export function SettingRow({
           )}
         </div>
         {setting.help ? (
-          <p className="mt-[3px] text-[13px] leading-normal text-pretty text-text-muted">
+          <p
+            className={cn(
+              'mt-[3px] text-[13px] leading-normal text-pretty text-text-muted',
+              setting.undescribed && 'text-[12.5px] text-text-faint italic',
+            )}
+          >
             {setting.help}
           </p>
         ) : (
@@ -88,7 +100,10 @@ export function SettingRow({
         )}
         <p className="mt-1 font-mono text-[11.5px] text-text-faint">
           {setting.key}
-          {!locked && ` · padrão: ${formatValue(setting, setting.default) || 'vazio'}`}
+          {!locked &&
+            setting.default !== undefined &&
+            ` · padrão: ${formatValue(setting, setting.default) || 'vazio'}`}
+          {!changed && setting.modifiedBy && ` · ${authorName(setting.modifiedBy)} alterou`}
         </p>
         {link && (
           <p className={cn(NOTE, 'border border-divider bg-surface-sunken text-text-soft')}>

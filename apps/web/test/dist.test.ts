@@ -58,14 +58,14 @@ const GALLERY_MARKER = 'Página só de desenvolvimento';
 // A name only the sample server of the Painel has: the mock is on by default, so it ships.
 const SAMPLE_DATA_MARKER = "'69 Ford Mustang";
 
-// Text of the screens outside the first version (Mods, Mundo, Backups and Log):
+// Text of the screens outside the first version (Backups and Log) and the sample data of the Mundo
+// tests (a fixture, never part of the build):
 // the screens and their sample data must not ship while VITE_SAMPLE_SCREENS is off (the
 // production build).
 const GATED_SCREEN_MARKERS = [
   'Item Condition Overlay',
   'Skill Recovery Journal',
   'Multiplicador de sorteios de loot',
-  'Só alteradas do padrão',
   'Restaurar um backup e criar backups manuais',
   'a leitura continua por trás',
   'IS_Main.lua',

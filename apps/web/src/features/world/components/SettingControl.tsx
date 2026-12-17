@@ -8,7 +8,7 @@ import {
 import { Switch } from '@/shared/ui/primitives/switch';
 import { cn } from '@/shared/utils/cn';
 
-import { numberError, rangeText } from '../logic';
+import { labelOf, numberError, rangeText } from '../logic';
 import type { SettingValue, WorldSetting } from '../types';
 
 import { NumberSetting } from './NumberSetting';
@@ -32,8 +32,10 @@ export function SettingControl({ setting, value, onChange }: SettingControlProps
       <Select value={String(value)} onValueChange={onChange}>
         <SelectTrigger aria-label={name}>
           <SelectValue>
-            {String(value)}
-            {String(value) === String(setting.default) && ' (padrão)'}
+            {labelOf(setting, value)}
+            {setting.default !== undefined &&
+              String(value) === String(setting.default) &&
+              ' (padrão)'}
           </SelectValue>
         </SelectTrigger>
         <SelectContent>
@@ -41,7 +43,7 @@ export function SettingControl({ setting, value, onChange }: SettingControlProps
             <SelectItem
               key={choice.value}
               value={choice.value}
-              isDefault={choice.value === setting.default}
+              isDefault={choice.value === String(setting.default)}
             >
               {choice.label}
             </SelectItem>
