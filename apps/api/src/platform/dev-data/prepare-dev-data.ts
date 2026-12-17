@@ -13,6 +13,9 @@ export interface PrepareDevDataOptions {
   // The synthetic appmanifest of the game (apps/api/test/fixtures/steamapps), so the dashboard
   // has a version to show.
   exampleManifest?: string;
+  // The reduced example of the SandboxVars.lua (apps/api/test/fixtures/lua/sandbox-vars.lua), so the
+  // Mundo screen has options to show.
+  exampleSandboxVars?: string;
   // A synthetic backup result (apps/api/test/fixtures/backup/success.json), for run/.
   exampleBackupResult?: string;
 }
@@ -28,13 +31,13 @@ async function copyIfMissing(source: string, destination: string): Promise<boole
   }
 }
 
-// Creates the folders the self-check looks at and, if they are not there yet, the example .ini
-// and the example appmanifest. Never overwrites: a folder or a file that already exists is left
+// Creates the folders the self-check looks at and, if they are not there yet, the example .ini,
+// the example SandboxVars.lua and the example appmanifest. Never overwrites: a folder or a file that already exists is left
 // exactly as it is.
 export async function prepareDevData(
   config: Pick<Config, 'dirs' | 'serverName'>,
-  { exampleIni, exampleManifest, exampleBackupResult }: PrepareDevDataOptions,
-): Promise<{ createdIni: boolean; createdManifest: boolean }> {
+  { exampleIni, exampleManifest, exampleSandboxVars, exampleBackupResult }: PrepareDevDataOptions,
+): Promise<{ createdIni: boolean; createdManifest: boolean; createdSandboxVars: boolean }> {
   await Promise.all(
     Object.values(config.dirs).map((folder) => fs.mkdir(folder, { recursive: true })),
   );
@@ -43,6 +46,12 @@ export async function prepareDevData(
     exampleIni,
     path.join(config.dirs.server, `${config.serverName}.ini`),
   );
+  const createdSandboxVars =
+    exampleSandboxVars !== undefined &&
+    (await copyIfMissing(
+      exampleSandboxVars,
+      path.join(config.dirs.server, `${config.serverName}_SandboxVars.lua`),
+    ));
   const createdManifest =
     exampleManifest !== undefined &&
     (await copyIfMissing(
@@ -53,5 +62,5 @@ export async function prepareDevData(
   if (exampleBackupResult !== undefined) {
     await copyIfMissing(exampleBackupResult, path.join(config.dirs.run, 'backup-result.json'));
   }
-  return { createdIni, createdManifest };
+  return { createdIni, createdManifest, createdSandboxVars };
 }
