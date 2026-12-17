@@ -14,8 +14,8 @@ interface NavEntry {
   icon: NavIconName;
   // A screen outside the first version: while it is closed it moves to "Em breve".
   screen?: GatedScreen;
-  // Areas of a later phase (E12 and E13): the design keeps them under "Em breve" even when they
-  // open (with the sample screens on), so they never join the main list.
+  // The area of a later phase (the Log, E14): the design keeps it under "Em breve" even when it
+  // opens (with the sample screens on), so it never joins the main list.
   later?: boolean;
 }
 
@@ -24,7 +24,7 @@ const NAV_ITEMS: readonly NavEntry[] = [
   { to: '/mods', icon: 'mods' },
   { to: '/world', icon: 'mundo' },
   { to: '/activity', icon: 'atividade' },
-  { to: '/backups', icon: 'backups', screen: 'backups', later: true },
+  { to: '/backups', icon: 'backups' },
   { to: '/log', icon: 'log', screen: 'log', later: true },
 ];
 

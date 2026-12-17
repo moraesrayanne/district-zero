@@ -4,7 +4,7 @@ import { EmptyState } from '@/shared/ui/EmptyState';
 import { Button } from '@/shared/ui/primitives/button';
 import { Skeleton } from '@/shared/ui/primitives/skeleton';
 
-import { useBackupsOverview } from '../hooks/useBackups';
+import { useBackups, useDiskUsage } from '../hooks/useBackups';
 
 import { BackupsTable } from './BackupsTable';
 
@@ -24,29 +24,33 @@ function TableSkeleton() {
   );
 }
 
-// The Backups screen (DZ Backups): the list of backups, with the failure of today on top.
-// Whether the data is the sample or the real server is not its business.
+const HISTORY_NOTE = 'O histórico completo começa depois da próxima execução do backup.';
+
+// The Backups screen (DZ Backups): the list of backups, with the failure of today on top. It
+// shows what the API knows: the schedule and the disk of the server, not the retention nor the
+// size of the repository, which live in the script and in restic.
 export function BackupsPage() {
-  const overview = useBackupsOverview();
-  const { data } = overview;
+  const backups = useBackups();
+  const disk = useDiskUsage();
+  const { data } = backups;
 
   return (
     <>
       <PageHeader
-        eyebrow={data?.schedule ?? 'Backups do servidor'}
+        eyebrow="Automático todo dia às 03:00"
         title="Backups"
-        actions={data && <p className="text-[12.5px] text-text-muted">{data.disk}</p>}
+        actions={disk.data && <p className="text-[12.5px] text-text-muted">Disco: {disk.data}</p>}
         alerts={
-          data?.failureNotice && (
+          data?.failure && (
             <Banner
               tone="danger"
-              title="O backup de hoje falhou"
-              description={data.failureNotice}
+              title={data.failure.title}
+              description={data.failure.description}
             />
           )
         }
       />
-      {overview.isError && (
+      {backups.isError && (
         <EmptyState
           title="Não foi possível carregar os backups"
           description="Não deu para ler a lista de backups agora. Tente de novo em instantes."
@@ -54,7 +58,7 @@ export function BackupsPage() {
             <Button
               variant="secondary"
               onClick={() => {
-                void overview.refetch();
+                void backups.refetch();
               }}
             >
               Tentar de novo
@@ -62,16 +66,21 @@ export function BackupsPage() {
           }
         />
       )}
-      {!data && !overview.isError && <TableSkeleton />}
+      {!data && !backups.isError && <TableSkeleton />}
       {data && data.backups.length === 0 && (
         <EmptyState
           title="Nenhum backup ainda"
-          description="O primeiro backup automático acontece hoje às 03:00."
+          description={`O primeiro backup automático acontece às 03:00, no horário de Brasília. ${
+            data.historyAvailable ? '' : HISTORY_NOTE
+          }`.trim()}
         />
       )}
       {data && data.backups.length > 0 && (
         <>
           <BackupsTable backups={data.backups} />
+          {!data.historyAvailable && (
+            <p className="text-[12.5px] text-text-muted">{HISTORY_NOTE}</p>
+          )}
           <p className="text-[12.5px] text-text-muted">
             Restaurar um backup e criar backups manuais chegam numa próxima versão.
           </p>
