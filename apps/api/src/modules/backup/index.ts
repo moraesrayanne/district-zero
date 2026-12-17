@@ -13,6 +13,12 @@ export { createBackupRunsRepository } from './repository';
 export { createBackupRunsService, type BackupRunsService } from './runs-service';
 export { createBackupRoutes } from './routes';
 export {
+  createBackupRequestService,
+  type BackupRequestService,
+  type BackupRequestServiceDeps,
+} from './request-service';
+export type { BackupTrigger, RequestSettings } from './ports';
+export {
   computeBackupStatus,
   type BackupReason,
   type BackupState,
