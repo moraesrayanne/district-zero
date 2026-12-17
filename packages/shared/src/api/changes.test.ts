@@ -57,6 +57,15 @@ describe('undo', () => {
 
     expect(UndoPreviewResponse.parse(preview)).toEqual(preview);
     expect(
+      UndoPreviewResponse.safeParse({
+        ...preview,
+        keys: [...preview.keys, { file: 'sandboxVars', key: 'ZombieConfig.PopulationMultiplier' }],
+      }).success,
+    ).toBe(true);
+    expect(
+      UndoPreviewResponse.safeParse({ ...preview, keys: [{ file: 'other', key: 'Mods' }] }).success,
+    ).toBe(false);
+    expect(
       UndoPreviewResponse.parse({ available: false, keys: [], changes: [], pendingCount: 0 }),
     ).toBeDefined();
   });

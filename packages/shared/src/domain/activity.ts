@@ -29,6 +29,7 @@ export const ACTIVITY_ACTIONS = [
   'changes.discarded',
   'changes.replaced',
   'changes.undone',
+  'changes.outside_edit',
   'backup.lock_recovered',
   'backup.failed',
   'alert.acknowledged',

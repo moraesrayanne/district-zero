@@ -1,7 +1,12 @@
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { type Author, type ChangeIntent } from '@dz/shared';
+import {
+  type Author,
+  type ModInstallIntent,
+  type ModRemoveIntent,
+  type SandboxSetIntent,
+} from '@dz/shared';
 import { type DzEvent } from '@dz/shared/events';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AppError } from '../../core/errors/app-error';
@@ -44,7 +49,11 @@ const WITH_B = INI.replace('Mods=base', 'Mods=base;modB').replace(
   'WorkshopItems=100;200',
 );
 
-const install = (workshopId: string, modIds: string[], requires: string[] = []): ChangeIntent => ({
+const install = (
+  workshopId: string,
+  modIds: string[],
+  requires: string[] = [],
+): ModInstallIntent => ({
   type: 'mod.install',
   workshopId,
   title: `Example ${workshopId}`,
@@ -409,7 +418,10 @@ describe('submit with the server off', () => {
     expect(error.code).toBe('PENDING_CHANGES_INVALID');
     expect(rig.iniText()).toBe(INI);
     const pending = await rig.repository.listPending();
-    expect(pending.map((change) => change.intent.workshopId)).toEqual(['300', '400']);
+    expect(pending.map((change) => change.intent)).toMatchObject([
+      { workshopId: '300' },
+      { workshopId: '400' },
+    ]);
     expect((await rig.repository.getOpenSet())?.status).toBe('pending');
   });
 });
@@ -443,6 +455,25 @@ describe('submit with the server in any other state', () => {
     const bad = { ...installB(), modIds: ['bad;Password=x'] };
 
     const error = await failure(rig.changes.submit(bad, ANA));
+
+    expect(error.code).toBe('VALIDATION_ERROR');
+    expect(await rig.repository.getOpenSet()).toBeNull();
+  });
+
+  it('does not take sandbox.set yet: the options of the world have their own task', async () => {
+    const rig = createRig();
+    await rig.bootToOn();
+    const sandbox: SandboxSetIntent = {
+      type: 'sandbox.set',
+      key: 'Zombies',
+      value: 2,
+      expectedPrevious: 4,
+      name: 'População de zumbis',
+      valueText: 'Muito alta',
+      previousText: 'Normal',
+    };
+
+    const error = await failure(rig.changes.submit(sandbox, ANA));
 
     expect(error.code).toBe('VALIDATION_ERROR');
     expect(await rig.repository.getOpenSet()).toBeNull();
@@ -625,7 +656,7 @@ describe('resume', () => {
 });
 
 const BIA_AUTHOR = { kind: 'user', id: 2, name: 'Bia' };
-const remove = (workshopId: string): ChangeIntent => ({
+const remove = (workshopId: string): ModRemoveIntent => ({
   type: 'mod.remove',
   workshopId,
   title: `Example ${workshopId}`,
@@ -733,7 +764,7 @@ describe('pending changes of two people', () => {
     expect(result.result).toBe('pending');
     const pending = await rig.repository.listPending();
     expect(pending).toHaveLength(1);
-    expect(pending[0]?.intent.title).toBe('Other title');
+    expect(pending[0]?.intent).toMatchObject({ title: 'Other title' });
     expect(await rig.repository.getChange(1)).toMatchObject({ status: 'discarded', replacedBy: 2 });
     expect(activityOf(rig, 'changes.replaced')).toEqual([]);
   });

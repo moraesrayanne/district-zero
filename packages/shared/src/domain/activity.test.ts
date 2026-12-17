@@ -12,6 +12,10 @@ describe('ActivityAction', () => {
     for (const action of ACTIVITY_ACTIONS) expect(action).toMatch(/^[a-z]+\.[a-z_]+$/);
   });
 
+  it('has the action of the file edited outside the dashboard', () => {
+    expect(ActivityAction.safeParse('changes.outside_edit').success).toBe(true);
+  });
+
   it('accepts a known action and rejects the rest', () => {
     expect(ActivityAction.safeParse('auth.login').success).toBe(true);
     expect(ActivityAction.safeParse('auth.unknown').success).toBe(false);

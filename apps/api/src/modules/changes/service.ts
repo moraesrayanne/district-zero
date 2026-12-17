@@ -1,11 +1,13 @@
 import {
-  ChangeIntent,
+  type ChangeIntent,
+  ModChangeIntent,
   targetOf,
-  type AppliedKey,
+  titleOf,
   type Author,
   type ChangeWarning,
   type ModInstallIntent,
   type PendingChange,
+  type ServerIniAppliedKey,
   type SubmitResult,
   type UndoPreviewResponse,
 } from '@dz/shared';
@@ -108,7 +110,20 @@ export interface ChangesServiceDeps {
   logger: Pick<Logger, 'info' | 'warn' | 'error'>;
 }
 
-function toModIntent(intent: ChangeIntent): ModIntent {
+type AppliedKey = ServerIniAppliedKey;
+
+// The options of the world are written by their own task (E12-15); until then this service only
+// plans and writes what changes the district.ini.
+function modIntentsOf(changes: readonly ChangeRecord[]): ModChangeIntent[] {
+  return changes.flatMap(({ intent }) => (intent.type === 'sandbox.set' ? [] : [intent]));
+}
+
+// What the Atividade keeps to say what a change was about.
+function aboutOf(intent: ChangeIntent): Record<string, string> {
+  return intent.type === 'sandbox.set' ? { key: intent.key } : { workshopId: intent.workshopId };
+}
+
+function toModIntent(intent: ModChangeIntent): ModIntent {
   if (intent.type === 'mod.install') {
     return {
       kind: 'mod.install',
@@ -196,9 +211,9 @@ function decide(
 function summaryOf(change: ChangeRecord) {
   return {
     id: change.id,
-    workshopId: change.intent.workshopId,
+    ...aboutOf(change.intent),
     type: change.intent.type,
-    title: change.intent.title.slice(0, DISCARD_TITLE_MAX),
+    title: titleOf(change.intent).slice(0, DISCARD_TITLE_MAX),
     authorId: change.authorUserId,
   };
 }
@@ -216,7 +231,9 @@ function undoPlanOf(sets: readonly AppliedSet[]): UndoPlan | null {
   if (sets.some((set) => set.kind === 'undo')) return null;
   const touching = sets.filter((set) => set.appliedKeys.length > 0);
   const keys = KEY_NAMES.flatMap((name) => {
-    const values = touching.flatMap((set) => set.appliedKeys.filter((key) => key.key === name));
+    const values = touching.flatMap((set) =>
+      set.appliedKeys.filter((key) => key.file === FILE && key.key === name),
+    );
     const oldest = values[0];
     const newest = values.at(-1);
     return oldest && newest
@@ -240,10 +257,7 @@ interface Plan {
 function plan(text: string, pending: readonly ChangeRecord[]): Plan {
   try {
     const current = readModLines(text);
-    const { lines, warnings } = applyIntents(
-      current,
-      pending.map((change) => toModIntent(change.intent)),
-    );
+    const { lines, warnings } = applyIntents(current, modIntentsOf(pending).map(toModIntent));
     return { keys: changedKeys(current, lines), text: replaceModLines(text, lines), warnings };
   } catch (error) {
     throw fileProblem(error);
@@ -404,7 +418,7 @@ export function createChangesService({
         keys: keys.map((key) => key.key),
         mods: pending
           .slice(0, DETAILS_LIST_MAX)
-          .map((change) => ({ workshopId: change.intent.workshopId, type: change.intent.type })),
+          .map((change) => ({ ...aboutOf(change.intent), type: change.intent.type })),
         authors: [...new Set(pending.map((change) => change.authorUserId))].slice(
           0,
           DETAILS_LIST_MAX,
@@ -446,9 +460,9 @@ export function createChangesService({
             replaced: summaryOf(old),
             replacedBy: {
               id: changeId,
-              workshopId: intent.workshopId,
+              ...aboutOf(intent),
               type: intent.type,
-              title: intent.title.slice(0, DISCARD_TITLE_MAX),
+              title: titleOf(intent).slice(0, DISCARD_TITLE_MAX),
               authorId: actor.id,
             },
           },
@@ -482,8 +496,8 @@ export function createChangesService({
       details: {
         changeId: placed.changeId,
         type: intent.type,
-        workshopId: intent.workshopId,
-        title: intent.title,
+        ...aboutOf(intent),
+        title: titleOf(intent),
       },
     });
     await publishCount();
@@ -667,7 +681,7 @@ export function createChangesService({
     },
 
     async submit(input, actor, ip, options = {}) {
-      const parsed = ChangeIntent.safeParse(input);
+      const parsed = ModChangeIntent.safeParse(input);
       if (!parsed.success) throw new AppError('VALIDATION_ERROR', 'The change is not valid');
       if (actor.kind !== 'user') throw new AppError('FORBIDDEN', 'Only a person asks for a change');
 
@@ -747,7 +761,7 @@ export function createChangesService({
       try {
         const current = readModLines((await files.readConfigFile(FILE)).text);
         done = (open.appliedKeys ?? []).every(
-          ({ key, applied }) => join(current[LIST_OF_KEY[key]]) === applied,
+          (entry) => entry.file !== FILE || join(current[LIST_OF_KEY[entry.key]]) === entry.applied,
         );
       } catch (error) {
         logger.warn({ err: error }, 'could not compare the file with the interrupted application');
