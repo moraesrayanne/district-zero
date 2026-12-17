@@ -9,6 +9,11 @@ import {
   type PlayerHistory,
   type PlayerHistoryDeps,
 } from './history';
+import {
+  createPlayerHistoryTimeline as buildTimeline,
+  type PlayerHistoryTimeline,
+  type PlayerHistoryTimelineDeps,
+} from './timeline';
 import { createPlayerSessionsRepository, type PlayerSessionsRepository } from './repository';
 
 export {
@@ -18,6 +23,8 @@ export {
   type IngestFromStore,
 } from './ingest-from';
 export { PLAYER_NAME_MAX_LENGTH, type PlayerHistory } from './history';
+export { createPlayerHistoryRoutes } from './routes';
+export type { PlayerHistoryTimeline } from './timeline';
 export type { PlayerHistoryRetention } from './retention';
 export type { PlayerSessionsRepository } from './repository';
 
@@ -39,4 +46,12 @@ export function createPlayerHistory(
   deps: Omit<PlayerHistoryDeps, 'sessions'>,
 ): PlayerHistory {
   return buildHistory({ ...deps, sessions: createPlayerSessionsRepository(db) });
+}
+
+// The reading side: what the route of the history answers.
+export function createPlayerHistoryTimeline(
+  db: Db,
+  deps: Omit<PlayerHistoryTimelineDeps, 'sessions'>,
+): PlayerHistoryTimeline {
+  return buildTimeline({ ...deps, sessions: createPlayerSessionsRepository(db) });
 }

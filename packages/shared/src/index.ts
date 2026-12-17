@@ -9,6 +9,7 @@ export * from './api/health';
 export * from './api/metrics';
 export * from './api/mods';
 export * from './api/players';
+export * from './api/players-history';
 export * from './api/server';
 export * from './api/server-log';
 export * from './api/world';
