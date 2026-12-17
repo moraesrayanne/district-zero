@@ -1,3 +1,4 @@
+export { createServerLogRoutes } from './log-routes';
 export { createServerRoutes } from './routes';
 export {
   createGameVersionReader,
