@@ -26,6 +26,11 @@ const BREAKS_THE_LUA = /["\\\p{C}\u2028\u2029]|--|\]\]/u;
 const TEXT_MAX = 200;
 const MAX_DECIMAL_PLACES = 6;
 
+// A text the writer accepts: printable, short, with nothing that could change what the file does.
+export function isWritableText(value: string): boolean {
+  return value.length <= TEXT_MAX && !BREAKS_THE_LUA.test(value);
+}
+
 function fail(code: LuaErrorCode, message: string, path: string): never {
   throw new LuaError(code, message, { key: path });
 }
@@ -69,9 +74,7 @@ function literalFor(entry: LuaEntry, value: unknown): string | undefined {
       : integerLiteral(value, path);
   }
   if (typeof value === 'boolean') return String(value);
-  if (typeof value !== 'string' || value.length > TEXT_MAX || BREAKS_THE_LUA.test(value)) {
-    return invalid(path);
-  }
+  if (typeof value !== 'string' || !isWritableText(value)) return invalid(path);
   return `"${value}"`;
 }
 

@@ -181,6 +181,9 @@ export const ChangeWarning = z.discriminatedUnion('code', [
     dependsOn: z.string(),
   }),
   z.strictObject({ code: z.literal('BASE_MAP_MISSING') }),
+  // The population (`Zombies`) got a value that the rule does not know, so the multiplier was not
+  // set along with it.
+  z.strictObject({ code: z.literal('POPULATION_RULE_UNKNOWN') }),
   // Someone else already has pending changes: they go with this one at the next cycle.
   z.strictObject({ code: z.literal('OTHER_USER_PENDING'), authors: z.array(Author).min(1) }),
 ]);

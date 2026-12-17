@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { Author } from './author';
 
 // The alerts at the top of the Painel (PRD 6.2.4). "Nova versão do jogo" joins after the spike of
-// #105 and "Desligamento automático" in the F2.
+// #105. The automatic shutdown is not one of them: its countdown is in the card of the Painel.
 export const ALERT_KINDS = [
   'backup.failed',
   'changes.unapplied',
