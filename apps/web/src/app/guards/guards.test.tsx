@@ -20,7 +20,7 @@ const activeSession = (username = 'teste'): SessionSource => ({
 });
 
 describe('DesktopOnlyNotice', () => {
-  it.each(['/mods', '/activity', '/account', '/backups', '/log'])(
+  it.each(['/mods', '/activity', '/account', '/backups', '/log', '/players/history'])(
     'replaces %s on a phone',
     async (path) => {
       installMatchMedia(375);

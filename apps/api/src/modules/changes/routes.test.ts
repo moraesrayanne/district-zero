@@ -63,6 +63,7 @@ beforeEach(async () => {
     },
     events: new EventBus(),
     logger,
+    validateSandbox: () => [],
   });
   app = buildApp({
     routes: [

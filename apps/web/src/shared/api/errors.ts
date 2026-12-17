@@ -22,10 +22,15 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   UNAUTHORIZED: 'Seu acesso expirou. Entre de novo.',
   FORBIDDEN: 'Você não tem permissão para fazer isso.',
   CONFLICT: 'Isso entra em conflito com o estado atual. Atualize a página e tente de novo.',
+  LOG_STREAMS_LIMIT:
+    'O log já está aberto em outras abas ou telas. Feche uma delas e tente de novo.',
+  BACKUP_TOO_SOON: 'Um backup foi pedido há pouco. Aguarde alguns minutos para pedir outro.',
+  BACKUP_ALREADY_REQUESTED: 'Já há um backup pedido, esperando para começar.',
   RATE_LIMITED: 'Muitas tentativas em pouco tempo. Aguarde um instante e tente de novo.',
   PAYLOAD_TOO_LARGE: 'O envio é grande demais.',
   UNSUPPORTED_MEDIA_TYPE: 'O formato do envio não é aceito.',
-  WRITES_BLOCKED: 'As alterações estão bloqueadas no momento. Tente de novo mais tarde.',
+  WRITES_BLOCKED:
+    'O painel bloqueou as gravações porque a autoverificação encontrou um problema nos arquivos do jogo. Nada foi alterado.',
   CONTROLLER_UNAVAILABLE:
     'Não conseguimos falar com o servidor do jogo. Tente de novo em instantes.',
   INTERNAL_ERROR: 'Algo deu errado do nosso lado. Tente de novo em instantes.',

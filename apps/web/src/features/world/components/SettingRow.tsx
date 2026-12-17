@@ -1,6 +1,7 @@
 import { LinkIcon, LockIcon, OctagonIcon, RestoreIcon, SwapIcon } from '@/shared/ui/icons';
 import { authorName } from '@/shared/utils/author';
 import { cn } from '@/shared/utils/cn';
+import { formatRelative } from '@/shared/utils/datetime';
 
 import { formatValue, isChanged } from '../logic';
 import type { SettingValue, WorldConflict, WorldSetting } from '../types';
@@ -16,6 +17,8 @@ interface SettingRowProps {
   conflict?: WorldConflict;
   // The value follows another option the person just changed (the population and its multiplier).
   autoLinked: boolean;
+  // What the server said is wrong with the value; it goes away when the person edits the option.
+  serverError?: string;
   onChange: (value: SettingValue) => void;
   onRestore: () => void;
 }
@@ -32,6 +35,7 @@ export function SettingRow({
   saved,
   conflict,
   autoLinked,
+  serverError,
   onChange,
   onRestore,
 }: SettingRowProps) {
@@ -68,7 +72,14 @@ export function SettingRow({
             <span className="text-[11.5px] font-medium text-mark-changed-fg">{changedLabel}</span>
           )}
           {locked && (
-            <span className="text-[11.5px] font-medium text-mark-locked">Somente leitura</span>
+            <span className="text-[11.5px] font-medium text-mark-locked">
+              Somente leitura{setting.readOnlyReason ? ` · ${setting.readOnlyReason}` : ''}
+            </span>
+          )}
+          {setting.pending && (
+            <span className="rounded-pill border border-mark-changed px-2 py-0.5 text-[11.5px] font-medium text-pending-action">
+              pendente · {authorName(setting.pending.author)}
+            </span>
           )}
           {setting.caution && (
             <span className="inline-flex items-center gap-[5px] rounded-pill border border-border-hover px-2 py-0.5 text-[11.5px] font-medium text-mark-caution">
@@ -78,7 +89,12 @@ export function SettingRow({
           )}
         </div>
         {setting.help ? (
-          <p className="mt-[3px] text-[13px] leading-normal text-pretty text-text-muted">
+          <p
+            className={cn(
+              'mt-[3px] text-[13px] leading-normal text-pretty text-text-muted',
+              setting.undescribed && 'text-[12.5px] text-text-faint italic',
+            )}
+          >
             {setting.help}
           </p>
         ) : (
@@ -88,7 +104,10 @@ export function SettingRow({
         )}
         <p className="mt-1 font-mono text-[11.5px] text-text-faint">
           {setting.key}
-          {!locked && ` · padrão: ${formatValue(setting, setting.default) || 'vazio'}`}
+          {!locked &&
+            setting.default !== undefined &&
+            ` · padrão: ${formatValue(setting, setting.default) || 'vazio'}`}
+          {!changed && setting.modifiedBy && ` · ${authorName(setting.modifiedBy)} alterou`}
         </p>
         {link && (
           <p className={cn(NOTE, 'border border-divider bg-surface-sunken text-text-soft')}>
@@ -104,12 +123,17 @@ export function SettingRow({
             )}
           >
             <SwapIcon size={12} />
-            {authorName(conflict.author)} mudou para &quot;{conflict.value}&quot; há{' '}
-            {conflict.minutesAgo} min. Salvar vai substituir.
+            {authorName(conflict.author)} já alterou esta opção para &quot;{conflict.value}&quot;{' '}
+            {formatRelative(conflict.at)}. Você decide na revisão.
           </p>
         )}
       </div>
-      <SettingControl setting={setting} value={value} onChange={onChange} />
+      <SettingControl
+        setting={setting}
+        value={value}
+        serverError={serverError}
+        onChange={onChange}
+      />
       <div className="justify-self-end">
         {changed && !locked && (
           <button

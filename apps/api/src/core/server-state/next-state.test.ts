@@ -846,6 +846,21 @@ describe('nextState: the container wins over a status that does not fit it', () 
     });
   });
 
+  it('gets out of "problem" after a stop that ran out of time, with the container still up', () => {
+    const stuck = stateAt('problem', { container: RUNNING });
+
+    expect(readTimes(stuck, RUNNING, RECONCILE_AFTER_READS - 1).status).toBe('problem');
+    const result = readTimes(stuck, RUNNING, RECONCILE_AFTER_READS);
+
+    expect(result).toMatchObject({ status: 'on', outsideChanges: 1, incident: null });
+  });
+
+  it('does not get out of "problem" while an operation runs', () => {
+    const stuck = stateAt('problem', { container: RUNNING, operation: operation('stop') });
+
+    expect(readTimes(stuck, RUNNING, 20).status).toBe('problem');
+  });
+
   it('corrects "off" with the container running', () => {
     const stuck = stateAt('off', { container: FRESH });
 

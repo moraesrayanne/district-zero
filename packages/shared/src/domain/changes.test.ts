@@ -251,6 +251,9 @@ describe('states and keys', () => {
       { code: 'DEPENDENCY_MISSING', modId: 'a', dependsOn: 'b' },
     );
     expect(ChangeWarning.parse({ code: 'BASE_MAP_MISSING' })).toEqual({ code: 'BASE_MAP_MISSING' });
+    expect(ChangeWarning.parse({ code: 'POPULATION_RULE_UNKNOWN' })).toEqual({
+      code: 'POPULATION_RULE_UNKNOWN',
+    });
     expect(ChangeWarning.safeParse({ code: 'OTHER' }).success).toBe(false);
   });
 

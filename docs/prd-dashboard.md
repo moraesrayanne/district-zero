@@ -114,14 +114,14 @@ Tempos limite (decididos): 10 minutos quando o log não mostrou nenhum download;
 
 Os alertas aparecem no topo do Painel. Não há notificações externas (e-mail, Discord ou similares).
 
-| Alerta                   | Quando aparece                                                                         | Conteúdo e ações                                                                                                                | Quando some                                                                                                                                                         | Fase             |
-| ------------------------ | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Falha do backup          | O backup diário falhou ou não rodou na janela esperada.                                | Destaque de severidade crítica: data, motivo resumido e último backup bem-sucedido. Ações "Ver detalhes" e "Marcar como visto". | "Marcar como visto" oculta o alerta para os dois usuários e registra quem marcou. Ele volta a cada nova falha e some sozinho quando um backup seguinte termina bem. | F1               |
-| Alterações pendentes     | Há mudanças aguardando o próximo ciclo do servidor (seção 7.1).                        | Lista das mudanças, com o autor de cada uma, e as ações "Descartar" e "Descartar todas".                                        | Quando as mudanças são aplicadas ou descartadas.                                                                                                                    | F1               |
-| Pendências não aplicadas | O servidor foi ligado fora do dashboard enquanto havia mudanças pendentes (seção 7.7). | Aviso com a ação "Reiniciar para aplicar".                                                                                      | Quando as mudanças são aplicadas ou descartadas.                                                                                                                    | F1               |
-| Backup em andamento      | O backup diário está rodando.                                                          | Informa que as ações de energia e as gravações estão bloqueadas temporariamente.                                                | Ao fim do backup.                                                                                                                                                   | F1               |
-| Nova versão do jogo      | Existe uma versão do jogo mais nova que a instalada.                                   | Aviso informativo: a atualização acontece no próximo "Ligar".                                                                   | Quando o servidor é atualizado.                                                                                                                                     | F1 (seção 16 #4) |
-| Desligamento automático  | Não há jogadores online e a contagem está ativa.                                       | Contagem regressiva até o desligamento.                                                                                         | Quando um jogador entra ou o servidor desliga.                                                                                                                      | F2               |
+| Alerta                   | Quando aparece                                                                                                                                                                    | Conteúdo e ações                                                                                                                                           | Quando some                                                                                                                                                         | Fase             |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Falha do backup          | O backup diário falhou ou não rodou na janela esperada.                                                                                                                           | Destaque de severidade crítica: data, motivo resumido e último backup bem-sucedido. Ações "Ver detalhes" e "Marcar como visto".                            | "Marcar como visto" oculta o alerta para os dois usuários e registra quem marcou. Ele volta a cada nova falha e some sozinho quando um backup seguinte termina bem. | F1               |
+| Alterações pendentes     | Há mudanças aguardando o próximo ciclo do servidor (seção 7.1).                                                                                                                   | Lista das mudanças, com o autor de cada uma, e as ações "Descartar" e "Descartar todas".                                                                   | Quando as mudanças são aplicadas ou descartadas.                                                                                                                    | F1               |
+| Pendências não aplicadas | O servidor foi ligado fora do dashboard enquanto havia mudanças pendentes (seção 7.7).                                                                                            | Aviso com a ação "Reiniciar para aplicar".                                                                                                                 | Quando as mudanças são aplicadas ou descartadas.                                                                                                                    | F1               |
+| Backup em andamento      | O backup diário está rodando.                                                                                                                                                     | Informa que as ações de energia e as gravações estão bloqueadas temporariamente.                                                                           | Ao fim do backup.                                                                                                                                                   | F1               |
+| Nova versão do jogo      | Existe uma versão do jogo mais nova que a instalada.                                                                                                                              | Aviso informativo: a atualização acontece no próximo "Ligar".                                                                                              | Quando o servidor é atualizado.                                                                                                                                     | F1 (seção 16 #4) |
+| Desligamento automático  | Não há jogadores online e a contagem está ativa. **Não é um alerta do topo**: a contagem aparece no cartão "Desligamento automático" do Painel (e na linha de resumo do celular). | Contagem regressiva até o desligamento. Com dúvida (por exemplo, a leitura dos jogadores falhou), o cartão diz "Em espera" e o motivo, e nunca a contagem. | Quando um jogador entra, o servidor desliga ou a função é desativada.                                                                                               | F2               |
 
 Os alertas não dependem só de cor para comunicar a severidade: cada nível tem ícone e texto próprios.
 
@@ -181,22 +181,55 @@ As opções de um mod recém-instalado só aparecem depois que o servidor liga u
 
 ### 6.6 Desligamento automático (F2)
 
-| ID     | Requisito                                                                                                                                                                                                    |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| DES-01 | Desligar o servidor depois de um período sem jogadores online. O padrão é 30 minutos, configurável, e a função pode ser desativada.                                                                          |
-| DES-02 | Mostrar a contagem regressiva no Painel.                                                                                                                                                                     |
-| DES-03 | Só desligar com certeza de que não há ninguém: log legível, contêiner saudável e nenhum backup em andamento. Na dúvida (log ilegível, jogo travado ou estado inesperado), não desligar e registrar o motivo. |
-| DES-04 | Registrar o desligamento na Atividade com o autor "Sistema".                                                                                                                                                 |
-| DES-05 | Não agir durante a janela do backup diário.                                                                                                                                                                  |
+| ID     | Requisito                                                                                                                                                                                                                                                                                                                                                        |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| DES-01 | Desligar o servidor depois de um período sem jogadores online. O tempo vai de 10 a 240 minutos, de 5 em 5, e o padrão é 30. A função pode ser desativada e **nasce desativada** na primeira publicação: quem administra a liga no Painel.                                                                                                                        |
+| DES-02 | Mostrar a contagem regressiva no cartão do Painel (computador) e na linha de resumo (celular). O navegador calcula os minutos a partir do horário do servidor, não do relógio do computador. Ativar, desativar e mudar o tempo é feito no computador e vale na hora para os dois administradores.                                                                |
+| DES-03 | Só desligar com certeza de que não há ninguém: log legível, contêiner saudável e nenhum backup em andamento. Na dúvida (log ilegível, jogo travado, sem contato com o controller, gravações bloqueadas ou estado inesperado), não desligar, mostrar "Em espera" com o motivo no cartão e registrar a dúvida na Atividade (uma linha por dúvida, não por rodada). |
+| DES-04 | Registrar o desligamento na Atividade com o autor "Sistema" ("desligou o servidor por inatividade"), e cada mudança da configuração com quem a fez.                                                                                                                                                                                                              |
+| DES-05 | Não agir durante a janela do backup diário: de 15 minutos antes das 03:00 (horário de Brasília) até 2 horas depois, ou até o backup do dia terminar, o que vier primeiro. A janela é uma espera esperada, não uma dúvida: não vira linha na Atividade, e a contagem recomeça do zero quando ela termina.                                                         |
 
 ### 6.7 Backups e log do servidor (F3)
 
-| ID     | Requisito                                                                                                                                                         |
-| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| BKP-01 | Lista de backups com data, tamanho e situação.                                                                                                                    |
-| BKP-02 | Log do servidor em tempo real, somente leitura, com as ações pausar e copiar.                                                                                     |
-| BKP-03 | Ação "Criar backup agora" (em aberto: o script de backup roda no servidor, fora dos contêineres do dashboard, e é preciso definir uma forma segura de acioná-lo). |
-| BKP-04 | Histórico de jogadores: quem entrou e quando (em aberto).                                                                                                         |
+| ID     | Requisito                                                                                                                                                                                                                                                                                                                                            |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| BKP-01 | Lista de backups com data, tamanho e situação.                                                                                                                                                                                                                                                                                                       |
+| BKP-02 | Log do servidor em tempo real, somente leitura, com as ações pausar e copiar.                                                                                                                                                                                                                                                                        |
+| BKP-03 | Ação "Criar backup agora" (o script de backup roda no servidor, fora dos contêineres do dashboard: a forma segura de acioná-lo, um arquivo de pedido em `run/` que a VPS consome, está no [ADR-0016](adr/0016-manual-backup-request.md); entregue no épico E15; a instalação e a validação na VPS ficam com a mantenedora, tarefas E15-02 e E15-07). |
+| BKP-04 | Histórico de jogadores: quem entrou e quando. Entra no produto, guardando só o nome no jogo e os horários de entrada e saída, por 90 dias, numa tela só do computador aberta por um link na lista de jogadores do Painel; nunca IP, identificador da Steam nem posição ([ADR-0017](adr/0017-player-history.md); entregue no épico E15).              |
+
+**Entregues (épico E14):** BKP-01 e BKP-02. Decisões que valem daqui em diante:
+
+- **De onde vem a lista (BKP-01).** O script de backup grava um histórico, uma linha por execução, em
+  `backup-history.jsonl` ao lado do `backup-result.json`; a API lê só esses dois arquivos e nunca o
+  repositório do restic (ler o restic exigiria a senha dele dentro do contêiner da API). O formato
+  está em [`runbook/backup-integration.md`](runbook/backup-integration.md).
+- **O que a lista mostra.** As execuções dos últimos 30 dias, no máximo 60, da mais recente para a
+  mais antiga: data, tamanho (o que o script anotou ao terminar, sem consultar o restic) e
+  situação (em andamento, concluído, falhou com o motivo, não executado, removido pela retenção).
+  A lista e o alerta de falha do Painel saem da mesma fonte, então nunca se contradizem. Sem o
+  histórico (script antigo), a tela mostra ao menos o último resultado e avisa.
+- **Só o que a API sabe.** A tela diz "Automático todo dia às 03:00" e o disco do servidor; não diz
+  quantos backups o restic guarda nem quanto o repositório ocupa.
+- **Log próprio (BKP-02).** O log ao vivo tem um fluxo SSE dedicado (`GET /api/server/log`), aberto
+  só enquanto a tela Log está aberta, para o volume do log não disputar o canal de estado que todas
+  as telas usam. No máximo 2 fluxos ao mesmo tempo (o controller aceita 4 e o supervisor usa um).
+- **Dados sensíveis.** Toda linha passa por um filtro na API antes de sair: senhas, endereços IP
+  (com ou sem porta) e identificadores da Steam (SteamID64) viram `[oculto]`; nomes de jogadores
+  ficam. O que o navegador recebe, e o que "Copiar" leva, já está filtrado.
+- **Somente leitura, com uma exceção.** Nenhuma das duas telas restaura ou exclui backups. A tela
+  Backups cria um backup na hora (BKP-03, entregue na E15): o botão pede o backup por um arquivo em
+  `run/` que a VPS consome ([ADR-0016](adr/0016-manual-backup-request.md)), só com o servidor
+  desligado, um pedido por vez e no mínimo 1 hora entre pedidos; o pedido e o resultado vão para a
+  Atividade com o autor.
+- **Histórico de jogadores (BKP-04).** Quem entrou e quando, na tela `/players/history`, só do
+  computador, aberta pelo link "Ver histórico" do cartão de jogadores do Painel (sem item no menu;
+  [ADR-0017](adr/0017-player-history.md)). Guarda só o nome no jogo e os horários de entrada e de
+  saída, por 90 dias, e nunca o IP, o identificador da Steam nem a posição. Os dados vêm dos eventos
+  do `*_user.txt` (o mesmo leitor dos jogadores online, sem RCON), a partir do dia em que o histórico
+  foi ligado: o passado do arquivo não é importado. Visita sem saída no log (queda do jogo) termina
+  quando o jogo liga de novo ou é visto parado. A tela mostra as visitas por dia, "online agora" para
+  quem está jogando, 7, 30 ou 90 dias, e diz quanto tempo guarda.
 
 ## 7. Regras de funcionamento
 
@@ -260,8 +293,9 @@ O contêiner do jogo usa a política de reinício `unless-stopped`: o Docker o r
 | Atividade   | Registro de ações e eventos de segurança.                                        | F1   |
 | Conta       | Senha, 2FA e sessões.                                                            | F1   |
 | Mundo       | Configurações do `SandboxVars.lua`.                                              | F2   |
-| Backups     | Lista de backups.                                                                | F3   |
-| Log         | Log do servidor em tempo real.                                                   | F3   |
+| Backups     | Lista de backups (entregue no épico E14).                                        | F3   |
+| Histórico   | Sessões dos jogadores, por dia (sub-rota do Painel, sem item no menu; BKP-04).   | F3   |
+| Log         | Log do servidor em tempo real (entregue no épico E14).                           | F3   |
 
 A identidade visual é definida em uma especificação de design separada. O tema é escuro.
 
@@ -430,7 +464,7 @@ Mudanças no servidor que a implementação exige. Cada uma é feita na hora da 
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **F1 · MVP**    | Autenticação e conta; Painel com estado, métricas, jogadores online e alertas; controle de energia; mods (Instalados e Workshop); gravação de `Mods=`, `WorkshopItems=` e `Map=`; pendências; trava com o backup; registro de atividade; layout para celular. |
 | **F2 · Mundo**  | Tela Mundo com todas as opções do `SandboxVars.lua`; desligamento automático; aviso de atualização dos mods (MOD-08).                                                                                                                                         |
-| **F3 · Extras** | Lista de backups; log do servidor em tempo real; itens em aberto: "Criar backup agora" e histórico de jogadores.                                                                                                                                              |
+| **F3 · Extras** | Lista de backups; log do servidor em tempo real; "Criar backup agora" e histórico de jogadores (épico E15).                                                                                                                                                   |
 
 ## 15. Critérios de aceite do MVP
 
@@ -459,11 +493,11 @@ Mudanças no servidor que a implementação exige. Cada uma é feita na hora da 
 | 2   | Licença do repositório público.                                                   | Decidido: MIT. Fontes e ícones só com licença livre.                                                                                                                                                                      |
 | 3   | Tempos limite do estado "Falhou ao ligar".                                        | Decidido: 10 minutos sem download; 30 minutos com download em andamento, contados do início da tentativa (seção 6.2.3).                                                                                                   |
 | 4   | Como detectar uma nova versão do jogo.                                            | Decidido ([ADR-0014](adr/0014-game-update-detection.md)): comparar o `buildid` do `appmanifest` instalado com o do mesmo branch em `api.steamcmd.net`, consultado a cada 6 h; se a fonte falhar, o alerta só não aparece. |
-| 5   | Como acionar "Criar backup agora" com segurança (F3).                             | A definir.                                                                                                                                                                                                                |
+| 5   | Como acionar "Criar backup agora" com segurança (F3).                             | Decidido ([ADR-0016](adr/0016-manual-backup-request.md)): arquivo de pedido em `run/` que a VPS consome.                                                                                                                  |
 | 6   | Fase da ação "Verificar atualizações" dos mods.                                   | Decidido: F2, como aviso automático (sem botão). O SteamCMD já atualiza os mods a cada inicialização; o MVP não precisa dele.                                                                                             |
 | 7   | Biblioteca de componentes da interface.                                           | Decidido: shadcn/ui + Tailwind (ADR-0011).                                                                                                                                                                                |
 | 8   | Biblioteca de acesso ao SQLite.                                                   | A definir.                                                                                                                                                                                                                |
-| 9   | Prazos de retenção: IP na Atividade, cópias de arquivo e amostras de métricas.    | 90 dias, 20 cópias e 30 dias (agregados por minuto; as amostras brutas ficam 24 h), respectivamente.                                                                                                                      |
+| 9   | Prazos de retenção: IP na Atividade, cópias de arquivo e amostras de métricas.    | 90 dias, 20 cópias e 30 dias (agregados por minuto; as amostras brutas ficam 24 h), respectivamente. O histórico de jogadores (BKP-04) também fica 90 dias.                                                               |
 | 10  | Manter a política `unless-stopped` no contêiner do jogo.                          | Manter.                                                                                                                                                                                                                   |
 | 11  | Domínio do dashboard.                                                             | Definir antes da publicação.                                                                                                                                                                                              |
 

@@ -1,4 +1,4 @@
-import { type WorldCategoryId } from '@dz/shared';
+import { WORLD_CATEGORY_INFO, type WorldCategoryId } from '@dz/shared';
 
 export interface CatalogCategory {
   id: WorldCategoryId;
@@ -12,29 +12,33 @@ export interface CatalogCategory {
   expectedCount: number;
 }
 
-// In the order of the screen, which is the order of WORLD_CATEGORY_IDS.
-export const CATEGORIES: readonly CatalogCategory[] = [
-  { id: 'zombie-population', name: 'População de zumbis', expectedCount: 18 },
-  { id: 'zombie-behavior', name: 'Zumbis (comportamento)', expectedCount: 24 },
-  { id: 'time', name: 'Tempo e calendário', expectedCount: 14 },
-  { id: 'nature', name: 'Clima e natureza', expectedCount: 22 },
-  { id: 'utilities', name: 'Eletricidade e água', expectedCount: 8 },
-  { id: 'loot', name: 'Loot', expectedCount: 41 },
-  { id: 'xp', name: 'XP e progressão', expectedCount: 16 },
-  { id: 'character', name: 'Personagem e sobrevivência', expectedCount: 38 },
-  { id: 'combat', name: 'Combate', expectedCount: 21 },
-  { id: 'vehicles', name: 'Veículos', expectedCount: 19 },
-  { id: 'building', name: 'Construção', expectedCount: 17 },
-  { id: 'meta-events', name: 'Metaeventos e mundo', expectedCount: 23 },
-  { id: 'world-map', name: 'Mundo e mapa', expectedCount: 27 },
-  { id: 'mods', name: 'Mods', note: 'Um grupo por mod instalado', expectedCount: 31 },
-  {
-    id: 'system',
-    name: 'Sistema (somente leitura)',
-    note: 'Controlado pelo jogo. Mostrado para consulta.',
-    expectedCount: 11,
-  },
-];
+// How many options each category has in the real SandboxVars.lua of the game (Build 42), by the
+// map of the pages of the Sandbox menu. The design had other numbers (it was a draft); this is the
+// count of the file, confirmed in E12-01.
+const EXPECTED_COUNTS: Record<WorldCategoryId, number> = {
+  'zombie-population': 20,
+  'zombie-behavior': 29,
+  time: 11,
+  nature: 39,
+  utilities: 12,
+  loot: 45,
+  xp: 39,
+  character: 26,
+  combat: 9,
+  vehicles: 21,
+  building: 4,
+  'meta-events': 7,
+  'world-map': 7,
+  mods: 60,
+  system: 1,
+};
+
+// In the order of the screen, which is the order of WORLD_CATEGORY_IDS. The names and notes are the
+// ones of @dz/shared, which the web reads too.
+export const CATEGORIES: readonly CatalogCategory[] = WORLD_CATEGORY_INFO.map((info) => ({
+  ...info,
+  expectedCount: EXPECTED_COUNTS[info.id],
+}));
 
 export const categoryOf = (id: WorldCategoryId): CatalogCategory | undefined =>
   CATEGORIES.find((category) => category.id === id);

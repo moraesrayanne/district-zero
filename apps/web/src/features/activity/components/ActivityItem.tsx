@@ -11,7 +11,11 @@ import { AuthorAvatar } from './AuthorAvatar';
 // did what and, when there is one, the detail. Nothing here is HTML: the texts of the details are
 // plain text. Never an IP.
 export function ActivityItem({ item }: { item: TimelineItem }) {
-  const { text, detail, kind, failed } = describeActivity(item.action, item.details, item.author);
+  const { text, detail, kind, failed, options, more } = describeActivity(
+    item.action,
+    item.details,
+    item.author,
+  );
 
   return (
     <li className="grid grid-cols-[52px_32px_1fr] items-start gap-3 border-b border-hover py-3">
@@ -38,6 +42,25 @@ export function ActivityItem({ item }: { item: TimelineItem }) {
           {text}
         </p>
         {detail && <p className="mt-0.5 text-[13px] leading-[1.5] text-text-muted">{detail}</p>}
+        {options && (
+          <ul aria-label="Opções do Mundo" className="mt-1 flex flex-col gap-0.5 text-[13px]">
+            {options.map(({ name, before, after }, index) => (
+              <li key={`${name}-${index}`} className="leading-[1.5] text-text-muted">
+                <span className="text-text-soft">{name}</span>
+                {before !== undefined && after !== undefined && (
+                  <>
+                    {': '}
+                    <span className="line-through decoration-text-subtle">{before}</span>
+                    <span aria-hidden> → </span>
+                    <span className="sr-only"> para </span>
+                    <span className="text-text-soft">{after}</span>
+                  </>
+                )}
+              </li>
+            ))}
+            {more !== undefined && <li className="text-text-faint">e mais {more}</li>}
+          </ul>
+        )}
       </div>
     </li>
   );
