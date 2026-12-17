@@ -31,6 +31,12 @@ export interface WorldRules {
   drivenByOf(key: string): { key: string; exceptValue: SettingValue } | undefined;
 }
 
+// The Workshop IDs of the mods that are installed, for the groups of "Mods" whose section the game
+// has not written yet. It never fails the screen: without the answer the list is empty.
+export interface InstalledMods {
+  workshopIds(): Promise<readonly string[]>;
+}
+
 export const NO_RULES: WorldRules = {
   readOnlyOf: () => undefined,
   drivesOf: () => undefined,

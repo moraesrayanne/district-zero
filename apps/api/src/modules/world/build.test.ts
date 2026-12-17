@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { readSandboxVars } from '../../core/lua';
 import { readLuaSample } from '../../test-support/lua-samples';
 import { type SandboxOverview } from '../changes';
-import { buildWorld, GAME_TABLES, NEW_OPTIONS_GROUP } from './build';
+import { buildWorld, GAME_TABLES, MOD_SECTION_MISSING, NEW_OPTIONS_GROUP } from './build';
 import { createCatalog, type CatalogEntry } from './catalog';
 import { NO_RULES, type WorldRules } from './ports';
 
@@ -44,7 +44,8 @@ const world = (
   overview: SandboxOverview = EMPTY,
   rules: WorldRules = NO_RULES,
   catalog = CATALOG,
-) => buildWorld(readSandboxVars(text), catalog, overview, rules);
+  installed: ReadonlySet<string> = new Set(),
+) => buildWorld(readSandboxVars(text), catalog, overview, rules, installed);
 
 const settings = (categories: ReturnType<typeof world>) =>
   new Map(
@@ -344,5 +345,91 @@ describe('buildWorld: speed', () => {
 
     expect(performance.now() - started).toBeLessThan(100);
     expect(categories.reduce((sum, category) => sum + category.count, 0)).toBe(400);
+  });
+});
+
+describe('buildWorld: the groups of the mods', () => {
+  const EXAMPLE_MOD = {
+    table: 'ExampleMod',
+    name: 'Mod de exemplo',
+    abbr: 'ME',
+    workshopId: '1111111111',
+  };
+  const OTHER_MOD = { table: 'Other', name: 'Outro mod', abbr: 'OM', workshopId: '2222222222' };
+  const withMods = createCatalog([], [EXAMPLE_MOD, OTHER_MOD]);
+  const modsOf = (categories: ReturnType<typeof world>) =>
+    categories.find((category) => category.id === 'mods');
+
+  it('gives a mod of the catalog its name, tile and page in the Workshop', () => {
+    const groups = modsOf(world(SAMPLE, EMPTY, NO_RULES, withMods))?.groups;
+
+    expect(groups?.[0]).toMatchObject({
+      name: 'Mod de exemplo',
+      abbr: 'ME',
+      workshopId: '1111111111',
+    });
+    expect(groups?.[0]?.settings).toHaveLength(5);
+  });
+
+  it('shows a table the catalog does not know by its name, with no link', () => {
+    const groups = modsOf(world())?.groups;
+
+    expect(groups?.map((group) => group.name)).toEqual(['ExampleMod', 'ExampleLib']);
+    expect(groups?.[0]?.abbr).toBeUndefined();
+    expect(groups?.[0]?.workshopId).toBeUndefined();
+  });
+
+  it('adds an empty group, with the note, for an installed mod whose section is not in the file', () => {
+    const groups = modsOf(
+      world(SAMPLE, EMPTY, NO_RULES, withMods, new Set(['2222222222'])),
+    )?.groups;
+
+    expect(groups?.map((group) => group.name)).toEqual([
+      'Mod de exemplo',
+      'ExampleLib',
+      'Outro mod',
+    ]);
+    expect(groups?.[2]).toEqual({
+      name: 'Outro mod',
+      abbr: 'OM',
+      workshopId: '2222222222',
+      emptyNote: MOD_SECTION_MISSING,
+      settings: [],
+    });
+  });
+
+  it('adds no note for an installed mod that already has its section', () => {
+    const groups = modsOf(
+      world(SAMPLE, EMPTY, NO_RULES, withMods, new Set(['1111111111'])),
+    )?.groups;
+
+    expect(groups?.some((group) => group.emptyNote !== undefined)).toBe(false);
+  });
+
+  it('keeps the group of a mod that is not installed any more while the file has its section', () => {
+    const groups = modsOf(world(SAMPLE, EMPTY, NO_RULES, withMods, new Set()))?.groups;
+
+    expect(groups?.[0]?.name).toBe('Mod de exemplo');
+    expect(groups?.[0]?.settings.length).toBeGreaterThan(0);
+  });
+
+  it('makes one group for two items of the Workshop on the same table, the first one winning', () => {
+    const twin = createCatalog([], [EXAMPLE_MOD, { ...EXAMPLE_MOD, workshopId: '3333333333' }]);
+    const groups = modsOf(world(SAMPLE, EMPTY, NO_RULES, twin, new Set(['3333333333'])))?.groups;
+
+    expect(groups?.filter((group) => group.name === 'Mod de exemplo')).toHaveLength(1);
+    expect(groups?.[0]?.workshopId).toBe('1111111111');
+  });
+
+  it('counts only the options of the file, so an empty group adds none', () => {
+    const categories = world(SAMPLE, EMPTY, NO_RULES, withMods, new Set(['2222222222']));
+
+    expect(modsOf(categories)?.count).toBe(9);
+  });
+
+  it('is accepted by the contract of the API', () => {
+    const categories = world(SAMPLE, EMPTY, NO_RULES, withMods, new Set(['2222222222']));
+
+    for (const category of categories) expect(() => WorldCategory.parse(category)).not.toThrow();
   });
 });

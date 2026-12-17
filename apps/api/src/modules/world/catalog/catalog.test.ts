@@ -15,6 +15,7 @@ import {
   createCatalog,
   fallbackFor,
   labelsOf,
+  MOD_TABLES,
   type CatalogEntry,
   type IntegrityRule,
 } from './index';
@@ -237,5 +238,49 @@ describe('the example file of the game', () => {
     const missing = keys.filter((key) => catalogEntryOf(key) === undefined);
 
     expect(missing).toEqual(NOT_DESCRIBED_YET);
+  });
+});
+
+describe('the mods of the catalog', () => {
+  it('finds the mod of a table, and nothing for a table it does not know', () => {
+    const mods = createCatalog(
+      [],
+      [{ table: 'A', name: 'Mod A', abbr: 'MA', workshopId: '1234567890' }],
+    );
+
+    expect(mods.modOf('A')).toMatchObject({ name: 'Mod A' });
+    expect(mods.modOf('B')).toBeUndefined();
+    expect(createCatalog([]).mods).toEqual([]);
+  });
+
+  it('keeps the first of two items of the Workshop on the same table', () => {
+    const twin = createCatalog(
+      [],
+      [
+        { table: 'A', name: 'Primeiro', abbr: 'PR', workshopId: '1' },
+        { table: 'A', name: 'Segundo', abbr: 'SE', workshopId: '2' },
+      ],
+    );
+
+    expect(twin.mods.map((mod) => mod.name)).toEqual(['Primeiro']);
+  });
+
+  it('has, for each mod written by hand, a table, a name, two letters and only digits as the ID', () => {
+    for (const mod of MOD_TABLES) {
+      expect(mod.table).not.toBe('');
+      expect(mod.name).not.toBe('');
+      expect(mod.abbr).toMatch(/^\S{2}$/);
+      expect(mod.workshopId).toMatch(/^\d{6,12}$/);
+    }
+    expect(new Set(MOD_TABLES.map((mod) => mod.table)).size).toBe(MOD_TABLES.length);
+    expect(new Set(MOD_TABLES.map((mod) => mod.workshopId)).size).toBe(MOD_TABLES.length);
+  });
+
+  it('describes every option of the mods in Portuguese, with a name and one sentence of help', () => {
+    for (const entry of ENTRIES_BY_CATEGORY.mods) {
+      expect(entry.name).not.toBe('');
+      expect(entry.help).not.toBe('');
+      expect(MOD_TABLES.some((mod) => entry.key.startsWith(`${mod.table}.`))).toBe(true);
+    }
   });
 });

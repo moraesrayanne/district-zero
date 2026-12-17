@@ -2,7 +2,7 @@ import { type SandboxSetIntent, type WorldChangesBody } from '@dz/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { AppError } from '../../core/errors/app-error';
 import { readLuaSample } from '../../test-support/lua-samples';
-import { createWorldService } from './index';
+import { createCatalog, createWorldService } from './index';
 import { type WorldChanges, type WorldFiles } from './ports';
 
 const SAMPLE = readLuaSample('sandbox-vars.lua');
@@ -38,6 +38,44 @@ describe('getWorld', () => {
       .flatMap((c) => c.groups.flatMap((g) => g.settings))
       .find((s) => s.key === 'Zombies');
     expect(zombies).toMatchObject({ kind: 'enum', value: 4, default: 4, undescribed: true });
+  });
+
+  it('asks the installed mods for the group of a mod whose section is not in the file yet', async () => {
+    const catalog = createCatalog(
+      [],
+      [{ table: 'NewMod', name: 'Mod novo', abbr: 'MN', workshopId: '4444444444' }],
+    );
+    const service = createWorldService({
+      files: filesWith(SAMPLE),
+      changes: overview,
+      catalog,
+      installedMods: { workshopIds: () => Promise.resolve(['4444444444']) },
+    });
+
+    const { categories } = await service.getWorld();
+
+    const mods = categories.find((category) => category.id === 'mods');
+    expect(mods?.groups.at(-1)).toMatchObject({
+      name: 'Mod novo',
+      workshopId: '4444444444',
+      settings: [],
+    });
+    expect(mods?.groups.at(-1)?.emptyNote).toMatch(/depois que o servidor ligar uma vez/);
+  });
+
+  it('keeps the screen when the list of installed mods fails', async () => {
+    const warn = vi.fn();
+    const service = createWorldService({
+      files: filesWith(SAMPLE),
+      changes: overview,
+      logger: { info: vi.fn(), warn },
+      installedMods: { workshopIds: () => Promise.reject(new Error('disk')) },
+    });
+
+    const { categories } = await service.getWorld();
+
+    expect(categories).toHaveLength(15);
+    expect(warn).toHaveBeenCalledOnce();
   });
 
   it('reads the file on every call and keeps nothing', async () => {

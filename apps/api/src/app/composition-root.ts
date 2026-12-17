@@ -289,7 +289,14 @@ export async function createApp(config: Config) {
       serverIsOff: () => supervisor.state().status === 'off',
     },
   });
-  const world = createWorldService({ files, changes, logger });
+  const world = createWorldService({
+    files,
+    changes,
+    logger,
+    installedMods: {
+      workshopIds: async () => (await mods.listInstalled()).items.map((mod) => mod.workshopId),
+    },
+  });
 
   const gameUpdate = createGameUpdateWatcher({
     source: createGameBuilds(config),
