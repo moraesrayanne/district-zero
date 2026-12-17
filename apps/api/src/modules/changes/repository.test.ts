@@ -326,6 +326,31 @@ describe('markApplying', () => {
   });
 });
 
+describe('updateApplying', () => {
+  it('replaces the keys of a set that is applying and the operation that did it', async () => {
+    const { setId } = await repository.addChange(install(), ANA);
+    await repository.markApplying(setId, [keys[0]!], 9);
+
+    expect(await repository.updateApplying(setId, keys, 10)).toBe(true);
+
+    expect(await repository.getOpenSet()).toMatchObject({
+      status: 'applying',
+      appliedKeys: keys,
+      operationId: 10,
+    });
+  });
+
+  it('does nothing to a set that is pending, closed or missing', async () => {
+    const { setId } = await repository.addChange(install(), ANA);
+    expect(await repository.updateApplying(setId, keys, 10)).toBe(false);
+    expect((await repository.getOpenSet())?.appliedKeys).toBeNull();
+
+    await apply(setId);
+    expect(await repository.updateApplying(setId, [], 10)).toBe(false);
+    expect(await repository.updateApplying(999, keys, 10)).toBe(false);
+  });
+});
+
 describe('reopen', () => {
   it('takes an applying set back to pending, without the keys and the operation', async () => {
     const { setId } = await repository.addChange(install(), ANA);
@@ -340,6 +365,19 @@ describe('reopen', () => {
       operationId: null,
     });
     expect(await repository.markApplying(setId, keys, 10)).toBe(true);
+  });
+
+  it('keeps the keys it is told to keep, so the next attempt finds the value of before', async () => {
+    const { setId } = await repository.addChange(install(), ANA);
+    await repository.markApplying(setId, keys, 9);
+
+    expect(await repository.reopen(setId, [keys[0]!])).toBe(true);
+
+    expect(await repository.getOpenSet()).toMatchObject({
+      status: 'pending',
+      appliedKeys: [keys[0]],
+      operationId: null,
+    });
   });
 
   it('does nothing to a set that is pending or closed', async () => {

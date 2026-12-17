@@ -7,13 +7,16 @@ import {
   type ChangeWarning,
   type ModInstallIntent,
   type PendingChange,
+  type AppliedKey as StoredKey,
   type PendingSetting,
+  type SandboxSetIntent,
   type ServerIniAppliedKey,
   type SubmitResult,
   type UndoPreviewResponse,
 } from '@dz/shared';
 import { AppError } from '../../core/errors/app-error';
 import { IniError, readModLines, replaceModLines, type ModLines } from '../../core/ini';
+import { LuaError, readSandboxVars, replaceSandboxValues, type LuaEntry } from '../../core/lua';
 import { applyIntents, ModOrderError, type ModIntent } from '../../core/mod-order';
 import { type Logger } from '../../platform/logger';
 import { type ActivityService } from '../activity';
@@ -25,9 +28,17 @@ import {
 } from '../server';
 import { type EventBus } from '../../platform/events';
 import { type AppliedSet, type ChangeRecord, type ChangesRepository } from './repository';
-import { type FileCopy, type ServerCycle, type ServerFiles, type UserNames } from './ports';
+import {
+  type ConfigFileContent,
+  type ConfigFileName,
+  type SandboxValidator,
+  type ServerCycle,
+  type ServerFiles,
+  type UserNames,
+} from './ports';
 
 const FILE = 'serverIni';
+const SANDBOX_FILE = 'sandboxVars';
 // What goes into the Atividade is a summary: the list of a big set does not fit its 4 KB.
 const DETAILS_LIST_MAX = 25;
 // A discard lists the changes with their titles: fewer and shorter, to stay under the 4 KB.
@@ -117,14 +128,26 @@ export interface ChangesServiceDeps {
   activity: Pick<ActivityService, 'record'>;
   events: Pick<EventBus, 'publish'>;
   logger: Pick<Logger, 'info' | 'warn' | 'error'>;
+  // The world module's check of the values, run again against the file of the moment of writing.
+  validateSandbox: SandboxValidator;
 }
 
 type AppliedKey = ServerIniAppliedKey;
 
-// The options of the world are written by their own task (E12-15); until then this service only
-// plans and writes what changes the district.ini.
 function modIntentsOf(changes: readonly ChangeRecord[]): ModChangeIntent[] {
   return changes.flatMap(({ intent }) => (intent.type === 'sandbox.set' ? [] : [intent]));
+}
+
+const modChangesOf = (changes: readonly ChangeRecord[]) =>
+  changes.filter(({ intent }) => intent.type !== 'sandbox.set');
+
+// The `sandbox.set` of the group, the newest one of each key (the oldest first in the list).
+function sandboxIntentsOf(changes: readonly ChangeRecord[]): SandboxSetIntent[] {
+  const newest = new Map<string, SandboxSetIntent>();
+  for (const { intent } of changes) {
+    if (intent.type === 'sandbox.set') newest.set(intent.key, intent);
+  }
+  return [...newest.values()];
 }
 
 // What the Atividade keeps to say what a change was about.
@@ -178,6 +201,24 @@ function fileProblem(error: unknown): unknown {
       );
     }
     return new AppError('SERVER_INI_INVALID', 'The file of the server cannot be changed safely', {
+      details: { reason: error.code, ...error.details },
+    });
+  }
+  if (error instanceof LuaError) {
+    const refused = ['LUA_INVALID_VALUE', 'LUA_TYPE_MISMATCH', 'LUA_KEY_MISSING'];
+    if (refused.includes(error.code)) {
+      return new AppError(
+        'PENDING_CHANGES_INVALID',
+        'A pending change has a value the file refuses',
+        {
+          details: {
+            reason: error.code,
+            keys: error.details.key === undefined ? [] : [error.details.key],
+          },
+        },
+      );
+    }
+    return new AppError('SANDBOX_VARS_INVALID', 'The world options file cannot be changed safely', {
       details: { reason: error.code, ...error.details },
     });
   }
@@ -256,21 +297,114 @@ type Placed =
   | { kind: 'added'; changeId: number; warnings: ChangeWarning[] }
   | { kind: 'cancelled'; changeId: number };
 
-interface Plan {
-  keys: AppliedKey[];
+// What one file gets from the pending changes. Pure: the same file and the same changes give the
+// same plan.
+interface FilePlan {
+  name: ConfigFileName;
+  read: ConfigFileContent;
+  // The file after the changes; the same as `read.text` when nothing changes.
   text: string;
+  keys: StoredKey[];
   warnings: ChangeWarning[];
+  // The keys whose value in the file was not the one the person saw (edited outside the panel).
+  outsideEdits: string[];
+  // Whether the file already has the value that a saved key says was written.
+  holds(key: StoredKey): boolean;
 }
 
-// Pure: the same file and the same changes give the same plan.
-function plan(text: string, pending: readonly ChangeRecord[]): Plan {
+function planIni(read: ConfigFileContent, pending: readonly ChangeRecord[]): FilePlan {
   try {
-    const current = readModLines(text);
+    const current = readModLines(read.text);
     const { lines, warnings } = applyIntents(current, modIntentsOf(pending).map(toModIntent));
-    return { keys: changedKeys(current, lines), text: replaceModLines(text, lines), warnings };
+    return {
+      name: FILE,
+      read,
+      text: replaceModLines(read.text, lines),
+      keys: changedKeys(current, lines),
+      warnings,
+      outsideEdits: [],
+      holds: (key) => key.file === FILE && join(current[LIST_OF_KEY[key.key]]) === key.applied,
+    };
   } catch (error) {
     throw fileProblem(error);
   }
+}
+
+const NUMBER_LITERAL = /^-?\d+(?:\.\d+)?$/;
+
+// `1` and `1.0` are the same value; the game writes the file again in its own way.
+function sameLiteral(found: string | undefined, expected: string): boolean {
+  if (found === undefined) return false;
+  if (found === expected) return true;
+  return (
+    NUMBER_LITERAL.test(found) &&
+    NUMBER_LITERAL.test(expected) &&
+    Number(found) === Number(expected)
+  );
+}
+
+function planSandbox(
+  read: ConfigFileContent,
+  wanted: readonly SandboxSetIntent[],
+  validate: SandboxValidator,
+): FilePlan {
+  let entries: LuaEntry[];
+  try {
+    entries = readSandboxVars(read.text);
+  } catch (error) {
+    throw fileProblem(error);
+  }
+
+  const requested = wanted.map(({ key, value }) => ({ key, value }));
+  const problems = validate(requested, entries);
+  if (problems.length > 0) {
+    throw new AppError(
+      'PENDING_CHANGES_INVALID',
+      'A pending change does not fit the file as it is',
+      {
+        details: { problems },
+      },
+    );
+  }
+
+  let replaced: ReturnType<typeof replaceSandboxValues>;
+  try {
+    replaced = replaceSandboxValues(
+      read.text,
+      requested.map(({ key, value }) => ({ path: key, value })),
+    );
+  } catch (error) {
+    throw fileProblem(error);
+  }
+
+  const byKey = new Map(entries.map((entry) => [entry.path, entry]));
+  return {
+    name: SANDBOX_FILE,
+    read,
+    text: replaced.text,
+    keys: replaced.applied.flatMap(({ path, previous, applied }) =>
+      previous === applied ? [] : [{ file: SANDBOX_FILE, key: path, previous, applied } as const],
+    ),
+    warnings: [],
+    // A value that is already the new one was applied by an attempt that was interrupted.
+    outsideEdits: wanted.flatMap(({ key, value, expectedPrevious }) => {
+      const found = byKey.get(key)?.value;
+      return found !== expectedPrevious && found !== value ? [key] : [];
+    }),
+    holds: (key) =>
+      key.file === SANDBOX_FILE && sameLiteral(byKey.get(key.key)?.literal, key.applied),
+  };
+}
+
+// The keys that were written already keep their oldest `previous`, so an undo still gives back the
+// value of before the first attempt; the new plan only moves `applied`.
+function mergeKeys(written: readonly StoredKey[], planned: readonly StoredKey[]): StoredKey[] {
+  const merged = new Map<string, StoredKey>(written.map((key) => [`${key.file}:${key.key}`, key]));
+  for (const key of planned) {
+    const id = `${key.file}:${key.key}`;
+    merged.set(id, { ...key, previous: merged.get(id)?.previous ?? key.previous });
+  }
+  return [...merged.values()];
 }
 
 export function createChangesService({
@@ -284,6 +418,7 @@ export function createChangesService({
   activity,
   events,
   logger,
+  validateSandbox,
 }: ChangesServiceDeps): ChangesService {
   // One decision at a time: two requests never both see "no one has this target" and add it.
   let tail: Promise<unknown> = Promise.resolve();
@@ -355,36 +490,103 @@ export function createChangesService({
     }
   }
 
-  type Attempt = { done: Plan & { wrote: boolean; copyCreatedAt?: Date } } | { fileChanged: true };
+  interface Applied {
+    keys: StoredKey[];
+    warnings: ChangeWarning[];
+    wrote: boolean;
+    copyCreatedAt?: Date;
+    outsideEdits: string[];
+  }
+  type Attempt = { done: Applied } | { fileChanged: true };
 
+  // The files the pending changes are about, planned from what they have now.
+  async function planFiles(pending: readonly ChangeRecord[]): Promise<FilePlan[]> {
+    const plans: FilePlan[] = [];
+    if (modIntentsOf(pending).length > 0) {
+      plans.push(planIni(await files.readConfigFile(FILE), pending));
+    }
+    const wanted = sandboxIntentsOf(pending);
+    if (wanted.length > 0) {
+      plans.push(planSandbox(await files.readConfigFile(SANDBOX_FILE), wanted, validateSandbox));
+    }
+    return plans;
+  }
+
+  // Every plan is made before any file is written, so a change that does not fit one file stops
+  // the whole group with nothing written. The files go one at a time, the district.ini first: if
+  // the second one fails the first stays written and the group stays `applying` with its keys, so
+  // the next attempt (or the resume) finishes it and an undo still has the value of before.
   async function attemptApply(
     context: OperationContext,
     pending: readonly ChangeRecord[],
   ): Promise<Attempt> {
-    const file = await files.readConfigFile(FILE);
-    const result = plan(file.text, pending);
+    const plans = await planFiles(pending);
     // All the pending changes are in the one open set.
     const setId = (pending[0] as ChangeRecord).changeSetId;
+    const open = await repository.getOpenSet();
+
+    // What an earlier attempt wrote is still in the files: those keys keep their `previous`.
+    const written = (open?.appliedKeys ?? []).filter((key) =>
+      plans.some((plan) => plan.name === key.file && plan.holds(key)),
+    );
+    const keys = mergeKeys(
+      written,
+      plans.flatMap((plan) => plan.keys),
+    );
 
     // Marked before the write: a restart of the API in between finds the set `applying`, with the
-    // keys, and compares them with the file.
-    if (!(await repository.markApplying(setId, result.keys, context.operationId))) {
+    // keys, and compares them with the files.
+    const saved =
+      open?.status === 'applying'
+        ? await repository.updateApplying(setId, keys, context.operationId)
+        : await repository.markApplying(setId, keys, context.operationId);
+    if (!saved) {
       throw new AppError('CONFLICT', 'The pending changes were taken by another application');
     }
-    if (result.keys.length === 0) return { done: { ...result, wrote: false } };
 
-    let copy: FileCopy;
-    try {
-      copy = await files.replaceConfigFile(FILE, {
-        expectedSha256: file.sha256,
-        text: result.text,
-      });
-    } catch (error) {
-      await reopen(setId);
-      if (error instanceof AppError && error.code === 'FILE_CHANGED') return { fileChanged: true };
-      throw error;
+    const warnings = plans.flatMap((plan) => plan.warnings);
+    const outsideEdits = plans.flatMap((plan) => plan.outsideEdits);
+    const toWrite = plans.filter((plan) => plan.text !== plan.read.text);
+    if (toWrite.length === 0) return { done: { keys, warnings, outsideEdits, wrote: false } };
+
+    let copyCreatedAt: Date | undefined;
+    for (const plan of toWrite) {
+      try {
+        const copy = await files.replaceConfigFile(plan.name, {
+          expectedSha256: plan.read.sha256,
+          text: plan.text,
+        });
+        copyCreatedAt ??= copy.createdAt;
+      } catch (error) {
+        // Back to pending only when nothing was written, in this attempt or in an earlier one.
+        if (copyCreatedAt === undefined && written.length === 0) await reopen(setId);
+        if (error instanceof AppError && error.code === 'FILE_CHANGED')
+          return { fileChanged: true };
+        throw error;
+      }
     }
-    return { done: { ...result, wrote: true, copyCreatedAt: copy.createdAt } };
+    return {
+      done: {
+        keys,
+        warnings,
+        outsideEdits,
+        wrote: true,
+        ...(copyCreatedAt ? { copyCreatedAt } : {}),
+      },
+    };
+  }
+
+  // What the Atividade keeps of the options of the world: few items and short texts, to stay under
+  // its 4 KB. The names and the values are the ones the person saw, kept in the intent.
+  function settingsOf(pending: readonly ChangeRecord[]) {
+    return sandboxIntentsOf(pending)
+      .slice(0, DISCARD_LIST_MAX)
+      .map((intent) => ({
+        key: intent.key.slice(0, DISCARD_TITLE_MAX * 2),
+        name: intent.name.slice(0, DISCARD_TITLE_MAX),
+        before: intent.previousText.slice(0, DISCARD_TITLE_MAX),
+        after: intent.valueText.slice(0, DISCARD_TITLE_MAX),
+      }));
   }
 
   async function applyPending(
@@ -401,14 +603,14 @@ export function createChangesService({
       return { warnings: [] };
     }
 
-    // The game or a person may have changed the file between the read and the write: once more
+    // The game or a person may have changed a file between the read and the write: once more
     // from the new content, as the pending changes are intents and not text.
     let attempt = await attemptApply(context, pending);
     if ('fileChanged' in attempt) attempt = await attemptApply(context, pending);
     if ('fileChanged' in attempt) {
       throw new AppError('FILE_CHANGED', 'The file changed again while it was being written');
     }
-    const { wrote, keys, warnings, copyCreatedAt } = attempt.done;
+    const { wrote, keys, warnings, copyCreatedAt, outsideEdits } = attempt.done;
 
     const setId = (pending[0] as ChangeRecord).changeSetId;
     if (!(await repository.markApplied(setId, context.operationId))) {
@@ -418,22 +620,35 @@ export function createChangesService({
     if (snapshot && !wrote) await files.snapshot(FILE, 'restart');
 
     logger.info({ operationId: context.operationId, changes: pending.length, wrote }, 'applied');
+    const actor = context.requestedBy.kind === 'user' ? context.requestedBy.id : 'system';
+    const settings = settingsOf(pending);
     await record({
-      actor: context.requestedBy.kind === 'user' ? context.requestedBy.id : 'system',
+      actor,
       action: 'changes.applied',
       details: {
         operationId: context.operationId,
         changes: pending.length,
-        keys: keys.map((key) => key.key),
-        mods: pending
+        keys: keys.filter((key) => key.file === FILE).map((key) => key.key),
+        mods: modChangesOf(pending)
           .slice(0, DETAILS_LIST_MAX)
           .map((change) => ({ ...aboutOf(change.intent), type: change.intent.type })),
+        ...(settings.length === 0 ? {} : { settings }),
         authors: [...new Set(pending.map((change) => change.authorUserId))].slice(
           0,
           DETAILS_LIST_MAX,
         ),
       },
     });
+    if (outsideEdits.length > 0) {
+      await record({
+        actor,
+        action: 'changes.outside_edit',
+        details: {
+          operationId: context.operationId,
+          keys: outsideEdits.slice(0, DETAILS_LIST_MAX),
+        },
+      });
+    }
     await publishCount();
     return { warnings, ...(copyCreatedAt ? { copyCreatedAt } : {}) };
   }
@@ -793,15 +1008,21 @@ export function createChangesService({
       const open = await repository.getOpenSet();
       if (open?.status !== 'applying') return;
 
-      let done = false;
+      // Per file: has it the values that the interrupted application was going to write?
+      const saved = open.appliedKeys ?? [];
+      let written: StoredKey[] = [];
       try {
-        const current = readModLines((await files.readConfigFile(FILE)).text);
-        done = (open.appliedKeys ?? []).every(
-          (entry) => entry.file !== FILE || join(current[LIST_OF_KEY[entry.key]]) === entry.applied,
-        );
+        for (const name of new Set(saved.map((key) => key.file))) {
+          const content = await files.readConfigFile(name);
+          const plan =
+            name === FILE ? planIni(content, []) : planSandbox(content, [], validateSandbox);
+          written = written.concat(saved.filter((key) => key.file === name && plan.holds(key)));
+        }
       } catch (error) {
-        logger.warn({ err: error }, 'could not compare the file with the interrupted application');
+        written = [];
+        logger.warn({ err: error }, 'could not compare the files with the interrupted application');
       }
+      const done = written.length === saved.length;
 
       if (
         done &&
@@ -815,8 +1036,14 @@ export function createChangesService({
           details: { operationId: open.operationId, resumed: true },
         });
       } else {
+        // What was written stays saved, so the next attempt keeps the value of before.
         logger.info({ setId: open.id }, 'the interrupted application was not written: pending');
-        await reopen(open.id);
+        await repository.reopen(open.id, written).catch((error: unknown) => {
+          logger.error(
+            { err: error, setId: open.id },
+            'could not take the change set back to pending',
+          );
+        });
       }
       await publishCount();
     },

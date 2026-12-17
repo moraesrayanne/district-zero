@@ -15,6 +15,7 @@ import {
   type ChangesService,
 } from '../modules/changes';
 import { type ServerFiles } from '../modules/changes/ports';
+import { validateChanges } from '../modules/world';
 import {
   createActivity,
   createActivityRoutes,
@@ -228,6 +229,7 @@ export async function createApp(config: Config) {
     activity,
     events,
     logger,
+    validateSandbox: validateChanges,
   });
   const executor = createExecutor({
     controller: controller.port,

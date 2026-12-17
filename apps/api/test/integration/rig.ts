@@ -46,6 +46,7 @@ import {
   type ChangesService,
 } from '../../src/modules/changes';
 import { type ServerFiles } from '../../src/modules/changes/ports';
+import { validateChanges } from '../../src/modules/world';
 import {
   createModLoadChecks,
   createModLoadRepository,
@@ -315,6 +316,7 @@ export async function createRig(options: RigOptions = {}) {
     activity,
     events,
     logger: captured.logger,
+    validateSandbox: validateChanges,
   });
   const executor: Executor = createExecutor({
     controller,
