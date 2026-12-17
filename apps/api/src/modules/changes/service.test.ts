@@ -1217,6 +1217,358 @@ describe('pending changes of two people', () => {
   });
 });
 
+// A file with twenty integer options, Opt01 to Opt20, from 0 to 100, all at 1.
+const optionKeys = Array.from(
+  { length: 20 },
+  (_, index) => `Opt${String(index + 1).padStart(2, '0')}`,
+);
+const TWENTY = `SandboxVars = {\n${optionKeys
+  .map((key) => `    -- Min: 0 Max: 100 Default: 1\n    ${key} = 1,\n`)
+  .join('')}}\n`;
+const settingsTo = (value: number) => optionKeys.map((key) => sandbox(key, value, 1));
+
+describe('submitMany with the server on', () => {
+  it('keeps twenty options as pending in one set, with one event and one line of the Atividade', async () => {
+    const rig = createRig();
+    await rig.bootToOn();
+    const before = rig.published.length;
+
+    const result = await rig.changes.submitMany(settingsTo(5), ANA);
+
+    expect(result).toEqual({
+      result: 'pending',
+      changeIds: Array.from({ length: 20 }, (_, index) => index + 1),
+      warnings: [],
+    });
+    const pending = await rig.repository.listPending();
+    expect(pending).toHaveLength(20);
+    expect(new Set(pending.map((change) => change.changeSetId)).size).toBe(1);
+    expect(rig.published.length - before).toBe(1);
+    expect(rig.published.at(-1)).toEqual({ type: 'changes', data: { pendingCount: 20 } });
+
+    const [entry, ...rest] = activityOf(rig, 'changes.created');
+    expect(rest).toEqual([]);
+    expect(entry).toMatchObject({ actor: 1, details: { type: 'sandbox.set', count: 20 } });
+    expect((entry?.details?.settings as unknown[])[0]).toEqual({
+      key: 'Opt01',
+      name: 'Opção Opt01',
+      before: '1',
+      after: '5',
+    });
+    expect(entry?.details?.settings).toHaveLength(15);
+    expect(writes(rig)).toEqual([]);
+  });
+
+  it('warns that the other person has pending changes', async () => {
+    const rig = createRig();
+    await rig.bootToOn();
+    await rig.repository.addChange(sandbox('Other', 2, 1), BIA.id);
+
+    const result = await rig.changes.submitMany(settingsTo(5).slice(0, 2), ANA);
+
+    expect(result.warnings).toEqual([{ code: 'OTHER_USER_PENDING', authors: [BIA_AUTHOR] }]);
+  });
+
+  it('refuses all of it when two of the twenty are with the other person, and creates nothing', async () => {
+    const rig = createRig();
+    await rig.bootToOn();
+    await rig.repository.addChange(sandbox('Opt03', 9, 1), BIA.id);
+    await rig.repository.addChange(sandbox('Opt07', 'abc', 1), BIA.id);
+
+    const error = await failure(rig.changes.submitMany(settingsTo(5), ANA));
+
+    expect(error.code).toBe('CHANGE_CONFLICT');
+    expect(error.details).toEqual({
+      conflicts: [
+        { key: 'Opt03', author: BIA_AUTHOR, changeId: 1, value: 9 },
+        { key: 'Opt07', author: BIA_AUTHOR, changeId: 2, value: 'abc' },
+      ],
+    });
+    expect(await rig.repository.listPending()).toHaveLength(2);
+    expect(activityOf(rig, 'changes.created')).toEqual([]);
+  });
+
+  it('takes the place of both with replace, and records each replaced one with its author', async () => {
+    const rig = createRig();
+    await rig.bootToOn();
+    await rig.repository.addChange(sandbox('Opt03', 9, 1), BIA.id);
+    await rig.repository.addChange(sandbox('Opt07', 8, 1), BIA.id);
+
+    const result = await rig.changes.submitMany(settingsTo(5), ANA, undefined, {
+      replace: ['sandbox:Opt03', 'sandbox:Opt07'],
+    });
+
+    expect(result.result).toBe('pending');
+    expect(result.warnings).toEqual([]);
+    expect(await rig.repository.getChange(1)).toMatchObject({
+      status: 'discarded',
+      resolvedByUserId: 1,
+    });
+    expect((await rig.repository.listPending()).filter((c) => c.authorUserId === BIA.id)).toEqual(
+      [],
+    );
+    const replaced = activityOf(rig, 'changes.replaced');
+    expect(replaced.map((entry) => entry.details)).toEqual([
+      {
+        replaced: expect.objectContaining({ key: 'Opt03', authorId: 2 }) as unknown,
+        replacedBy: expect.objectContaining({ key: 'Opt03', authorId: 1 }) as unknown,
+      },
+      {
+        replaced: expect.objectContaining({ key: 'Opt07', authorId: 2 }) as unknown,
+        replacedBy: expect.objectContaining({ key: 'Opt07', authorId: 1 }) as unknown,
+      },
+    ]);
+  });
+
+  it('refuses the key that is not in replace, even when another one is', async () => {
+    const rig = createRig();
+    await rig.bootToOn();
+    await rig.repository.addChange(sandbox('Opt03', 9, 1), BIA.id);
+    await rig.repository.addChange(sandbox('Opt07', 8, 1), BIA.id);
+
+    const error = await failure(
+      rig.changes.submitMany(settingsTo(5), ANA, undefined, { replace: ['sandbox:Opt03'] }),
+    );
+
+    expect(error.details).toEqual({
+      conflicts: [expect.objectContaining({ key: 'Opt07', changeId: 2 })],
+    });
+    expect(await rig.repository.listPending()).toHaveLength(2);
+  });
+
+  it('replaces the pending change of the same person without a line in the Atividade', async () => {
+    const rig = createRig();
+    await rig.bootToOn();
+    await rig.repository.addChange(sandbox('Opt03', 9, 1), ANA.id);
+
+    await rig.changes.submitMany([sandbox('Opt03', 5, 1)], ANA);
+
+    expect(await rig.repository.getChange(1)).toMatchObject({ status: 'discarded', replacedBy: 2 });
+    expect((await rig.repository.listPending()).map((change) => change.id)).toEqual([2]);
+    expect(activityOf(rig, 'changes.replaced')).toEqual([]);
+  });
+
+  it('lets only one of two people who ask for the same key at the same time', async () => {
+    const rig = createRig();
+    await rig.bootToOn();
+
+    const results = await Promise.allSettled([
+      rig.changes.submitMany(settingsTo(5), ANA),
+      rig.changes.submitMany(settingsTo(6).slice(0, 3), BIA),
+    ]);
+
+    expect(results.map((result) => result.status)).toEqual(['fulfilled', 'rejected']);
+    const [, second] = results;
+    expect((second as PromiseRejectedResult).reason).toMatchObject({ code: 'CHANGE_CONFLICT' });
+    expect(await rig.repository.listPending()).toHaveLength(20);
+  });
+
+  it.each([
+    ['no change', [] as SandboxSetIntent[]],
+    ['the same key twice', [sandbox('Opt01', 5, 1), sandbox('Opt01', 6, 1)]],
+    ['a change that is not valid', [{ ...sandbox('Opt01', 5, 1), name: '' }]],
+    ['more than 400 changes', Array.from({ length: 401 }, (_, i) => sandbox(`K${i}`, 1, 1))],
+  ])('refuses a request with %s', async (_name, intents) => {
+    const rig = createRig();
+    await rig.bootToOn();
+
+    const error = await failure(rig.changes.submitMany(intents, ANA));
+
+    expect(error.code).toBe('VALIDATION_ERROR');
+    expect(await rig.repository.getOpenSet()).toBeNull();
+  });
+
+  it('is only for a person', async () => {
+    const rig = createRig();
+    await rig.bootToOn();
+
+    const error = await failure(
+      rig.changes.submitMany([sandbox('Opt01', 5, 1)], { kind: 'system' }),
+    );
+
+    expect(error.code).toBe('FORBIDDEN');
+  });
+
+  it('does not take the pending changes of a set that is being applied', async () => {
+    const rig = createRig();
+    await rig.bootToOn();
+    const { setId } = await rig.repository.addChange(sandbox('Opt03', 9, 1), BIA.id);
+    await rig.repository.markApplying(setId, [], 5);
+
+    const error = await failure(rig.changes.submitMany([sandbox('Opt01', 5, 1)], ANA));
+
+    expect(error.code).toBe('CONFLICT');
+  });
+});
+
+describe('submitMany with the server off', () => {
+  it('writes twenty options in one operation and one copy, and applies all of them', async () => {
+    const rig = createRig();
+    rig.writeSandbox(TWENTY);
+    await rig.start();
+
+    const result = await rig.changes.submitMany(settingsTo(5), ANA, '203.0.113.9');
+
+    expect(result).toEqual({
+      result: 'applied',
+      changeIds: Array.from({ length: 20 }, (_, index) => index + 1),
+      warnings: [],
+      copyCreatedAt: expect.any(String) as string,
+    });
+    expect(rig.sandboxText()).toBe(TWENTY.replaceAll('= 1,', '= 5,'));
+    expect(rig.written).toEqual(['sandboxVars']);
+    expect(rig.sandboxCopies()).toBe(1);
+    expect(await rig.repository.listPending()).toEqual([]);
+    expect(await rig.repository.getOpenSet()).toBeNull();
+
+    const [applied, ...rest] = activityOf(rig, 'changes.applied');
+    expect(rest).toEqual([]);
+    expect(applied?.details).toMatchObject({ operationId: 1, changes: 20 });
+    expect(activityOf(rig, 'changes.created')).toHaveLength(1);
+  });
+
+  it('refuses a conflict before it takes the slot: no operation, nothing written', async () => {
+    const rig = createRig();
+    rig.writeSandbox(TWENTY);
+    await rig.start();
+    await rig.repository.addChange(sandbox('Opt03', 9, 1), BIA.id);
+    await rig.repository.addChange(sandbox('Opt07', 8, 1), BIA.id);
+
+    const error = await failure(rig.changes.submitMany(settingsTo(5), ANA));
+
+    expect(error.code).toBe('CHANGE_CONFLICT');
+    expect(error.details).toMatchObject({ conflicts: [{ key: 'Opt03' }, { key: 'Opt07' }] });
+    expect(rig.executor.currentOperation()).toBeNull();
+    expect(rig.written).toEqual([]);
+    expect(await rig.repository.listPending()).toHaveLength(2);
+    expect(activityOf(rig, 'changes.applied')).toEqual([]);
+  });
+
+  it('writes what takes the place of the other person, with replace', async () => {
+    const rig = createRig();
+    rig.writeSandbox(TWENTY);
+    await rig.start();
+    await rig.repository.addChange(sandbox('Opt03', 9, 1), BIA.id);
+
+    const result = await rig.changes.submitMany(settingsTo(5).slice(0, 5), ANA, undefined, {
+      replace: ['sandbox:Opt03'],
+    });
+
+    expect(result.result).toBe('applied');
+    expect(rig.sandboxText()).toContain('Opt03 = 5,');
+    expect(activityOf(rig, 'changes.replaced')).toHaveLength(1);
+    expect(await rig.repository.listPending()).toEqual([]);
+  });
+
+  it('applies without writing when the value is the one of the file, over a pending of the same person', async () => {
+    const rig = createRig();
+    await rig.start();
+    await rig.repository.addChange(sandbox('Zombies', 2, 4), ANA.id);
+
+    const result = await rig.changes.submitMany([sandbox('Zombies', 4, 4)], ANA);
+
+    expect(result.result).toBe('applied');
+    expect(rig.written).toEqual([]);
+    expect(rig.sandboxCopies()).toBe(0);
+    expect(await rig.repository.getOpenSet()).toBeNull();
+  });
+
+  it('saves nothing when a value is refused by the file: the changes are discarded', async () => {
+    const rig = createRig();
+    rig.writeSandbox(TWENTY);
+    await rig.start();
+
+    const error = await failure(
+      rig.changes.submitMany([sandbox('Opt01', 5, 1), sandbox('Opt02', 101, 1)], ANA),
+    );
+
+    expect(error.code).toBe('PENDING_CHANGES_INVALID');
+    expect(rig.written).toEqual([]);
+    expect(await rig.repository.listPending()).toEqual([]);
+    expect(rig.published.at(-1)).toEqual({ type: 'changes', data: { pendingCount: 0 } });
+  });
+
+  it('writes nothing when the supervisor says off but the container is running', async () => {
+    const rig = createRig();
+    await rig.start();
+    await rig.simulator.start();
+
+    const error = await failure(rig.changes.submitMany([sandbox('Zombies', 2, 4)], ANA));
+
+    expect(error.code).toBe('SERVER_NOT_STOPPED');
+    expect(rig.written).toEqual([]);
+    expect(await rig.repository.listPending()).toEqual([]);
+    expect(await rig.repository.getOpenSet()).toBeNull();
+  });
+});
+
+describe('discarding the changes of the Mundo', () => {
+  async function pendingOptions(rig: Rig) {
+    await rig.bootToOn();
+    await rig.changes.submitMany(
+      [sandbox('Zombies', 2, 4), sandbox('ZombieConfig.PopulationMultiplier', 1.6, 0.65)],
+      BIA,
+    );
+  }
+
+  it('discards one, and the Atividade says the name of the option and the author', async () => {
+    const rig = createRig();
+    await pendingOptions(rig);
+
+    await rig.changes.discard(1, ANA);
+
+    expect((await rig.repository.listPending()).map((change) => change.id)).toEqual([2]);
+    expect(activityOf(rig, 'changes.discarded')).toEqual([
+      {
+        actor: 1,
+        action: 'changes.discarded',
+        details: {
+          count: 1,
+          changes: [
+            {
+              id: 1,
+              key: 'Zombies',
+              type: 'sandbox.set',
+              title: 'Opção Zombies',
+              authorId: 2,
+            },
+          ],
+        },
+      },
+    ]);
+  });
+
+  it('discards the derived change alone', async () => {
+    const rig = createRig();
+    await pendingOptions(rig);
+
+    await rig.changes.discard(2, ANA);
+
+    expect((await rig.repository.listPending()).map((change) => change.id)).toEqual([1]);
+  });
+
+  it('discards all, in one line', async () => {
+    const rig = createRig();
+    await pendingOptions(rig);
+
+    expect(await rig.changes.discardAll(ANA)).toBe(2);
+
+    expect(await rig.repository.getOpenSet()).toBeNull();
+    expect(activityOf(rig, 'changes.discarded')).toHaveLength(1);
+  });
+
+  it('does not discard while the set is being applied', async () => {
+    const rig = createRig();
+    await pendingOptions(rig);
+    const open = await rig.repository.getOpenSet();
+    await rig.repository.markApplying(open?.id ?? 0, [], 5);
+
+    expect((await failure(rig.changes.discard(1, ANA))).code).toBe('CHANGE_NOT_PENDING');
+    expect((await failure(rig.changes.discardAll(ANA))).code).toBe('CHANGE_NOT_PENDING');
+    expect(await rig.repository.listPending()).toHaveLength(2);
+  });
+});
+
 describe('installsOf', () => {
   it('gives the last install intent of each item, waiting or applied', async () => {
     const rig = createRig();

@@ -61,6 +61,13 @@ export interface ChangesRepository {
     authorUserId: number,
     replaces?: readonly number[],
   ): Promise<{ changeId: number; setId: number; replaced: number[] }>;
+  // Several changes of one request, all or none, in one transaction and one set (created if there
+  // is none). Each entry takes the place of its own `replaces`; `replaced` tells which of them were
+  // still pending to be.
+  addChanges(
+    entries: readonly { intent: ChangeIntent; replaces?: readonly number[] }[],
+    authorUserId: number,
+  ): Promise<{ setId: number; added: { changeId: number; replaced: number[] }[] }>;
   // Any change, of any state: null when there is none with this id.
   getChange(changeId: number): Promise<ChangeRecord | null>;
   // The changes of the open set that wait to be applied, oldest first.
@@ -142,47 +149,34 @@ export function createChangesRepository(
     });
   }
 
-  return {
-    async getOpenSet() {
-      const [row] = await db
-        .select()
-        .from(changeSets)
-        .where(inArray(changeSets.status, openStatuses))
-        .limit(1);
-      if (!row) return null;
-      return {
-        id: row.id,
-        status: row.status as OpenSet['status'],
-        createdAt: row.createdAt,
-        appliedKeys: row.appliedKeys,
-        operationId: row.operationId,
-      };
-    },
+  function addChanges(
+    entries: Parameters<ChangesRepository['addChanges']>[0],
+    authorUserId: number,
+  ): ReturnType<ChangesRepository['addChanges']> {
+    return attempt(() =>
+      db.transaction((tx) => {
+        const intents = entries.map((entry) => ChangeIntent.parse(entry.intent));
+        const now = clock.now();
+        const open = tx
+          .select({ id: changeSets.id, status: changeSets.status })
+          .from(changeSets)
+          .where(inArray(changeSets.status, openStatuses))
+          .limit(1)
+          .all()[0];
+        if (open && open.status !== 'pending') {
+          throw new AppError('CONFLICT', 'The pending changes are being applied');
+        }
 
-    addChange(input, authorUserId, replaces = []) {
-      return attempt(() =>
-        db.transaction((tx) => {
-          const intent = ChangeIntent.parse(input);
-          const now = clock.now();
-          const open = tx
-            .select({ id: changeSets.id, status: changeSets.status })
-            .from(changeSets)
-            .where(inArray(changeSets.status, openStatuses))
-            .limit(1)
-            .all()[0];
-          if (open && open.status !== 'pending') {
-            throw new AppError('CONFLICT', 'The pending changes are being applied');
-          }
+        const setId =
+          open?.id ??
+          tx
+            .insert(changeSets)
+            .values({ status: 'pending', kind: 'normal', createdAt: now })
+            .returning({ id: changeSets.id })
+            .all()[0]?.id;
+        if (setId === undefined) throw new Error('the change set was not saved');
 
-          const setId =
-            open?.id ??
-            tx
-              .insert(changeSets)
-              .values({ status: 'pending', kind: 'normal', createdAt: now })
-              .returning({ id: changeSets.id })
-              .all()[0]?.id;
-          if (setId === undefined) throw new Error('the change set was not saved');
-
+        const added = intents.map((intent, index) => {
           const row = tx
             .insert(changes)
             .values({
@@ -198,6 +192,7 @@ export function createChangesRepository(
             .all()[0];
           if (!row) throw new Error('the change was not saved');
 
+          const replaces = entries[index]?.replaces ?? [];
           const replaced =
             replaces.length === 0
               ? []
@@ -219,10 +214,40 @@ export function createChangesRepository(
                   .returning({ id: changes.id })
                   .all()
                   .map((discarded) => discarded.id);
-          return { changeId: row.id, setId, replaced };
-        }),
+          return { changeId: row.id, replaced };
+        });
+        return { setId, added };
+      }),
+    );
+  }
+
+  return {
+    async getOpenSet() {
+      const [row] = await db
+        .select()
+        .from(changeSets)
+        .where(inArray(changeSets.status, openStatuses))
+        .limit(1);
+      if (!row) return null;
+      return {
+        id: row.id,
+        status: row.status as OpenSet['status'],
+        createdAt: row.createdAt,
+        appliedKeys: row.appliedKeys,
+        operationId: row.operationId,
+      };
+    },
+
+    addChange(input, authorUserId, replaces = []) {
+      return addChanges([{ intent: input, replaces }], authorUserId).then(
+        ({ setId, added: [first] }) => {
+          if (!first) throw new Error('the change was not saved');
+          return { ...first, setId };
+        },
       );
     },
+
+    addChanges,
 
     async getChange(changeId) {
       const [row] = await db.select().from(changes).where(eq(changes.id, changeId)).limit(1);
