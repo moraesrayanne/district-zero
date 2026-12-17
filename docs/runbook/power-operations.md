@@ -30,7 +30,10 @@ Depois disso basta clicar de novo: as alterações pendentes continuam pendentes
 ## Tetos que continuam valendo
 
 - Parar: 180 s. Passando disso, a operação falha e o Painel mostra "Com problema" se o container
-  ainda estiver ligado.
+  ainda estiver ligado. Sem nenhuma operação em andamento, se o container continua de pé por
+  3 leituras seguidas (cerca de 6 s), o Painel sai sozinho de "Com problema": volta para "Ligado"
+  (aproximado, se o container já está de pé há mais que o tempo de um início) e a Atividade registra
+  que o servidor mudou por fora. Com o container parado, o estado continua "Com problema".
 - Ligar: 10 min (30 min se o log mostrar download do jogo ou de mod), contados do início da
   tentativa. Um Painel que reinicia no meio de uma operação refaz essa conta a partir de então.
 
