@@ -4,19 +4,12 @@ import { useLogout, useSessionUser } from '@/features/auth';
 import { usePendingCount } from '@/features/dashboard';
 import { Logo, NavIcon, SignOutIcon, type NavIconName } from '@/shared/ui/icons';
 
-import { isScreenOpen, type GatedScreen } from '../features';
-
 import { NavItem } from './NavItem';
 import { APP_NAME } from './page-titles';
 
 interface NavEntry {
   to: '/' | '/mods' | '/world' | '/activity' | '/backups' | '/log';
   icon: NavIconName;
-  // A screen outside the first version: while it is closed it moves to "Em breve".
-  screen?: GatedScreen;
-  // The area of a later phase (the Log, E14): the design keeps it under "Em breve" even when it
-  // opens (with the sample screens on), so it never joins the main list.
-  later?: boolean;
 }
 
 const NAV_ITEMS: readonly NavEntry[] = [
@@ -25,12 +18,8 @@ const NAV_ITEMS: readonly NavEntry[] = [
   { to: '/world', icon: 'mundo' },
   { to: '/activity', icon: 'atividade' },
   { to: '/backups', icon: 'backups' },
-  { to: '/log', icon: 'log', screen: 'log', later: true },
+  { to: '/log', icon: 'log' },
 ];
-
-function isOpen({ screen }: NavEntry): boolean {
-  return !screen || isScreenOpen(screen);
-}
 
 const FOOTER_ITEM = 'flex min-w-0 flex-1 items-center gap-2.5 rounded-[8px] p-2 text-left';
 
@@ -67,7 +56,7 @@ export function SideNav() {
 
       <nav aria-label="Principal" className="flex flex-col gap-[3px]">
         <ul className="contents">
-          {NAV_ITEMS.filter((entry) => !entry.later && isOpen(entry)).map(({ to, icon }) => (
+          {NAV_ITEMS.map(({ to, icon }) => (
             <li key={to}>
               <NavItem
                 to={to}
@@ -76,18 +65,6 @@ export function SideNav() {
                 // Pending changes are waiting on the world options and the mods; the Painel
                 // marks them on "Mundo", as DZ Sidebar does.
                 badge={to === '/world' ? pendingCount : undefined}
-              />
-            </li>
-          ))}
-        </ul>
-        <p className="px-2.5 pt-4 pb-1.5 text-[11px] font-medium text-text-faint">Em breve</p>
-        <ul className="contents">
-          {NAV_ITEMS.filter((entry) => entry.later || !isOpen(entry)).map((entry) => (
-            <li key={entry.to}>
-              <NavItem
-                to={isOpen(entry) ? entry.to : undefined}
-                icon={<NavIcon name={entry.icon} />}
-                label={labelOf(entry.to)}
               />
             </li>
           ))}
