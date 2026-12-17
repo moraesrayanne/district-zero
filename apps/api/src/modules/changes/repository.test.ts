@@ -147,6 +147,77 @@ describe('addChange', () => {
   });
 });
 
+describe('addChanges', () => {
+  it('puts all of them in the same set, in one transaction', async () => {
+    const result = await repository.addChanges(
+      [{ intent: sandbox('A', 1) }, { intent: sandbox('B', 2) }, { intent: install() }],
+      ANA,
+    );
+
+    expect(result.added.map((entry) => entry.changeId)).toEqual([1, 2, 3]);
+    expect(result.added.every((entry) => entry.replaced.length === 0)).toBe(true);
+    expect(await setRows()).toHaveLength(1);
+    const pending = await repository.listPending();
+    expect(pending.map((change) => change.target)).toEqual([
+      'sandbox:A',
+      'sandbox:B',
+      'mod:1111111111',
+    ]);
+    expect(new Set(pending.map((change) => change.changeSetId))).toEqual(new Set([result.setId]));
+  });
+
+  it('takes the open set that is there, and replaces each entry its own changes', async () => {
+    const first = await repository.addChanges(
+      [{ intent: sandbox('A', 1) }, { intent: sandbox('B', 1) }],
+      BIA,
+    );
+
+    const result = await repository.addChanges(
+      [
+        { intent: sandbox('A', 2), replaces: [1] },
+        { intent: sandbox('B', 2), replaces: [2] },
+      ],
+      ANA,
+    );
+
+    expect(result.setId).toBe(first.setId);
+    expect(result.added).toEqual([
+      { changeId: 3, replaced: [1] },
+      { changeId: 4, replaced: [2] },
+    ]);
+    expect(await changeRow(1)).toMatchObject({
+      status: 'discarded',
+      replacedBy: 3,
+      resolvedByUserId: ANA,
+    });
+    expect(await changeRow(2)).toMatchObject({ status: 'discarded', replacedBy: 4 });
+  });
+
+  it('saves none when one of them is not valid', async () => {
+    const bad = { ...sandbox('B', 2), name: '' };
+
+    await expect(
+      repository.addChanges([{ intent: sandbox('A', 1) }, { intent: bad }], ANA),
+    ).rejects.toThrow();
+
+    expect(await setRows()).toEqual([]);
+    expect(await repository.listPending()).toEqual([]);
+  });
+
+  it('refuses a set that is being applied, and saves none', async () => {
+    const { setId } = await repository.addChange(install(), ANA);
+    await repository.markApplying(setId, keys, 9);
+
+    const error = await repository
+      .addChanges([{ intent: sandbox('A', 1) }, { intent: sandbox('B', 2) }], BIA)
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(AppError);
+    expect(error).toMatchObject({ code: 'CONFLICT' });
+    expect(await database.db.select().from(changes)).toHaveLength(1);
+  });
+});
+
 describe('only one open set', () => {
   const insertSet = (status: 'pending' | 'applying' | 'applied') =>
     database.db.insert(changeSets).values({ status, kind: 'normal', createdAt: NOW });

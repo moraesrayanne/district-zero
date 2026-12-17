@@ -1,9 +1,11 @@
 import {
-  type ChangeIntent,
+  ChangeIntent,
   ModChangeIntent,
+  WORLD_CHANGES_MAX,
   targetOf,
   titleOf,
   type Author,
+  type ChangeTarget,
   type ChangeWarning,
   type ModInstallIntent,
   type PendingChange,
@@ -64,7 +66,31 @@ export interface SubmitOptions {
   replace?: boolean;
 }
 
+export interface SubmitManyOptions {
+  // The targets whose pending change of another person the request takes the place of, instead of
+  // being refused with CHANGE_CONFLICT.
+  replace?: readonly ChangeTarget[];
+}
+
+// `discarded`: the request only took back pending changes of the same person (a removal of what an
+// install of theirs still waited to put there); `changeIds` are the discarded ones.
+export interface SubmitManyResult {
+  result: SubmitResult['result'];
+  changeIds: number[];
+  warnings: ChangeWarning[];
+  copyCreatedAt?: string;
+}
+
 export interface ChangesService {
+  // Several changes in one request, all or none: written now in one operation of the executor with
+  // the server off, or kept as pending in any other state. A conflict on any target refuses the
+  // whole request: CHANGE_CONFLICT with all of them, and nothing is created or written.
+  submitMany(
+    intents: readonly ChangeIntent[],
+    actor: Author,
+    ip?: string,
+    options?: SubmitManyOptions,
+  ): Promise<SubmitManyResult>;
   // Writes now with the server off, or keeps the change as pending in any other state. A write
   // that fails saves nothing: the change is discarded and the error is the one of the operation.
   // A pending change of another person on the same target is CHANGE_CONFLICT (with the author)
@@ -294,8 +320,8 @@ function undoPlanOf(sets: readonly AppliedSet[]): UndoPlan | null {
 }
 
 type Placed =
-  | { kind: 'added'; changeId: number; warnings: ChangeWarning[] }
-  | { kind: 'cancelled'; changeId: number };
+  | { kind: 'cancelled'; changeIds: number[] }
+  | { kind: 'added'; changeIds: number[]; intents: ChangeIntent[]; warnings: ChangeWarning[] };
 
 // What one file gets from the pending changes. Pure: the same file and the same changes give the
 // same plan.
@@ -437,11 +463,37 @@ export function createChangesService({
     );
   }
 
-  async function conflictOf(change: ChangeRecord): Promise<AppError> {
-    const author = (await authorsOf([change.authorUserId])).get(change.authorUserId);
-    return new AppError('CHANGE_CONFLICT', 'Another person already has a pending change here', {
-      details: { changeId: change.id, author },
+  // One change of a mod: who has it and which one it is. Several of the options of the world: all of
+  // them, each with the value the other person left, so the screen can ask about every one.
+  async function conflictOf(conflicts: readonly ChangeRecord[]): Promise<AppError> {
+    const authors = await authorsOf(conflicts.map((change) => change.authorUserId));
+    const message = 'Another person already has a pending change here';
+    const settings = conflicts.flatMap((change) =>
+      change.intent.type === 'sandbox.set' ? [{ change, intent: change.intent }] : [],
+    );
+    const [first] = conflicts;
+    if (settings.length === 0 && first) {
+      return new AppError('CHANGE_CONFLICT', message, {
+        details: { changeId: first.id, author: authors.get(first.authorUserId) },
+      });
+    }
+    return new AppError('CHANGE_CONFLICT', message, {
+      details: {
+        conflicts: settings.map(({ change, intent }) => ({
+          key: intent.key,
+          author: authors.get(change.authorUserId),
+          changeId: change.id,
+          value: intent.value,
+        })),
+      },
     });
+  }
+
+  async function assertNoConflict(decisions: readonly Decision[]) {
+    const conflicts = decisions.flatMap((decision) =>
+      decision.kind === 'conflict' ? [decision.with] : [],
+    );
+    if (conflicts.length > 0) throw await conflictOf(conflicts);
   }
 
   async function recordDiscarded(actor: UserAuthor, discarded: readonly ChangeRecord[]) {
@@ -578,15 +630,13 @@ export function createChangesService({
 
   // What the Atividade keeps of the options of the world: few items and short texts, to stay under
   // its 4 KB. The names and the values are the ones the person saw, kept in the intent.
-  function settingsOf(pending: readonly ChangeRecord[]) {
-    return sandboxIntentsOf(pending)
-      .slice(0, DISCARD_LIST_MAX)
-      .map((intent) => ({
-        key: intent.key.slice(0, DISCARD_TITLE_MAX * 2),
-        name: intent.name.slice(0, DISCARD_TITLE_MAX),
-        before: intent.previousText.slice(0, DISCARD_TITLE_MAX),
-        after: intent.valueText.slice(0, DISCARD_TITLE_MAX),
-      }));
+  function settingsOf(intents: readonly SandboxSetIntent[]) {
+    return intents.slice(0, DISCARD_LIST_MAX).map((intent) => ({
+      key: intent.key.slice(0, DISCARD_TITLE_MAX * 2),
+      name: intent.name.slice(0, DISCARD_TITLE_MAX),
+      before: intent.previousText.slice(0, DISCARD_TITLE_MAX),
+      after: intent.valueText.slice(0, DISCARD_TITLE_MAX),
+    }));
   }
 
   async function applyPending(
@@ -621,7 +671,7 @@ export function createChangesService({
 
     logger.info({ operationId: context.operationId, changes: pending.length, wrote }, 'applied');
     const actor = context.requestedBy.kind === 'user' ? context.requestedBy.id : 'system';
-    const settings = settingsOf(pending);
+    const settings = settingsOf(sandboxIntentsOf(pending));
     await record({
       actor,
       action: 'changes.applied',
@@ -653,94 +703,149 @@ export function createChangesService({
     return { warnings, ...(copyCreatedAt ? { copyCreatedAt } : {}) };
   }
 
-  function place(intent: ChangeIntent, actor: UserAuthor, replace: boolean): Promise<Placed> {
+  // The intents of a request with the person's decision on each: `replace` has the targets whose
+  // pending change of someone else is taken over.
+  function decideAll(
+    intents: readonly ChangeIntent[],
+    actor: UserAuthor,
+    replace: ReadonlySet<ChangeTarget>,
+    pending: readonly ChangeRecord[],
+  ): Decision[] {
+    return intents.map((intent) =>
+      decide(intent, actor.id, replace.has(targetOf(intent)), pending),
+    );
+  }
+
+  function placeAll(
+    intents: readonly ChangeIntent[],
+    actor: UserAuthor,
+    replace: ReadonlySet<ChangeTarget>,
+  ): Promise<Placed> {
     return exclusive(async () => {
       const pending = await repository.listPending();
-      const decision = decide(intent, actor.id, replace, pending);
-      if (decision.kind === 'conflict') throw await conflictOf(decision.with);
+      const decisions = decideAll(intents, actor, replace, pending);
+      await assertNoConflict(decisions);
 
-      if (decision.kind === 'cancel') {
-        const ids = decision.changes.map((change) => change.id);
+      const cancelled = decisions.flatMap((decision) =>
+        decision.kind === 'cancel' ? decision.changes : [],
+      );
+      if (cancelled.length > 0) {
+        const ids = cancelled.map((change) => change.id);
         if ((await repository.markDiscarded(ids, actor.id)) === 0) {
           throw new AppError('CONFLICT', 'The pending changes are being applied');
         }
-        await recordDiscarded(actor, decision.changes);
-        await publishCount();
-        return { kind: 'cancelled', changeId: decision.changes[0].id };
+        await recordDiscarded(actor, cancelled);
       }
 
-      const { changeId, replaced } = await repository.addChange(
-        intent,
+      const adding = intents.flatMap((intent, index) => {
+        const decision = decisions[index];
+        return decision?.kind === 'add' ? [{ intent, replaces: decision.replaces }] : [];
+      });
+      if (adding.length === 0) {
+        await publishCount();
+        return { kind: 'cancelled', changeIds: cancelled.map((change) => change.id) };
+      }
+
+      const { added } = await repository.addChanges(
+        adding.map(({ intent, replaces }) => ({
+          intent,
+          replaces: replaces.map((change) => change.id),
+        })),
         actor.id,
-        decision.replaces.map((change) => change.id),
       );
-      for (const old of decision.replaces) {
-        // Taking the place of one's own pending change is not worth a line in the Atividade.
-        if (!replaced.includes(old.id) || old.authorUserId === actor.id) continue;
-        await record({
-          actor: actor.id,
-          action: 'changes.replaced',
-          details: {
-            replaced: summaryOf(old),
-            replacedBy: {
-              id: changeId,
-              ...aboutOf(intent),
-              type: intent.type,
-              title: titleOf(intent).slice(0, DISCARD_TITLE_MAX),
-              authorId: actor.id,
+      const replacedIds = new Set(added.flatMap((entry) => entry.replaced));
+      for (const [index, entry] of adding.entries()) {
+        const changeId = added[index]?.changeId;
+        if (changeId === undefined) continue;
+        for (const old of entry.replaces) {
+          // Taking the place of one's own pending change is not worth a line in the Atividade.
+          if (!added[index]?.replaced.includes(old.id) || old.authorUserId === actor.id) continue;
+          await record({
+            actor: actor.id,
+            action: 'changes.replaced',
+            details: {
+              replaced: summaryOf(old),
+              replacedBy: {
+                id: changeId,
+                ...aboutOf(entry.intent),
+                type: entry.intent.type,
+                title: titleOf(entry.intent).slice(0, DISCARD_TITLE_MAX),
+                authorId: actor.id,
+              },
             },
-          },
-        });
+          });
+        }
       }
 
       const otherIds = pending
-        .filter((change) => change.authorUserId !== actor.id && !replaced.includes(change.id))
+        .filter((change) => change.authorUserId !== actor.id && !replacedIds.has(change.id))
         .map((change) => change.authorUserId);
       const authors = [...(await authorsOf(otherIds)).values()];
       const [first, ...rest] = authors;
       const warnings: ChangeWarning[] = first
         ? [{ code: 'OTHER_USER_PENDING', authors: [first, ...rest] }]
         : [];
-      return { kind: 'added', changeId, warnings };
+      return {
+        kind: 'added',
+        changeIds: added.map((entry) => entry.changeId),
+        intents: adding.map(({ intent }) => intent),
+        warnings,
+      };
     });
+  }
+
+  // One line for the request, not one for each option: "Ray changed 3 options".
+  async function recordCreated(actor: UserAuthor, intents: readonly ChangeIntent[], ids: number[]) {
+    const settings = intents.flatMap((intent) => (intent.type === 'sandbox.set' ? [intent] : []));
+    if (settings.length > 0) {
+      await record({
+        actor: actor.id,
+        action: 'changes.created',
+        details: { type: 'sandbox.set', count: settings.length, settings: settingsOf(settings) },
+      });
+    }
+    for (const [index, intent] of intents.entries()) {
+      const changeId = ids[index];
+      if (intent.type === 'sandbox.set' || changeId === undefined) continue;
+      await record({
+        actor: actor.id,
+        action: 'changes.created',
+        details: {
+          changeId,
+          type: intent.type,
+          ...aboutOf(intent),
+          title: titleOf(intent),
+        },
+      });
+    }
   }
 
   async function savePending(
-    intent: ChangeIntent,
+    intents: readonly ChangeIntent[],
     actor: UserAuthor,
-    replace: boolean,
-  ): Promise<SubmitResult> {
-    const placed = await place(intent, actor, replace);
+    replace: ReadonlySet<ChangeTarget>,
+  ): Promise<SubmitManyResult> {
+    const placed = await placeAll(intents, actor, replace);
     if (placed.kind === 'cancelled') {
-      return { result: 'discarded', changeId: placed.changeId, warnings: [] };
+      return { result: 'discarded', changeIds: placed.changeIds, warnings: [] };
     }
-    await record({
-      actor: actor.id,
-      action: 'changes.created',
-      details: {
-        changeId: placed.changeId,
-        type: intent.type,
-        ...aboutOf(intent),
-        title: titleOf(intent),
-      },
-    });
+    await recordCreated(actor, placed.intents, placed.changeIds);
     await publishCount();
-    return { result: 'pending', changeId: placed.changeId, warnings: placed.warnings };
+    return { result: 'pending', changeIds: placed.changeIds, warnings: placed.warnings };
   }
 
   async function writeNow(
-    intent: ChangeIntent,
+    intents: readonly ChangeIntent[],
     actor: UserAuthor,
     ip: string | undefined,
-    replace: boolean,
-  ): Promise<SubmitResult> {
+    replace: ReadonlySet<ChangeTarget>,
+  ): Promise<SubmitManyResult> {
     // Refused before the slot is taken, so a conflict does not leave a failed operation behind.
-    const early = decide(intent, actor.id, replace, await repository.listPending());
-    if (early.kind === 'conflict') throw await conflictOf(early.with);
+    await assertNoConflict(decideAll(intents, actor, replace, await repository.listPending()));
 
     const state: {
-      changeId?: number;
-      cancelledId?: number;
+      changeIds?: number[];
+      cancelledIds?: number[];
       failure?: unknown;
       warnings: ChangeWarning[];
       copyCreatedAt?: Date;
@@ -753,12 +858,13 @@ export function createChangesService({
           name: 'write',
           run: async (context) => {
             try {
-              const placed = await place(intent, actor, replace);
+              const placed = await placeAll(intents, actor, replace);
               if (placed.kind === 'cancelled') {
-                state.cancelledId = placed.changeId;
+                state.cancelledIds = placed.changeIds;
                 return;
               }
-              state.changeId = placed.changeId;
+              state.changeIds = placed.changeIds;
+              await recordCreated(actor, placed.intents, placed.changeIds);
               const applied = await applyPending(context);
               state.warnings = [...placed.warnings, ...applied.warnings];
               state.copyCreatedAt = applied.copyCreatedAt;
@@ -772,21 +878,21 @@ export function createChangesService({
     );
     const outcome = await handle.finished;
 
-    if (outcome.status === 'succeeded' && state.cancelledId !== undefined) {
-      return { result: 'discarded', changeId: state.cancelledId, warnings: [] };
+    if (outcome.status === 'succeeded' && state.cancelledIds !== undefined) {
+      return { result: 'discarded', changeIds: state.cancelledIds, warnings: [] };
     }
-    if (outcome.status === 'succeeded' && state.changeId !== undefined) {
+    if (outcome.status === 'succeeded' && state.changeIds !== undefined) {
       return {
         result: 'applied',
-        changeId: state.changeId,
+        changeIds: state.changeIds,
         warnings: state.warnings,
         ...(state.copyCreatedAt ? { copyCreatedAt: state.copyCreatedAt.toISOString() } : {}),
       };
     }
-    // A request that fails saves nothing: the change does not stay behind as a pending one.
-    if (state.changeId !== undefined) {
-      await repository.markDiscarded([state.changeId], actor.id).catch((error: unknown) => {
-        logger.error({ err: error }, 'could not discard the change of a write that failed');
+    // A request that fails saves nothing: the changes do not stay behind as pending ones.
+    if (state.changeIds !== undefined) {
+      await repository.markDiscarded(state.changeIds, actor.id).catch((error: unknown) => {
+        logger.error({ err: error }, 'could not discard the changes of a write that failed');
       });
       await publishCount();
     }
@@ -857,6 +963,29 @@ export function createChangesService({
     throw new AppError('FILE_CHANGED', 'The file changed again while it was being written');
   }
 
+  async function submitMany(
+    input: readonly ChangeIntent[],
+    actor: Author,
+    ip?: string,
+    options: SubmitManyOptions = {},
+  ): Promise<SubmitManyResult> {
+    if (actor.kind !== 'user') throw new AppError('FORBIDDEN', 'Only a person asks for a change');
+    if (input.length === 0 || input.length > WORLD_CHANGES_MAX) {
+      throw new AppError('VALIDATION_ERROR', 'The request has no changes or too many');
+    }
+    const parsed = input.map((intent) => ChangeIntent.safeParse(intent));
+    const intents = parsed.flatMap((result) => (result.success ? [result.data] : []));
+    const targets = new Set(intents.map(targetOf));
+    if (intents.length !== input.length || targets.size !== intents.length) {
+      throw new AppError('VALIDATION_ERROR', 'The changes are not valid');
+    }
+
+    // Writing only with the server off; any other state, pending changes, with no file read.
+    const replace = new Set(options.replace);
+    if (supervisor.state().status !== 'off') return savePending(intents, actor, replace);
+    return writeNow(intents, actor, ip, replace);
+  }
+
   return {
     async undoPreview() {
       const pendingCount = (await repository.listPending()).length;
@@ -904,16 +1033,20 @@ export function createChangesService({
       return { operationId: handle.operation.id };
     },
 
+    submitMany,
+
     async submit(input, actor, ip, options = {}) {
       const parsed = ModChangeIntent.safeParse(input);
       if (!parsed.success) throw new AppError('VALIDATION_ERROR', 'The change is not valid');
-      if (actor.kind !== 'user') throw new AppError('FORBIDDEN', 'Only a person asks for a change');
 
-      // Writing only with the server off; any other state, a pending change, with no file read.
-      if (supervisor.state().status !== 'off') {
-        return savePending(parsed.data, actor, options.replace === true);
-      }
-      return writeNow(parsed.data, actor, ip, options.replace === true);
+      const target = targetOf(parsed.data);
+      const many = await submitMany([parsed.data], actor, ip, {
+        replace: options.replace === true ? [target] : [],
+      });
+      const [changeId] = many.changeIds;
+      if (changeId === undefined) throw new AppError('INTERNAL_ERROR', 'The change was not saved');
+      const { result, warnings, copyCreatedAt } = many;
+      return { result, changeId, warnings, ...(copyCreatedAt ? { copyCreatedAt } : {}) };
     },
 
     async installedModIdsSince(since) {
