@@ -1,4 +1,5 @@
 export const backupsKeys = {
   all: ['backups'] as const,
-  overview: () => [...backupsKeys.all, 'overview'] as const,
+  runs: () => [...backupsKeys.all, 'runs'] as const,
+  disk: () => [...backupsKeys.all, 'disk'] as const,
 };

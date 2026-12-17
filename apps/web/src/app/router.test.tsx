@@ -15,13 +15,11 @@ const MENU = [
   { name: 'Mods', path: '/mods', title: 'Mods' },
   { name: 'Mundo', path: '/world', title: 'Mundo' },
   { name: 'Atividade', path: '/activity', title: 'Atividade' },
+  { name: 'Backups', path: '/backups', title: 'Backups' },
 ];
 
-// Backups and Log sit under "Em breve" in the menu, so they are not part of the main list.
-const LATER_MENU = [
-  { name: 'Backups', path: '/backups', title: 'Backups' },
-  { name: 'Log', path: '/log', title: 'Log do servidor' },
-];
+// Log sits under "Em breve" in the menu, so it is not part of the main list.
+const LATER_MENU = [{ name: 'Log', path: '/log', title: 'Log do servidor' }];
 
 const ROUTES_OUTSIDE_MENU = [{ path: '/account', title: 'Conta' }, ...LATER_MENU];
 
@@ -85,7 +83,7 @@ describe('SideNav', () => {
     expect(within(nav).getByRole('link', { name: 'Mods' })).not.toHaveAttribute('aria-current');
   });
 
-  it('keeps the areas of a later phase under "Em breve", and opens them with the sample screens on', async () => {
+  it('keeps the area of a later phase under "Em breve", and opens them with the sample screens on', async () => {
     await renderApp('/');
 
     const nav = screen.getByRole('navigation', { name: 'Principal' });

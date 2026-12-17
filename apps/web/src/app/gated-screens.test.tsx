@@ -13,24 +13,21 @@ afterEach(() => {
 });
 
 describe('screens outside the first version, with the production configuration', () => {
-  it.each(['/backups', '/log'])(
-    'sends %s back to the Painel without rendering it',
-    async (path) => {
-      const { router } = await renderApp(path);
+  it.each(['/log'])('sends %s back to the Painel without rendering it', async (path) => {
+    const { router } = await renderApp(path);
 
-      expect(router.state.location.pathname).toBe('/');
-      expect(
-        await screen.findByRole(
-          'heading',
-          { level: 1, name: 'Boas-vindas, sobrevivente.' },
-          { timeout: 4000 },
-        ),
-      ).toBeInTheDocument();
-      for (const name of ['Backups', 'Log do servidor']) {
-        expect(screen.queryByRole('heading', { level: 1, name })).not.toBeInTheDocument();
-      }
-    },
-  );
+    expect(router.state.location.pathname).toBe('/');
+    expect(
+      await screen.findByRole(
+        'heading',
+        { level: 1, name: 'Boas-vindas, sobrevivente.' },
+        { timeout: 4000 },
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { level: 1, name: 'Log do servidor' }),
+    ).not.toBeInTheDocument();
+  });
 
   it('leaves the menu with the screens that exist and moves the others to "Em breve"', async () => {
     await renderApp('/');
@@ -38,21 +35,35 @@ describe('screens outside the first version, with the production configuration',
     const nav = screen.getByRole('navigation', { name: 'Principal' });
     const links = within(nav).getAllByRole('link');
 
-    expect(links.map((link) => link.textContent)).toEqual(['Painel', 'Mods', 'Mundo', 'Atividade']);
+    expect(links.map((link) => link.textContent)).toEqual([
+      'Painel',
+      'Mods',
+      'Mundo',
+      'Atividade',
+      'Backups',
+    ]);
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '/',
       '/mods',
       '/world',
       '/activity',
+      '/backups',
     ]);
 
-    const closed = ['Backups', 'Log'].map((label) => {
+    const closed = ['Log'].map((label) => {
       const item = within(nav).getByText(label).closest('[aria-disabled]');
       expect(item).toHaveAttribute('aria-disabled', 'true');
       expect(item).not.toHaveAttribute('href');
       return label;
     });
-    expect(closed).toEqual(['Backups', 'Log']);
+    expect(closed).toEqual(['Log']);
+  });
+
+  it('opens the Backups screen, which reads the list from the API', async () => {
+    const { router } = await renderApp('/backups');
+
+    expect(router.state.location.pathname).toBe('/backups');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Backups' })).toBeInTheDocument();
   });
 
   it('opens the Mods screen, which is part of the first version', async () => {

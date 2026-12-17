@@ -3,6 +3,7 @@ import type { QueryClient } from '@tanstack/react-query';
 
 import { invalidateActivity } from '@/features/activity';
 import { applyAlerts } from '@/features/alerts';
+import { invalidateBackups } from '@/features/backups';
 import { invalidateChanges } from '@/features/changes';
 import { applyModsStatus, invalidateInstalledMods } from '@/features/mods';
 import { invalidateWorld } from '@/features/world';
@@ -43,7 +44,11 @@ export const serverEventHandlers: ServerEventHandlers = {
   // A start was checked: the installed list shows the new situation of each mod.
   'mods.status': applyModsStatus,
   // The whole list of the alerts of the Painel, ready to be shown.
-  alerts: applyAlerts,
+  // The backup changes state through the same event, so its list is read again too.
+  alerts: (data, queryClient) => {
+    applyAlerts(data, queryClient);
+    void invalidateBackups(queryClient);
+  },
   // The whole state of the automatic shutdown, for the card of the Painel.
   autoshutdown: applyAutoShutdown,
 };

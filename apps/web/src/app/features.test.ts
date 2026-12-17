@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { isScreenOpen, type GatedScreen } from './features';
 
-const SCREENS: GatedScreen[] = ['backups', 'log'];
+const SCREENS: GatedScreen[] = ['log'];
 
 afterEach(() => {
   vi.unstubAllEnvs();

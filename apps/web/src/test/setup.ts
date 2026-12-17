@@ -9,6 +9,7 @@ import { installMatchMedia } from './match-media';
 import { accountState } from './msw/handlers/account';
 import { alertsState } from './msw/handlers/alerts';
 import { autoShutdownState } from './msw/handlers/auto-shutdown';
+import { backupsState } from './msw/handlers/backups';
 import { authState } from './msw/handlers/auth';
 import { changesState } from './msw/handlers/changes';
 import { modsState } from './msw/handlers/mods';
@@ -73,6 +74,7 @@ afterEach(() => {
   changesState.reset();
   alertsState.reset();
   autoShutdownState.reset();
+  backupsState.reset();
   modsState.reset();
   worldState.reset();
   assertNoUnhandledRequests();
