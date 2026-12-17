@@ -399,6 +399,7 @@ Podem mudar o desenho e devem ser conferidos antes ou durante as primeiras taref
 | [0012](adr/0012-branches-and-releases.md)            | Fluxo de branches (`develop` → `main`), revisão por PR e releases                               | Aceito                |
 | [0013](adr/0013-defer-e2e-tests.md)                  | Adiar os testes de ponta a ponta com Playwright para a F3                                       | Aceito                |
 | [0014](adr/0014-game-update-detection.md)            | Detectar a nova versão do jogo pelo `api.steamcmd.net`, com falha silenciosa                    | Aceito                |
+| [0017](adr/0017-player-history.md)                   | Histórico de jogadores: só nome e horários, 90 dias, tela só do computador (BKP-04)             | Aceito                |
 
 Continuam em aberto no PRD (§16) e não são decididos aqui: proxy reverso compartilhado com outros
 serviços da VPS (#1: o dashboard sobe com o próprio Caddy; se o home lab for público, os dois passam

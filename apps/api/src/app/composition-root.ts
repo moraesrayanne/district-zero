@@ -53,12 +53,14 @@ import {
 } from '../modules/auto-shutdown';
 import {
   createBackupLock,
+  createBackupRequestService,
   createBackupRoutes,
   createBackupRunsRepository,
   createBackupRunsService,
   createBackupService,
   createHistoryReader,
   createResultReader,
+  type BackupRequestService,
   type BackupRunsService,
 } from '../modules/backup';
 import {
@@ -70,6 +72,14 @@ import {
 } from '../modules/mods';
 import { createEventsRoutes } from '../modules/events/routes';
 import { createMetrics, createMetricsRoutes, type Metrics } from '../modules/metrics';
+import {
+  createIngestFrom,
+  createPlayerHistory,
+  createPlayerHistoryRetention,
+  createPlayerHistoryRoutes,
+  createPlayerHistoryTimeline,
+  type PlayerHistoryTimeline,
+} from '../modules/players-history';
 import {
   createExecutor,
   createGameVersionReader,
@@ -97,6 +107,7 @@ import { createUserLogSource } from '../platform/game-logs';
 import { type Config } from '../platform/config';
 import { createSystemClock, type Clock } from '../platform/clock';
 import { createPasswordHasher, createSecretCipher } from '../platform/crypto';
+import { createFileBackupTrigger, createSimulatedBackupTrigger } from '../platform/backup-trigger';
 import { DATABASE_FILE, openDatabase, type Db } from '../platform/db';
 import { EventBus } from '../platform/events';
 import { createServerFiles } from '../platform/files';
@@ -123,12 +134,14 @@ export interface ModuleDeps {
   changes: ChangesService;
   alerts: AlertsService;
   backupRuns: BackupRunsService;
+  backupRequests: BackupRequestService;
   autoShutdown: AutoShutdownSettingsService;
   mods: ModsService;
   world: WorldService;
   supervisor: Supervisor;
   executor: Executor;
   players: PlayersService;
+  playerHistoryTimeline: PlayerHistoryTimeline;
   startFailure: StartFailureService;
   metrics: Metrics;
 }
@@ -143,11 +156,13 @@ const MODULES: readonly ModuleFactory[] = [
   createServerRoutes,
   ({ controller, sessions }) => createServerLogRoutes({ controller, sessions }),
   createPlayersRoutes,
+  ({ playerHistoryTimeline }) => createPlayerHistoryRoutes({ timeline: playerHistoryTimeline }),
   ({ metrics }) => createMetricsRoutes({ history: metrics.history }),
   ({ timeline }) => createActivityRoutes({ timeline }),
   ({ changes, passwordConfirmation }) => createChangesRoutes({ changes, passwordConfirmation }),
   ({ alerts }) => createAlertsRoutes({ alerts }),
-  ({ backupRuns }) => createBackupRoutes({ runs: backupRuns }),
+  ({ backupRuns, backupRequests }) =>
+    createBackupRoutes({ runs: backupRuns, requests: backupRequests }),
   ({ autoShutdown }) => createAutoShutdownRoutes({ autoShutdown }),
   ({ mods, passwordConfirmation }) => createModsRoutes({ mods, passwordConfirmation }),
   ({ world }) => createWorldRoutes({ world }),
@@ -174,6 +189,7 @@ export async function createApp(config: Config) {
   });
   const timeline = createTimeline(database.db, { users: auth, logger });
   const ipRetention = createIpRetention(database.db, { sessions, clock, logger });
+  const playerHistoryRetention = createPlayerHistoryRetention(database.db, { clock, logger });
   const login = createLogin(database.db, { auth, sessions, hasher, clock, activity, logger });
   const firstAccess = createFirstAccess(database.db, { auth, sessions, hasher, clock, activity });
   const account = createAccount(database.db, { auth, sessions, hasher, clock, activity });
@@ -210,9 +226,29 @@ export async function createApp(config: Config) {
     clock,
     logger,
   });
+  const settingsRepository = createSettingsRepository(database.db);
+  const backupRequests = createBackupRequestService({
+    trigger:
+      controller.kind === 'simulated'
+        ? createSimulatedBackupTrigger({ runDir: config.dirs.run, writeGuard, clock, logger })
+        : createFileBackupTrigger({ runDir: config.dirs.run, writeGuard, clock, logger }),
+    settings: {
+      read: (key) => settingsRepository.read(key),
+      change: (key, decide) =>
+        settingsRepository.change(key, decide, { at: clock.now(), by: null }),
+    },
+    backup,
+    supervisor: { state: () => supervisor.state() },
+    executor: { currentOperation: () => executor.currentOperation() },
+    writeGuard,
+    activity,
+    clock,
+    logger,
+  });
   const backupRuns = createBackupRunsService({
     history: createHistoryReader({ runDir: config.dirs.run, clock, logger }),
     backup,
+    requests: backupRequests,
     clock,
   });
   // The supervisor reads the current operation from the executor, which in turn needs the
@@ -257,6 +293,7 @@ export async function createApp(config: Config) {
     backupLock,
     operations: operationsRepository,
     hooks: createChangesHooks(changes),
+    backupRequests,
     activity,
     clock,
     logger,
@@ -319,10 +356,16 @@ export async function createApp(config: Config) {
   });
 
   const autoShutdown = createAutoShutdownSettings({
-    repository: createSettingsRepository(database.db),
+    repository: settingsRepository,
     events,
     activity,
     clock,
+    logger,
+  });
+
+  const playerHistoryTimeline = createPlayerHistoryTimeline(database.db, { clock });
+  const playerHistory = createPlayerHistory(database.db, {
+    ingestFrom: createIngestFrom({ store: createSettingsRepository(database.db), clock }),
     logger,
   });
 
@@ -332,6 +375,7 @@ export async function createApp(config: Config) {
     clock,
     events,
     logger,
+    presence: playerHistory,
   });
 
   const autoShutdownScheduler = createAutoShutdownScheduler({
@@ -384,12 +428,14 @@ export async function createApp(config: Config) {
         changes,
         alerts,
         backupRuns,
+        backupRequests,
         autoShutdown,
         mods,
         world,
         supervisor,
         executor,
         players,
+        playerHistoryTimeline,
         startFailure,
         metrics,
       }),
@@ -411,19 +457,23 @@ export async function createApp(config: Config) {
     await supervisor.start();
     await modLoadChecks.start();
     await backup.start();
+    await backupRequests.start();
     await alerts.start();
     await gameUpdate.start();
     await players.start();
     await autoShutdownScheduler.start();
     await metrics.start();
     await ipRetention.start();
+    await playerHistoryRetention.start();
   });
   app.addHook('onClose', () => {
+    playerHistoryRetention.stop();
     ipRetention.stop();
     metrics.stop();
     modLoadChecks.stop();
     alerts.stop();
     gameUpdate.stop();
+    backupRequests.stop();
     backup.stop();
     autoShutdownScheduler.stop();
     players.stop();

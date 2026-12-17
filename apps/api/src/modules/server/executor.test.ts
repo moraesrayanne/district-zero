@@ -52,6 +52,7 @@ interface RigOptions {
   simulator?: ControllerSimulator;
   clock?: ReturnType<typeof createFakeClock>;
   runDir?: string;
+  backupRequested?: boolean;
 }
 
 function createRig(options: RigOptions = {}) {
@@ -124,6 +125,7 @@ function createRig(options: RigOptions = {}) {
     backupLock,
     operations: createOperationsRepository(database.db),
     hooks: options.hooks ?? noHooks,
+    backupRequests: { hasPending: () => Promise.resolve(options.backupRequested === true) },
     activity: activity,
     clock,
     logger: captured.logger,
@@ -315,6 +317,18 @@ describe('one operation at a time', () => {
     expect(await rig.rows()).toEqual([]);
     expect(rig.calls).toEqual([]);
     expect(rig.executor.currentOperation()).toBeNull();
+  });
+
+  it('answers BACKUP_RUNNING to a start while a requested backup waits for the server', async () => {
+    const rig = createRig({ backupRequested: true });
+    await rig.supervisor.start();
+
+    await expect(rig.executor.run('start', REQUESTER)).rejects.toMatchObject({
+      code: 'BACKUP_RUNNING',
+    });
+
+    expect(await rig.rows()).toEqual([]);
+    expect(rig.calls).toEqual([]);
   });
 
   it('frees the slot when the request is refused', async () => {

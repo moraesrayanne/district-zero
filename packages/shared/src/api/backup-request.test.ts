@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BackupRequestResponse } from './backups';
+import { BackupRequestBody, BackupRequestResponse } from './backups';
 
 describe('BackupRequestResponse', () => {
   it('accepts a request made now', () => {
@@ -20,5 +20,12 @@ describe('BackupRequestResponse', () => {
     ],
   ])('refuses %s', (_, body) => {
     expect(BackupRequestResponse.safeParse(body).success).toBe(false);
+  });
+});
+
+describe('BackupRequestBody', () => {
+  it('takes nothing from the browser', () => {
+    expect(BackupRequestBody.safeParse({}).success).toBe(true);
+    expect(BackupRequestBody.safeParse({ command: 'x' }).success).toBe(false);
   });
 });

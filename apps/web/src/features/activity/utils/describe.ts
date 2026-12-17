@@ -368,6 +368,22 @@ const DESCRIBERS: Record<ActivityAction, (details: Details) => ActivityDescripti
       failed: true,
     };
   },
+  'backup.requested': () => ({ text: 'pediu um backup agora', kind: 'backup' }),
+  'backup.request_succeeded': () => ({ text: 'teve o backup pedido concluído', kind: 'backup' }),
+  'backup.request_failed': (details) => {
+    const reason = text(details, 'reason');
+    return {
+      text: 'teve o backup pedido falhar',
+      detail: reason === undefined ? undefined : BACKUP_REASONS[reason],
+      kind: 'backup',
+      failed: true,
+    };
+  },
+  'backup.request_expired': () => ({
+    text: 'pediu um backup que o servidor não chegou a iniciar',
+    kind: 'backup',
+    failed: true,
+  }),
   'alert.acknowledged': (details) => ({
     text:
       details.kind === 'backup.failed'
