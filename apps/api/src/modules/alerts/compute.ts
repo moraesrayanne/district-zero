@@ -1,5 +1,6 @@
 import { ALERT_ORDER, type Alert, type Author } from '@dz/shared';
 import { windowStartOf, type BackupStatus } from '../backup';
+import { type GameUpdate } from './game-update';
 
 export interface PendingSummary {
   count: number;
@@ -15,6 +16,8 @@ export interface AlertInputs {
   externalStart: boolean;
   // The keys of the occurrences marked as seen.
   acks: ReadonlySet<string>;
+  // The installed build and the latest one of its branch; null when either is not known.
+  gameUpdate: GameUpdate | null;
 }
 
 // A backup that left no result file at all has no occurrence to name: one key stands for it.
@@ -89,11 +92,25 @@ function changesAlerts(changes: PendingSummary, externalStart: boolean): Alert[]
   ];
 }
 
+// Different, and not "greater": a branch can go back to an earlier version, and SteamCMD downloads
+// it too (ADR-0014).
+function gameAlerts(update: GameUpdate): Alert[] {
+  if (update.installedBuildId === update.latestBuildId) return [];
+  return [{ kind: 'game.update_available', id: 'game.update_available', data: update }];
+}
+
 // The alerts that are on, most severe first, and in a fixed order inside a level (PRD 6.2.4).
-export function computeAlerts({ backup, changes, externalStart, acks }: AlertInputs): Alert[] {
+export function computeAlerts({
+  backup,
+  changes,
+  externalStart,
+  acks,
+  gameUpdate,
+}: AlertInputs): Alert[] {
   const alerts = [
     ...(backup ? backupAlerts(backup, acks) : []),
     ...(changes ? changesAlerts(changes, externalStart) : []),
+    ...(gameUpdate ? gameAlerts(gameUpdate) : []),
   ];
   return alerts.sort((a, b) => ALERT_ORDER.indexOf(a.kind) - ALERT_ORDER.indexOf(b.kind));
 }

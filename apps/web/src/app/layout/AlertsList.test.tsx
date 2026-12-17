@@ -33,6 +33,11 @@ const RUNNING: Alert = {
   id: 'backup.running',
   data: { since: '2026-12-09T06:00:00.000Z' },
 };
+const GAME_UPDATE: Alert = {
+  kind: 'game.update_available',
+  id: 'game.update_available',
+  data: { branch: 'example-branch', installedBuildId: '1000001', latestBuildId: '1000002' },
+};
 const PENDING: Alert = {
   kind: 'changes.pending',
   id: 'changes.pending',
@@ -215,6 +220,17 @@ describe('the other alerts', () => {
     );
   });
 
+  it('says there is a new version of the game, with the branch and no action', async () => {
+    await open([GAME_UPDATE]);
+
+    const banner = await screen.findByRole('status');
+    expect(banner).toHaveTextContent('Nova versão do jogo');
+    expect(banner).toHaveTextContent(
+      'Há uma versão mais nova do jogo no branch "example-branch". Ela é baixada sozinha no próximo Ligar.',
+    );
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
   it('shows the pending changes and the unapplied ones, with the restart wired to the action', async () => {
     onePending();
     const user = userEvent.setup();
@@ -229,9 +245,9 @@ describe('the other alerts', () => {
 
   it('keeps the order of the API', async () => {
     onePending();
-    await open([FAILED, UNAPPLIED, PENDING, RUNNING]);
+    await open([FAILED, UNAPPLIED, PENDING, RUNNING, GAME_UPDATE]);
 
-    await screen.findByText('Backup em andamento');
+    await screen.findByText('Nova versão do jogo');
     const titles = Array.from(
       document.querySelectorAll('[data-slot="banner"] p.font-semibold'),
     ).map((title) => title.textContent);
@@ -240,6 +256,7 @@ describe('the other alerts', () => {
       'Pendências não aplicadas',
       'Alterações pendentes',
       'Backup em andamento',
+      'Nova versão do jogo',
     ]);
   });
 
@@ -254,8 +271,9 @@ describe('the other alerts', () => {
 
   it('has no accessibility violations', async () => {
     onePending();
-    const { container } = await open([FAILED, UNAPPLIED, RUNNING]);
+    const { container } = await open([FAILED, UNAPPLIED, RUNNING, GAME_UPDATE]);
     await screen.findByText('Backup em andamento');
+    await screen.findByText('Nova versão do jogo');
     await screen.findByText('Pendências não aplicadas');
 
     expect(await axe(container)).toHaveNoViolations();

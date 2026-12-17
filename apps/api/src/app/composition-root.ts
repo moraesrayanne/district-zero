@@ -4,6 +4,7 @@ import {
   createAlertAcksRepository,
   createAlertsRoutes,
   createAlertsService,
+  createGameUpdateWatcher,
   type AlertsService,
 } from '../modules/alerts';
 import {
@@ -63,6 +64,7 @@ import { createMetrics, createMetricsRoutes, type Metrics } from '../modules/met
 import {
   createExecutor,
   createGameVersionReader,
+  GAME_APP_ID,
   createObservationsRepository,
   createOperationsRepository,
   createPlayersRoutes,
@@ -79,7 +81,7 @@ import {
 } from '../modules/server';
 import { createControllerAdapter } from '../platform/controller-client';
 import { createStatfsDiskUsage } from '../platform/disk';
-import { createWorkshop } from '../platform/steam';
+import { createGameBuilds, createWorkshop } from '../platform/steam';
 import { createWorkshopFiles } from '../platform/workshop-files';
 import { createUserLogSource } from '../platform/game-logs';
 import { type Config } from '../platform/config';
@@ -268,10 +270,19 @@ export async function createApp(config: Config) {
     },
   });
 
+  const gameUpdate = createGameUpdateWatcher({
+    source: createGameBuilds(config),
+    appId: GAME_APP_ID,
+    installed: () => supervisor.state().game,
+    clock,
+    logger,
+  });
+
   const alerts = createAlertsService({
     backup,
     changes,
     server: { externalStart: () => supervisor.state().externalStart },
+    gameUpdate,
     acks: createAlertAcksRepository(database.db),
     activity,
     events,
@@ -371,6 +382,7 @@ export async function createApp(config: Config) {
     await modLoadChecks.start();
     await backup.start();
     await alerts.start();
+    await gameUpdate.start();
     await players.start();
     await autoShutdownScheduler.start();
     await metrics.start();
@@ -381,6 +393,7 @@ export async function createApp(config: Config) {
     metrics.stop();
     modLoadChecks.stop();
     alerts.stop();
+    gameUpdate.stop();
     backup.stop();
     autoShutdownScheduler.stop();
     players.stop();

@@ -34,6 +34,7 @@ function inputs(overrides: Partial<AlertInputs> = {}): AlertInputs {
     changes: { count: 0, authors: [] },
     externalStart: false,
     acks: new Set(),
+    gameUpdate: null,
     ...overrides,
   };
 }
@@ -205,5 +206,47 @@ describe('computeAlerts: the order and the failing sources', () => {
     expect(
       computeAlerts(inputs({ backup: failedRun, changes: null })).map(({ kind }) => kind),
     ).toEqual(['backup.failed']);
+  });
+});
+
+describe('computeAlerts: the new version of the game', () => {
+  const update = {
+    branch: 'example-branch',
+    installedBuildId: '1000001',
+    latestBuildId: '1000002',
+  };
+
+  it('shows the branch and both builds when they differ', () => {
+    expect(computeAlerts(inputs({ gameUpdate: update }))).toEqual([
+      { kind: 'game.update_available', id: 'game.update_available', data: update },
+    ]);
+  });
+
+  it('shows nothing when the installed build is the latest one', () => {
+    expect(
+      computeAlerts(inputs({ gameUpdate: { ...update, installedBuildId: '1000002' } })),
+    ).toEqual([]);
+  });
+
+  it('shows it when the branch went back to an earlier build: different, not greater', () => {
+    const back = { ...update, installedBuildId: '1000009' };
+
+    expect(computeAlerts(inputs({ gameUpdate: back })).map(({ kind }) => kind)).toEqual([
+      'game.update_available',
+    ]);
+  });
+
+  it('shows nothing when the source is not known', () => {
+    expect(computeAlerts(inputs({ gameUpdate: null }))).toEqual([]);
+  });
+
+  it('comes after the other alerts', () => {
+    const changes = { count: 1, authors: [ana] };
+
+    expect(
+      computeAlerts(inputs({ backup: failedRun, changes, gameUpdate: update })).map(
+        ({ kind }) => kind,
+      ),
+    ).toEqual(['backup.failed', 'changes.pending', 'game.update_available']);
   });
 });

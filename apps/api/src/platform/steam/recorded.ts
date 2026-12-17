@@ -1,7 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { type GameBuildSource } from '../../modules/alerts/ports';
 import { type SteamWorkshop } from '../../modules/mods/ports';
+import { createGameBuildSource } from './latest-build';
 import { createSteamWorkshop } from './workshop';
 
 // Where the recorded answers live: apps/api/test/fixtures/steam, each file the (reduced) JSON of one
@@ -49,4 +51,22 @@ export function createRecordedFetch(dir: string = RECORDED_DIR): typeof fetch {
 export function createRecordedWorkshop(dir?: string): SteamWorkshop {
   // The key is never read: the recorded answers need none.
   return createSteamWorkshop({ apiKey: 'recorded', fetch: createRecordedFetch(dir) });
+}
+
+// Where the recorded answer of the source of the game build lives.
+export const RECORDED_BUILD_DIR = fileURLToPath(
+  new URL('../../../test/fixtures/steamcmd', import.meta.url),
+);
+
+// A `fetch` that never leaves the process: it answers with the recorded file of the app.
+export function createRecordedBuildFetch(dir: string = RECORDED_BUILD_DIR): typeof fetch {
+  return async (input) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    const body = await readJson(dir, `info-${url.pathname.split('/').pop()}.json`);
+    return body === undefined ? new Response(null, { status: 404 }) : json(body);
+  };
+}
+
+export function createRecordedGameBuildSource(dir?: string): GameBuildSource {
+  return createGameBuildSource({ fetch: createRecordedBuildFetch(dir) });
 }
