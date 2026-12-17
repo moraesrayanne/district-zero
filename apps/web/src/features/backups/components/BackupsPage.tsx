@@ -7,6 +7,7 @@ import { Skeleton } from '@/shared/ui/primitives/skeleton';
 import { useBackups, useDiskUsage } from '../hooks/useBackups';
 
 import { BackupsTable } from './BackupsTable';
+import { CreateBackupButton } from './CreateBackupButton';
 
 function TableSkeleton() {
   return (
@@ -39,7 +40,12 @@ export function BackupsPage() {
       <PageHeader
         eyebrow="Automático todo dia às 03:00"
         title="Backups"
-        actions={disk.data && <p className="text-[12.5px] text-text-muted">Disco: {disk.data}</p>}
+        actions={
+          <>
+            {data && <CreateBackupButton view={data} />}
+            {disk.data && <p className="text-[12.5px] text-text-muted">Disco: {disk.data}</p>}
+          </>
+        }
         alerts={
           data?.failure && (
             <Banner
@@ -82,7 +88,7 @@ export function BackupsPage() {
             <p className="text-[12.5px] text-text-muted">{HISTORY_NOTE}</p>
           )}
           <p className="text-[12.5px] text-text-muted">
-            Restaurar um backup e criar backups manuais chegam numa próxima versão.
+            Restaurar um backup chega numa próxima versão.
           </p>
         </>
       )}
