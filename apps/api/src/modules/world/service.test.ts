@@ -37,7 +37,17 @@ describe('getWorld', () => {
     const zombies = categories
       .flatMap((c) => c.groups.flatMap((g) => g.settings))
       .find((s) => s.key === 'Zombies');
-    expect(zombies).toMatchObject({ kind: 'enum', value: 4, default: 4, undescribed: true });
+    expect(zombies).toMatchObject({
+      kind: 'enum',
+      value: 4,
+      default: 4,
+      name: 'População de zumbis',
+    });
+    expect(zombies?.undescribed).toBeUndefined();
+    const traffic = categories
+      .flatMap((c) => c.groups.flatMap((g) => g.settings))
+      .find((s) => s.key === 'TrafficJam');
+    expect(traffic).toMatchObject({ kind: 'bool', undescribed: true });
   });
 
   it('asks the installed mods for the group of a mod whose section is not in the file yet', async () => {
