@@ -191,12 +191,12 @@ As opções de um mod recém-instalado só aparecem depois que o servidor liga u
 
 ### 6.7 Backups e log do servidor (F3)
 
-| ID     | Requisito                                                                                                                                                                                                                                                                                                                                       |
-| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| BKP-01 | Lista de backups com data, tamanho e situação.                                                                                                                                                                                                                                                                                                  |
-| BKP-02 | Log do servidor em tempo real, somente leitura, com as ações pausar e copiar.                                                                                                                                                                                                                                                                   |
-| BKP-03 | Ação "Criar backup agora" (o script de backup roda no servidor, fora dos contêineres do dashboard: a forma segura de acioná-lo, um arquivo de pedido em `run/` que a VPS consome, está no [ADR-0016](adr/0016-manual-backup-request.md); a implementação é o épico E15).                                                                        |
-| BKP-04 | Histórico de jogadores: quem entrou e quando. Entra no produto, guardando só o nome no jogo e os horários de entrada e saída, por 90 dias, numa tela só do computador aberta por um link na lista de jogadores do Painel; nunca IP, identificador da Steam nem posição ([ADR-0017](adr/0017-player-history.md); a implementação é o épico E15). |
+| ID     | Requisito                                                                                                                                                                                                                                                                                                                                            |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| BKP-01 | Lista de backups com data, tamanho e situação.                                                                                                                                                                                                                                                                                                       |
+| BKP-02 | Log do servidor em tempo real, somente leitura, com as ações pausar e copiar.                                                                                                                                                                                                                                                                        |
+| BKP-03 | Ação "Criar backup agora" (o script de backup roda no servidor, fora dos contêineres do dashboard: a forma segura de acioná-lo, um arquivo de pedido em `run/` que a VPS consome, está no [ADR-0016](adr/0016-manual-backup-request.md); entregue no épico E15; a instalação e a validação na VPS ficam com a mantenedora, tarefas E15-02 e E15-07). |
+| BKP-04 | Histórico de jogadores: quem entrou e quando. Entra no produto, guardando só o nome no jogo e os horários de entrada e saída, por 90 dias, numa tela só do computador aberta por um link na lista de jogadores do Painel; nunca IP, identificador da Steam nem posição ([ADR-0017](adr/0017-player-history.md); entregue no épico E15).              |
 
 **Entregues (épico E14):** BKP-01 e BKP-02. Decisões que valem daqui em diante:
 
@@ -222,6 +222,14 @@ As opções de um mod recém-instalado só aparecem depois que o servidor liga u
   `run/` que a VPS consome ([ADR-0016](adr/0016-manual-backup-request.md)), só com o servidor
   desligado, um pedido por vez e no mínimo 1 hora entre pedidos; o pedido e o resultado vão para a
   Atividade com o autor.
+- **Histórico de jogadores (BKP-04).** Quem entrou e quando, na tela `/players/history`, só do
+  computador, aberta pelo link "Ver histórico" do cartão de jogadores do Painel (sem item no menu;
+  [ADR-0017](adr/0017-player-history.md)). Guarda só o nome no jogo e os horários de entrada e de
+  saída, por 90 dias, e nunca o IP, o identificador da Steam nem a posição. Os dados vêm dos eventos
+  do `*_user.txt` (o mesmo leitor dos jogadores online, sem RCON), a partir do dia em que o histórico
+  foi ligado: o passado do arquivo não é importado. Visita sem saída no log (queda do jogo) termina
+  quando o jogo liga de novo ou é visto parado. A tela mostra as visitas por dia, "online agora" para
+  quem está jogando, 7, 30 ou 90 dias, e diz quanto tempo guarda.
 
 ## 7. Regras de funcionamento
 
@@ -456,7 +464,7 @@ Mudanças no servidor que a implementação exige. Cada uma é feita na hora da 
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **F1 · MVP**    | Autenticação e conta; Painel com estado, métricas, jogadores online e alertas; controle de energia; mods (Instalados e Workshop); gravação de `Mods=`, `WorkshopItems=` e `Map=`; pendências; trava com o backup; registro de atividade; layout para celular. |
 | **F2 · Mundo**  | Tela Mundo com todas as opções do `SandboxVars.lua`; desligamento automático; aviso de atualização dos mods (MOD-08).                                                                                                                                         |
-| **F3 · Extras** | Lista de backups; log do servidor em tempo real; itens em aberto: "Criar backup agora" e histórico de jogadores.                                                                                                                                              |
+| **F3 · Extras** | Lista de backups; log do servidor em tempo real; "Criar backup agora" e histórico de jogadores (épico E15).                                                                                                                                                   |
 
 ## 15. Critérios de aceite do MVP
 
@@ -485,7 +493,7 @@ Mudanças no servidor que a implementação exige. Cada uma é feita na hora da 
 | 2   | Licença do repositório público.                                                   | Decidido: MIT. Fontes e ícones só com licença livre.                                                                                                                                                                      |
 | 3   | Tempos limite do estado "Falhou ao ligar".                                        | Decidido: 10 minutos sem download; 30 minutos com download em andamento, contados do início da tentativa (seção 6.2.3).                                                                                                   |
 | 4   | Como detectar uma nova versão do jogo.                                            | Decidido ([ADR-0014](adr/0014-game-update-detection.md)): comparar o `buildid` do `appmanifest` instalado com o do mesmo branch em `api.steamcmd.net`, consultado a cada 6 h; se a fonte falhar, o alerta só não aparece. |
-| 5   | Como acionar "Criar backup agora" com segurança (F3).                             | A definir.                                                                                                                                                                                                                |
+| 5   | Como acionar "Criar backup agora" com segurança (F3).                             | Decidido ([ADR-0016](adr/0016-manual-backup-request.md)): arquivo de pedido em `run/` que a VPS consome.                                                                                                                  |
 | 6   | Fase da ação "Verificar atualizações" dos mods.                                   | Decidido: F2, como aviso automático (sem botão). O SteamCMD já atualiza os mods a cada inicialização; o MVP não precisa dele.                                                                                             |
 | 7   | Biblioteca de componentes da interface.                                           | Decidido: shadcn/ui + Tailwind (ADR-0011).                                                                                                                                                                                |
 | 8   | Biblioteca de acesso ao SQLite.                                                   | A definir.                                                                                                                                                                                                                |

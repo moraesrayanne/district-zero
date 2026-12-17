@@ -119,6 +119,7 @@ correspondente nas tabelas das seções 2, 3 e 4, com data e versão.
 - [ ] Leitor de tela no Windows (NVDA) e no iPhone (VoiceOver) (seção 4).
 - [ ] Telas Backups e Log: roteiro da seção 6, com o simulador e depois com o backup real.
 - [ ] Criar backup agora: roteiro da seção 6 (BKP-03), com o simulador e depois, na janela de validação (E15-07), com o backup real.
+- [ ] Histórico de jogadores: roteiro da seção 8 (BKP-04), com o simulador e depois com o jogo real.
 
 Um resultado fora da meta vira uma issue de bug ligada à tela dona, e não uma mudança de meta.
 
@@ -216,7 +217,39 @@ Metas do Mundo: gravar em até 2 s está na seção 1 (medido na E12-18). O tama
 | -------------------- | ----------------------------------- | ---------- | ---- | ------ |
 | Mundo: passos 1 a 11 | Compose local e janela de validação | a conferir |      |        |
 
-## 8. Resultados já registrados
+## 8. Conferência manual: histórico de jogadores (BKP-04, épico E15)
+
+O que só o navegador, o jogo e o relógio mostram (ADR-0013). Rode com o simulador e, depois, com o jogo
+real na janela de validação. A tela é `/players/history`, aberta por "Ver histórico" no cartão
+"Jogadores online" do Painel. Use só nomes de teste.
+
+1. Entrada: ligue o servidor e entre com um personagem. Esperado: em até uns 10 s, a tela mostra a
+   visita com "online agora", a hora de entrada no horário de Brasília e o nome no jogo.
+2. Saída: saia do jogo. Esperado: a visita ganha a hora de saída e a duração, e "online agora" some.
+3. Entrada e saída rápidas: entre e saia em menos de 5 s. Esperado: a visita aparece mesmo assim.
+4. Queda: com um jogador dentro, derrube o jogo (pare o contêiner sem sair do jogo) e ligue de novo.
+   Esperado: a visita fica fechada (sem "online agora" para sempre) e a nova execução não a repete.
+5. Reiniciar a API (sem reiniciar o jogo) com um jogador dentro. Esperado: nenhuma visita repetida; a
+   visita em andamento continua aberta.
+6. Passado não importado: o que o `*_user.txt` já tinha antes do dia em que o histórico foi ligado
+   não aparece.
+7. Prazo: a tela diz "Guardamos 90 dias". Para provar o apagamento sem esperar, mude o relógio do
+   servidor de teste (ou o prazo no teste de integração) e confira que a visita some no ciclo
+   seguinte (a limpeza roda na partida da API e uma vez por dia).
+8. Privacidade: em nenhum lugar da tela, da resposta de `GET /api/players/history` (aba Rede) nem do
+   banco aparece o IP, o identificador da Steam ou a posição.
+9. Período e "Carregar mais": 7, 30 e 90 dias pedem a janela certa; com muitas visitas, "Carregar mais"
+   acrescenta e o leitor de tela anuncia quantas vieram, sem rolagem infinita.
+10. Teclado e leitor de tela: o link "Ver histórico", o controle de período e "Carregar mais" têm
+    foco visível e ordem lógica; cada visita é lida com nome, entrada e saída.
+11. Celular (até 767 px): o cartão do Painel não mostra o link, e abrir `/players/history` mostra
+    "Esta área só está disponível no computador".
+
+| Verificação                    | Onde                                | Resultado  | Data | Versão |
+| ------------------------------ | ----------------------------------- | ---------- | ---- | ------ |
+| Histórico de jogadores: 1 a 11 | Compose local e janela de validação | a conferir |      |        |
+
+## 9. Resultados já registrados
 
 | Data       | Meta                                     | Resultado                                                                                                                                                      | Como                                                             |
 | ---------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
