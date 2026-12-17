@@ -82,6 +82,7 @@ packages/shared/src/
 │   ├── server-status.ts    ServerStatus, StartStep, StateTone
 │   ├── author.ts           Author (usuário ou "Sistema")
 │   ├── alerts.ts           tipos e severidades dos alertas
+│   ├── auto-shutdown.ts    limites do tempo, motivos da espera e fases do desligamento automático
 │   └── changes.ts          tipos de pendência (mod.install, mod.remove, sandbox.set)
 ├── api/                    um arquivo por recurso: requisição + resposta de cada endpoint
 │   ├── auth.ts
@@ -89,6 +90,7 @@ packages/shared/src/
 │   ├── mods.ts
 │   ├── changes.ts
 │   ├── activity.ts
+│   ├── auto-shutdown.ts    estado, resposta e corpo de `/api/auto-shutdown` (sem "minutos restantes": o navegador calcula)
 │   └── metrics.ts
 ├── events.ts               união de todos os eventos do SSE
 ├── errors.ts               formato único de erro + códigos estáveis
@@ -128,6 +130,7 @@ apps/api/src/
 │   ├── metrics/                    coleta e histórico
 │   ├── alerts/                     cálculo dos alertas, "marcar como visto"
 │   ├── backup/                     trava e resultado do backup
+│   ├── auto-shutdown/              (F2) configuração (`settings`), rotas e o agendador do desligamento automático: reúne os dados da rodada, pede a decisão ao `core` e o desligamento ao executor
 │   └── world/                      (F2) SandboxVars
 │
 ├── core/                           regras puras: sem disco, sem rede, sem banco
@@ -136,6 +139,7 @@ apps/api/src/
 │   ├── mod-order/                  ordem por dependência, mapa antes de "Muldraugh, KY"
 │   ├── errors/                     `AppError`: erro com código, lançado pelos módulos
 │   ├── server-state/               máquina de estados (evento → estado) e o prazo de "Falhou ao ligar"
+│   ├── auto-shutdown/              a decisão do desligamento automático (função pura: dados da rodada → contar, esperar ou desligar)
 │   ├── app-manifest/               lê o `appmanifest_380870.acf` (KeyValues): build, data, ramo
 │   ├── log-markers/                reconhece SteamCMD, etapas, SERVER STARTED, mods; sanitiza linhas de log
 │   └── user-log/                   `*_user.txt` → entradas e saídas, e quem está online
@@ -234,6 +238,7 @@ apps/web/src/
 │   ├── power/                      PowerControls, ServerStepper, falha ao ligar
 │   ├── changes/                    PendingChanges
 │   ├── alerts/                     banners do Painel
+│   ├── dashboard/                  o Painel; `auto-shutdown/` guarda a API, os hooks, o cache do evento e a conta da contagem do cartão (o cartão em si é `shared/ui/AutoShutdownCard`)
 │   ├── activity/                   ActivityItem, linha do tempo
 │   ├── account/                    senha, 2FA, sessões
 │   └── world/                      (F2) CategoryNav, SettingRow, ReviewDialog
