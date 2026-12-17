@@ -108,6 +108,7 @@ describe('the errors of the Mundo', () => {
     'SETTING_READ_ONLY',
     'SETTING_VALUE_INVALID',
     'SANDBOX_VARS_INVALID',
+    'LOG_STREAMS_LIMIT',
   ])('has %s', (code) => {
     expect(ErrorCode.safeParse(code).success).toBe(true);
   });
