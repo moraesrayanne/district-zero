@@ -569,6 +569,8 @@ export function createChangesService({
     keys: StoredKey[];
     warnings: ChangeWarning[];
     wrote: boolean;
+    // The district.ini was written: that write already made the copy of the cycle.
+    wroteIni: boolean;
     copyCreatedAt?: Date;
     outsideEdits: string[];
   }
@@ -622,7 +624,8 @@ export function createChangesService({
     const warnings = plans.flatMap((plan) => plan.warnings);
     const outsideEdits = plans.flatMap((plan) => plan.outsideEdits);
     const toWrite = plans.filter((plan) => plan.text !== plan.read.text);
-    if (toWrite.length === 0) return { done: { keys, warnings, outsideEdits, wrote: false } };
+    if (toWrite.length === 0)
+      return { done: { keys, warnings, outsideEdits, wrote: false, wroteIni: false } };
 
     let copyCreatedAt: Date | undefined;
     for (const plan of toWrite) {
@@ -646,6 +649,7 @@ export function createChangesService({
         warnings,
         outsideEdits,
         wrote: true,
+        wroteIni: toWrite.some((plan) => plan.name === FILE),
         ...(copyCreatedAt ? { copyCreatedAt } : {}),
       },
     };
@@ -683,14 +687,15 @@ export function createChangesService({
     if ('fileChanged' in attempt) {
       throw new AppError('FILE_CHANGED', 'The file changed again while it was being written');
     }
-    const { wrote, keys, warnings, copyCreatedAt, outsideEdits } = attempt.done;
+    const { wrote, wroteIni, keys, warnings, copyCreatedAt, outsideEdits } = attempt.done;
 
     const setId = (pending[0] as ChangeRecord).changeSetId;
     if (!(await repository.markApplied(setId, context.operationId))) {
       throw new Error('the change set was not applying when it was closed');
     }
-    // A write already made a copy of the old content.
-    if (snapshot && !wrote) await files.snapshot(FILE, 'restart');
+    // A write of the district.ini already made a copy of the old content; one of the other file
+    // did not make the copy of the cycle.
+    if (snapshot && !wroteIni) await files.snapshot(FILE, 'restart');
 
     logger.info({ operationId: context.operationId, changes: pending.length, wrote }, 'applied');
     const actor = context.requestedBy.kind === 'user' ? context.requestedBy.id : 'system';

@@ -212,6 +212,7 @@ export async function createRig(options: RigOptions = {}) {
   const workshopDir = path.join(root, 'workshop');
   cpSync(WORKSHOP_FIXTURES, workshopDir, { recursive: true });
   const copiesDir = path.join(dataDir, 'file-copies', 'serverIni');
+  const sandboxCopiesDir = path.join(dataDir, 'file-copies', 'sandboxVars');
 
   const rewrite: { transform?: (text: string) => string } = {};
   const simulator = new ControllerSimulator({
@@ -540,6 +541,7 @@ export async function createRig(options: RigOptions = {}) {
     // The folder of the server before and after: only the ini may differ.
     photograph: () => photograph(serverDir),
     copies: () => (existsSync(copiesDir) ? readdirSync(copiesDir).length : 0),
+    sandboxCopies: () => (existsSync(sandboxCopiesDir) ? readdirSync(sandboxCopiesDir).length : 0),
     rewriteIniOnStop: (transform: (text: string) => string) => {
       rewrite.transform = transform;
     },

@@ -1,12 +1,18 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { CSRF_HEADER, CSRF_HEADER_VALUE, InstallModResponse } from '@dz/shared';
+import {
+  CSRF_HEADER,
+  CSRF_HEADER_VALUE,
+  InstallModResponse,
+  WorldChangesResponse,
+} from '@dz/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { WORKSHOP_FIXTURES } from '../../test/workshop';
+import { readSandboxVars } from '../core/lua';
 import { loadConfig } from '../platform/config';
 import { DATABASE_FILE } from '../platform/db';
 import { createApp } from './composition-root';
@@ -87,12 +93,13 @@ interface RunningApp {
   cookie: string;
   origin: string;
   iniPath: string;
+  sandboxPath: string;
 }
 
 // The API with the simulator, listening on a free port. The folders of the host exist and pass the
 // self-check, so the writes are not blocked; the Workshop is the recorded one over the synthetic
 // folder of the tests.
-async function startApp(): Promise<RunningApp> {
+async function startApp(sandboxVars?: string): Promise<RunningApp> {
   const folders = Object.fromEntries(
     ['server', 'logs', 'workshop', 'steamapps', 'run'].map((name) => [
       name,
@@ -102,7 +109,9 @@ async function startApp(): Promise<RunningApp> {
   for (const folder of Object.values(folders)) mkdirSync(folder);
   const iniPath = path.join(folders.server ?? '', 'district.ini');
   cpSync(INI_FIXTURE, iniPath);
-  cpSync(SANDBOX_VARS_FIXTURE, path.join(folders.server ?? '', 'district_SandboxVars.lua'));
+  const sandboxPath = path.join(folders.server ?? '', 'district_SandboxVars.lua');
+  if (sandboxVars === undefined) cpSync(SANDBOX_VARS_FIXTURE, sandboxPath);
+  else writeFileSync(sandboxPath, sandboxVars);
   cpSync(WORKSHOP_FIXTURES, folders.workshop ?? '', { recursive: true });
   const result = loadConfig({
     NODE_ENV: 'test',
@@ -126,6 +135,7 @@ async function startApp(): Promise<RunningApp> {
     cookie: openSession(),
     origin: result.config.publicOrigin,
     iniPath,
+    sandboxPath,
   };
 }
 
@@ -136,6 +146,52 @@ function writeHeaders({ cookie, origin }: RunningApp): Record<string, string> {
     [CSRF_HEADER.toLowerCase()]: CSRF_HEADER_VALUE,
     'content-type': 'application/json',
   };
+}
+
+const WORLD_OPTIONS = 330;
+const WORLD_TABLES = 6;
+const OPTIONS_PER_TABLE = 30;
+
+// One option as the game writes it, with a comment in the format of the real file: a whole number,
+// a decimal, a yes-or-no, a list or a text, in turn.
+function worldOption(name: string, index: number, indent: string): string {
+  switch (index % 5) {
+    case 0:
+      return `${indent}-- A whole number. Min: 0 Max: 1000 Default: 10\n${indent}${name} = 10,\n`;
+    case 1:
+      return `${indent}-- A decimal. Min: 0.00 Max: 4.00 Default: 0.80\n${indent}${name} = 0.8,\n`;
+    case 2:
+      return `${indent}-- Yes or no.\n${indent}${name} = true,\n`;
+    case 3:
+      return [
+        `${indent}-- Pick one. Default = Normal`,
+        `${indent}-- 1 = Low`,
+        `${indent}-- 2 = Normal`,
+        `${indent}-- 3 = High`,
+        `${indent}${name} = 2,\n`,
+      ].join('\n');
+    default:
+      return `${indent}-- A text.\n${indent}${name} = "",\n`;
+  }
+}
+
+// A SandboxVars.lua of 330 options, made here and never saved in Git: the game ones at the root, then
+// a few tables, like the mods add.
+function worldWith330Options(): string {
+  const root = WORLD_OPTIONS - 1 - WORLD_TABLES * OPTIONS_PER_TABLE;
+  const lines = ['SandboxVars = {', '    VERSION = 6,'];
+  for (let index = 0; index < root; index += 1) {
+    lines.push(worldOption(`Option${String(index).padStart(3, '0')}`, index, '    ').trimEnd());
+  }
+  for (let table = 0; table < WORLD_TABLES; table += 1) {
+    lines.push(`    Table${table} = {`);
+    for (let index = 0; index < OPTIONS_PER_TABLE; index += 1) {
+      lines.push(worldOption(`Item${String(index).padStart(2, '0')}`, index, '        ').trimEnd());
+    }
+    lines.push('    },');
+  }
+  lines.push('}', '');
+  return lines.join('\n');
 }
 
 describe('performance goals of the API (PRD section 9), with the simulator', () => {
@@ -203,6 +259,58 @@ describe('performance goals of the API (PRD section 9), with the simulator', () 
         expect(InstallModResponse.parse(await response.json()).result).toBe('applied');
         expect(readFileSync(running.iniPath, 'utf8')).toContain('ExampleLib');
         expect(elapsed).toBeLessThanOrEqual(WRITE_BUDGET_MS);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
+  it(
+    `confirms the write of 1 and of 20 options of the Mundo, in a file of ${WORLD_OPTIONS}, within ${WRITE_BUDGET_MS} ms`,
+    { timeout: 20_000 },
+    async () => {
+      const text = worldWith330Options();
+      expect(readSandboxVars(text)).toHaveLength(WORLD_OPTIONS);
+      const running = await startApp(text);
+      const { app, base, cookie } = running;
+      const save = async (changes: { key: string; value: number }[]) => {
+        const requestedAt = Date.now();
+        const response = await fetch(`${base}/api/world/changes`, {
+          method: 'POST',
+          headers: writeHeaders(running),
+          body: JSON.stringify({ changes }),
+        });
+        const elapsed = Date.now() - requestedAt;
+        expect(response.status).toBe(200);
+        expect(WorldChangesResponse.parse(await response.json())).toMatchObject({
+          result: 'applied',
+        });
+        return elapsed;
+      };
+      // The whole numbers at the root: Option000, Option005, Option010 and so on.
+      const wholeNumbers = (count: number, value: number) =>
+        Array.from({ length: count }, (_, index) => ({
+          key: `Option${String(index * 5).padStart(3, '0')}`,
+          value,
+        }));
+
+      try {
+        await expect
+          .poll(
+            async () => {
+              const response = await fetch(`${base}/api/server`, { headers: { cookie } });
+              return ((await response.json()) as { status: string }).status;
+            },
+            { timeout: 10_000, interval: 100 },
+          )
+          .toBe('off');
+
+        const one = await save(wholeNumbers(1, 20));
+        const twenty = await save(wholeNumbers(20, 30));
+
+        expect(readFileSync(running.sandboxPath, 'utf8')).toContain('Option095 = 30,');
+        expect(one).toBeLessThanOrEqual(WRITE_BUDGET_MS);
+        expect(twenty).toBeLessThanOrEqual(WRITE_BUDGET_MS);
       } finally {
         await app.close();
       }
