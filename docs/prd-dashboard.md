@@ -191,12 +191,12 @@ As opções de um mod recém-instalado só aparecem depois que o servidor liga u
 
 ### 6.7 Backups e log do servidor (F3)
 
-| ID     | Requisito                                                                                                                                                         |
-| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| BKP-01 | Lista de backups com data, tamanho e situação.                                                                                                                    |
-| BKP-02 | Log do servidor em tempo real, somente leitura, com as ações pausar e copiar.                                                                                     |
-| BKP-03 | Ação "Criar backup agora" (em aberto: o script de backup roda no servidor, fora dos contêineres do dashboard, e é preciso definir uma forma segura de acioná-lo). |
-| BKP-04 | Histórico de jogadores: quem entrou e quando (em aberto).                                                                                                         |
+| ID     | Requisito                                                                                                                                                                                                                                                                |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| BKP-01 | Lista de backups com data, tamanho e situação.                                                                                                                                                                                                                           |
+| BKP-02 | Log do servidor em tempo real, somente leitura, com as ações pausar e copiar.                                                                                                                                                                                            |
+| BKP-03 | Ação "Criar backup agora" (o script de backup roda no servidor, fora dos contêineres do dashboard: a forma segura de acioná-lo, um arquivo de pedido em `run/` que a VPS consome, está no [ADR-0016](adr/0016-manual-backup-request.md); a implementação é o épico E15). |
+| BKP-04 | Histórico de jogadores: quem entrou e quando (em aberto).                                                                                                                                                                                                                |
 
 **Entregues (épico E14):** BKP-01 e BKP-02. Decisões que valem daqui em diante:
 
