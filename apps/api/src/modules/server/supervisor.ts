@@ -88,7 +88,8 @@ export const noAttemptStore: AttemptStore = {
 // The attempt of the dashboard to start the game: from the moment the controller is told to start
 // until SERVER STARTED, the end of the operation or a failure.
 interface Attempt {
-  operationId: number;
+  // null for a game that someone started outside the dashboard: there is no row to keep it in.
+  operationId: number | null;
   startedAt: Date;
   sawDownload: boolean;
 }
@@ -340,6 +341,7 @@ export function createSupervisor(deps: SupervisorDeps): Supervisor {
   }
 
   async function captureFailure(failed: Attempt, reason: StartFailureReason, failedAt: Date) {
+    if (failed.operationId === null) return;
     const snapshot = await snapshotLines(failed.startedAt);
     await attempts.saveFailure({
       operationId: failed.operationId,
@@ -419,9 +421,11 @@ export function createSupervisor(deps: SupervisorDeps): Supervisor {
       (after.status === 'starting' || after.status === 'updating')
     ) {
       attempt.sawDownload = true;
-      attempts
-        .markDownload(attempt.operationId, clock.now())
-        .catch(logAttemptError('could not save the download of the attempt'));
+      if (attempt.operationId !== null) {
+        attempts
+          .markDownload(attempt.operationId, clock.now())
+          .catch(logAttemptError('could not save the download of the attempt'));
+      }
     }
     if (before.status !== 'failed' && after.status === 'failed') {
       // The loop has its own failure (and the lines of the whole loop, not of the attempt).
@@ -442,11 +446,18 @@ export function createSupervisor(deps: SupervisorDeps): Supervisor {
     return { operationId: operation.id, startedAt: clock.now(), sawDownload: false };
   }
 
+  // A game started outside the dashboard has no attempt either: its limit is counted from the
+  // first reading in which it is loading.
+  function attemptOfExternalStart(): Attempt | null {
+    if (state.operation !== null) return null;
+    return { operationId: null, startedAt: clock.now(), sawDownload: false };
+  }
+
   // The attempt is over time when the limit passed with the game still loading. Checked on every
   // reading, against the injected clock; no timer is left behind when the attempt ends.
   function checkDeadline() {
     if (state.status !== 'starting' && state.status !== 'updating') return;
-    if (attempt === null) attempt = attemptOfRunningOperation();
+    attempt ??= attemptOfRunningOperation() ?? attemptOfExternalStart();
     if (attempt === null) return;
     const deadline = startDeadline({
       attemptStartedAt: attempt.startedAt,
