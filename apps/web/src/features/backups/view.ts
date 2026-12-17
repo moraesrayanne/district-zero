@@ -41,11 +41,19 @@ function failureOf(runs: BackupRun[], serverNow: string): BackupsView['failure']
   };
 }
 
-export function viewOf({ runs, serverNow, historyAvailable }: BackupsResponse): BackupsView {
+export function viewOf({
+  runs,
+  serverNow,
+  historyAvailable,
+  request,
+  nextRequestAt,
+}: BackupsResponse): BackupsView {
   return {
     backups: runs.map((run) => backupOf(run, serverNow)),
     failure: failureOf(runs, serverNow),
     historyAvailable,
     running: runs.some((run) => run.status === 'running'),
+    requestPending: request !== null,
+    nextRequestAt,
   };
 }
