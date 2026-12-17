@@ -654,6 +654,19 @@ describe('the Painel with the real server', () => {
       expect(within(card).queryByText('Não foi possível confirmar quem está jogando')).toBeNull();
     });
 
+    it('has a link to the history of the players, which opens it', async () => {
+      serve(ON);
+      const user = userEvent.setup();
+      await openPainel();
+
+      const card = screen.getByRole('region', { name: 'Jogadores online' });
+      await user.click(within(card).getByRole('link', { name: 'Ver histórico' }));
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Histórico de jogadores' }),
+      ).toBeInTheDocument();
+    });
+
     it('has no accessibility violation when it could not confirm', async () => {
       serve(ON);
       server.use(http.get('/api/players', () => HttpResponse.json(UNREADABLE)));
