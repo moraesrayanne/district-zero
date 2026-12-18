@@ -29,10 +29,12 @@ interface ModStatusProps {
   status: Status;
   // A change of this mod waits for the server to stop or restart.
   pending?: 'install' | 'remove' | null;
+  // The Steam has a newer version than the installed one; only `true` shows anything.
+  updateAvailable?: boolean | null;
 }
 
 // Icon and text together: the color is never the only sign.
-export function ModStatus({ status, pending = null }: ModStatusProps) {
+export function ModStatus({ status, pending = null, updateAvailable = null }: ModStatusProps) {
   const { label, tone } = STATUSES[status];
 
   return (
@@ -41,6 +43,12 @@ export function ModStatus({ status, pending = null }: ModStatusProps) {
         <StatusIcon status={status} />
         {label}
       </span>
+      {updateAvailable === true && (
+        <span className="inline-flex items-start gap-[7px] text-xs font-medium text-text-soft">
+          <DownloadIcon size={12} className="mt-0.5 flex-none text-text-muted" />
+          Atualização disponível, será baixada ao ligar
+        </span>
+      )}
       {pending && (
         <span className="inline-flex items-center gap-[7px] text-xs font-medium text-pending-text">
           <ClockIcon size={12} />
