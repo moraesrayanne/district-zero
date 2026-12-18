@@ -7,12 +7,17 @@ export const EXAMPLE_INI = 'district.ini';
 
 export const EXAMPLE_MANIFEST = 'steamapps/appmanifest_380870.acf';
 
+export const EXAMPLE_WORKSHOP_REGISTRY = 'steamapps/workshop/appworkshop_108600.acf';
+
 export interface PrepareDevDataOptions {
   // The synthetic example (apps/api/test/fixtures/district.ini).
   exampleIni: string;
   // The synthetic appmanifest of the game (apps/api/test/fixtures/steamapps), so the dashboard
   // has a version to show.
   exampleManifest?: string;
+  // The synthetic registry of the Workshop of the SteamCMD (apps/api/test/fixtures/steamapps/workshop),
+  // so the update notice of the mods has a date to compare.
+  exampleWorkshopRegistry?: string;
   // The reduced example of the SandboxVars.lua (apps/api/test/fixtures/lua/sandbox-vars.lua), so the
   // Mundo screen has options to show.
   exampleSandboxVars?: string;
@@ -36,7 +41,13 @@ async function copyIfMissing(source: string, destination: string): Promise<boole
 // exactly as it is.
 export async function prepareDevData(
   config: Pick<Config, 'dirs' | 'serverName'>,
-  { exampleIni, exampleManifest, exampleSandboxVars, exampleBackupResult }: PrepareDevDataOptions,
+  {
+    exampleIni,
+    exampleManifest,
+    exampleWorkshopRegistry,
+    exampleSandboxVars,
+    exampleBackupResult,
+  }: PrepareDevDataOptions,
 ): Promise<{ createdIni: boolean; createdManifest: boolean; createdSandboxVars: boolean }> {
   await Promise.all(
     Object.values(config.dirs).map((folder) => fs.mkdir(folder, { recursive: true })),
@@ -58,6 +69,14 @@ export async function prepareDevData(
       exampleManifest,
       path.join(config.dirs.steamapps, path.basename(exampleManifest)),
     ));
+  if (exampleWorkshopRegistry !== undefined) {
+    const folder = path.join(config.dirs.steamapps, 'workshop');
+    await fs.mkdir(folder, { recursive: true });
+    await copyIfMissing(
+      exampleWorkshopRegistry,
+      path.join(folder, path.basename(exampleWorkshopRegistry)),
+    );
+  }
   // Without it the backup status would be "unknown" all the time in development.
   if (exampleBackupResult !== undefined) {
     await copyIfMissing(exampleBackupResult, path.join(config.dirs.run, 'backup-result.json'));

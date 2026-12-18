@@ -250,6 +250,53 @@ describe('Mods screen, Instalados tab', () => {
   });
 });
 
+describe('Mods screen, update notice', () => {
+  const NOTICE = 'Atualização disponível, será baixada ao ligar';
+
+  it('shows the notice on the card of the mod with a newer version, and on no other', async () => {
+    await openInstalled();
+
+    expect(row('Example Vehicles').getByText(NOTICE)).toBeInTheDocument();
+    expect(screen.getAllByText(NOTICE)).toHaveLength(1);
+  });
+
+  it('shows nothing for a mod that is up to date or whose state is not known', async () => {
+    modsState.setInstalled({
+      ...INSTALLED_MODS,
+      items: INSTALLED_MODS.items.map((mod, index) => ({
+        ...mod,
+        updateAvailable: index === 0 ? false : null,
+      })),
+    });
+    await openInstalled();
+
+    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
+  });
+
+  it('is text, with no button to update or to check for updates', async () => {
+    await openInstalled();
+
+    expect(screen.queryByRole('button', { name: /atualizar|verificar/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /atualizar|verificar/i })).not.toBeInTheDocument();
+  });
+
+  it('shows it in the details of the mod too', async () => {
+    const user = userEvent.setup();
+    await openInstalled();
+
+    await user.click(screen.getByRole('button', { name: 'Example Vehicles' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Example Vehicles' });
+    expect(within(dialog).getByText(NOTICE)).toBeInTheDocument();
+  });
+
+  it('has no accessibility violations with the notice on screen', async () => {
+    const { list } = await openInstalled();
+
+    expect(await axe(list)).toHaveNoViolations();
+  });
+});
+
 describe('removing a mod', () => {
   it('explains that a mod whose map is in use cannot be removed, with no password field', async () => {
     const user = userEvent.setup();

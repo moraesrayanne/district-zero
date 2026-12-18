@@ -124,6 +124,7 @@ apps/api/src/
     server-state/         máquina de estados (eventos → estado)
     auto-shutdown/        a decisão do desligamento automático: função pura dos dados da rodada para "contar, esperar ou desligar"
     log-markers/          leitores de SteamCMD, etapas de inicialização, SERVER STARTED, mods carregados
+    workshop-registry/    leitor do `appworkshop_108600.acf`: a data da versão instalada de cada mod (aviso de atualização, MOD-08)
   platform/               Adaptadores (implementam as portas que os módulos declaram)
     db/                   conexão SQLite, esquema, migrações
     controller-client/    cliente HTTP do controller e o simulador (só fora de produção)

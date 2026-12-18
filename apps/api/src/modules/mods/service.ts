@@ -22,6 +22,7 @@ import { IniError, readModLines, type ModLines } from '../../core/ini';
 import { type Clock } from '../../platform/clock';
 import { readDescription } from './description';
 import { readModInfo, type ModInfo } from './mod-info';
+import { noInstalledVersions, type InstalledVersionSource } from './workshop-registry';
 import { type Logger } from '../../platform/logger';
 import {
   unknownLoadResults,
@@ -106,6 +107,8 @@ export interface ModsServiceDeps {
   activity: ModActivity;
   logger?: Pick<Logger, 'error'>;
   loadResults?: ModLoadResults;
+  // The version of each mod the SteamCMD has installed; nothing known when left out.
+  installedVersions?: InstalledVersionSource;
   // Per kind of answer; the oldest goes first.
   maxEntries?: number;
 }
@@ -145,6 +148,21 @@ function offeredBy(folders: readonly WorkshopModFolder[]): Offered[] {
   });
 }
 
+// The Steam says when the author last changed the item; the registry of the SteamCMD says when the
+// author published the version that is installed (not when it was downloaded). A later date on the
+// Steam means a newer version, downloaded at the next start. Either side missing: not known.
+//
+// Known limit: the author who only edits the text of the page may also move the date of the Steam,
+// with nothing new to download, and the notice would show. Whether it goes away at the next start
+// is not confirmed (spike #281). Comparing `hcontent_file` of the Steam with the manifest of the
+// registry may tell the two cases apart; not checked.
+function updateAvailable(steam: string | undefined, installed: Date | undefined): boolean | null {
+  if (steam === undefined || installed === undefined) return null;
+  const published = Date.parse(steam);
+  if (Number.isNaN(published)) return null;
+  return published > installed.getTime();
+}
+
 const unique = (items: readonly string[]) => [...new Set(items)];
 
 const MAX_TITLE = 200;
@@ -178,6 +196,7 @@ export function createModsService({
   activity,
   logger,
   loadResults = unknownLoadResults,
+  installedVersions = noInstalledVersions,
   maxEntries = MAX_CACHE_ENTRIES,
 }: ModsServiceDeps): ModsService {
   const searches = createCache<WorkshopSearchResult>(clock, SEARCH_TTL_MS, maxEntries);
@@ -238,6 +257,7 @@ export function createModsService({
     const steamInfo = withSteam
       ? await fromSteam([...inFile, ...waiting])
       : new Map<string, WorkshopItemDetails>();
+    const installedAt = withSteam ? await installedVersions.read() : null;
     const willBeActive = new Set([...pendingInstalls.values()].flatMap((intent) => intent.modIds));
 
     const active = new Set(lines.mods);
@@ -314,6 +334,9 @@ export function createModsService({
             ? 'pending_download'
             : loadResults.statusOf({ workshopId, modIds: activeIds }),
         pending: removing.has(workshopId) ? 'remove' : listed ? null : 'install',
+        updateAvailable: listed
+          ? updateAvailable(info?.updatedAt, installedAt?.get(workshopId))
+          : null,
       });
     }
 

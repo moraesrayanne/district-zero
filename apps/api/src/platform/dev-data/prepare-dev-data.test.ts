@@ -86,6 +86,20 @@ describe('prepareDevData', () => {
     );
   });
 
+  it('copies the example Workshop registry once and leaves an existing one alone', async () => {
+    const base = path.join(root, 'dev');
+    const exampleWorkshopRegistry = path.join(root, 'appworkshop_108600.acf');
+    writeFileSync(exampleWorkshopRegistry, 'example');
+    const target = path.join(base, 'steamapps', 'workshop', 'appworkshop_108600.acf');
+
+    await prepareDevData(configIn(base), { exampleIni, exampleWorkshopRegistry });
+    expect(readFileSync(target, 'utf8')).toBe('example');
+
+    writeFileSync(target, 'mine');
+    await prepareDevData(configIn(base), { exampleIni, exampleWorkshopRegistry });
+    expect(readFileSync(target, 'utf8')).toBe('mine');
+  });
+
   it('copies the example SandboxVars.lua once and leaves an existing one alone', async () => {
     const base = path.join(root, 'dev');
     const exampleSandboxVars = path.join(root, 'sandbox-vars.lua');
