@@ -110,6 +110,10 @@ export const InstalledMod = z.strictObject({
   status: ModStatus,
   // A change that waits for the next start: an install that is not in the file yet, or a removal.
   pending: z.enum(['install', 'remove']).nullable(),
+  // true: the author published a version after the one installed, and the next start downloads it.
+  // false: up to date. null: not known (the Steam does not answer, the registry of the SteamCMD is
+  // not readable or has no entry for the item).
+  updateAvailable: z.boolean().nullable(),
 });
 export type InstalledMod = z.infer<typeof InstalledMod>;
 

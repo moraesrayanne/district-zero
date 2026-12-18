@@ -67,6 +67,7 @@ import {
   createModLoadChecks,
   createModLoadRepository,
   createModsRoutes,
+  createInstalledVersionReader,
   createModsService,
   type ModsService,
 } from '../modules/mods';
@@ -315,6 +316,7 @@ export async function createApp(config: Config) {
     clock,
     ini: modIni,
     loadResults: modLoadChecks.results,
+    installedVersions: createInstalledVersionReader({ dir: config.dirs.steamapps, logger }),
     backup,
     activity,
     logger,
