@@ -1,6 +1,11 @@
 import { fileURLToPath } from 'node:url';
 import { loadConfigOrExit } from '../config';
-import { EXAMPLE_INI, EXAMPLE_MANIFEST, prepareDevData } from './prepare-dev-data';
+import {
+  EXAMPLE_INI,
+  EXAMPLE_MANIFEST,
+  EXAMPLE_WORKSHOP_REGISTRY,
+  prepareDevData,
+} from './prepare-dev-data';
 
 // Run by `yarn dev` before the API starts (the dev:prepare script).
 const { config } = loadConfigOrExit();
@@ -14,6 +19,9 @@ const exampleIni = fileURLToPath(new URL(`../../../test/fixtures/${EXAMPLE_INI}`
 const exampleManifest = fileURLToPath(
   new URL(`../../../test/fixtures/${EXAMPLE_MANIFEST}`, import.meta.url),
 );
+const exampleWorkshopRegistry = fileURLToPath(
+  new URL(`../../../test/fixtures/${EXAMPLE_WORKSHOP_REGISTRY}`, import.meta.url),
+);
 const exampleSandboxVars = fileURLToPath(
   new URL('../../../test/fixtures/lua/sandbox-vars.lua', import.meta.url),
 );
@@ -23,6 +31,7 @@ const exampleBackupResult = fileURLToPath(
 const { createdIni } = await prepareDevData(config, {
   exampleIni,
   exampleManifest,
+  exampleWorkshopRegistry,
   exampleSandboxVars,
   exampleBackupResult,
 });

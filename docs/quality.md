@@ -249,7 +249,27 @@ real na janela de validação. A tela é `/players/history`, aberta por "Ver his
 | ------------------------------ | ----------------------------------- | ---------- | ---- | ------ |
 | Histórico de jogadores: 1 a 11 | Compose local e janela de validação | a conferir |      |        |
 
-## 9. Resultados já registrados
+## 9. Conferência manual: aviso de atualização dos mods (MOD-08, épico E17)
+
+O que só o navegador e o jogo mostram (ADR-0013). Como o aviso funciona e onde erra:
+[`runbook/mod-update-notice.md`](runbook/mod-update-notice.md). Rode com o simulador e, depois, com o
+jogo real na janela de validação. A tela é `/mods?tab=installed`.
+
+1. Mod desatualizado: o cartão mostra "Atualização disponível, será baixada ao ligar", com ícone e texto,
+   e o mesmo aviso aparece no diálogo de detalhes. Não há botão de atualizar nem de verificar.
+2. Mod em dia: nenhum aviso.
+3. Steam fora do ar (sem chave ou sem rede): a lista aparece como sempre, sem aviso em nenhum mod.
+4. Depois de um "Ligar" que baixou a versão nova: o aviso some sozinho na listagem seguinte.
+5. Leitor de tela: o aviso é lido como parte da situação do mod, não só pela cor.
+6. Na VPS, quando um autor atualizar um mod de verdade: o aviso aparece antes de ligar e some depois.
+   Anote também se um mod que o autor só reescreveu na página (sem versão nova) dispara o aviso e se
+   ele some no "Ligar" seguinte: é o caso que o spike não confirmou.
+
+| Verificação                          | Onde                                | Resultado  | Data | Versão |
+| ------------------------------------ | ----------------------------------- | ---------- | ---- | ------ |
+| Aviso de atualização dos mods: 1 a 6 | Compose local e janela de validação | a conferir |      |        |
+
+## 10. Resultados já registrados
 
 | Data       | Meta                                     | Resultado                                                                                                                                                      | Como                                                             |
 | ---------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |

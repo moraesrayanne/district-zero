@@ -128,7 +128,7 @@ apps/api/src/
 │   │   └── service.test.ts         testes ao lado do código
 │   ├── server/                     supervisor, energia e o fluxo do log ao vivo (`log-routes.ts`, `GET /api/server/log`)
 │   │   └── players/                jogadores online: serviço, rota e portas (leitura do `*_user.txt`)
-│   ├── mods/                       instalados, Workshop, instalar, remover e a situação depois de ligar
+│   ├── mods/                       instalados, Workshop, instalar, remover, a situação depois de ligar e o aviso de atualização (`workshop-registry.ts`: leitor do `.acf`)
 │   ├── changes/                    pendências, aplicar, descartar, desfazer
 │   ├── activity/                   registro de atividade
 │   ├── metrics/                    coleta e histórico
@@ -145,7 +145,8 @@ apps/api/src/
 │   ├── errors/                     `AppError`: erro com código, lançado pelos módulos
 │   ├── server-state/               máquina de estados (evento → estado) e o prazo de "Falhou ao ligar"
 │   ├── auto-shutdown/              a decisão do desligamento automático (função pura: dados da rodada → contar, esperar ou desligar)
-│   ├── app-manifest/               lê o `appmanifest_380870.acf` (KeyValues): build, data, ramo
+│   ├── app-manifest/               lê o `appmanifest_380870.acf` (KeyValues): build, data, ramo; o leitor KeyValues é compartilhado
+│   ├── workshop-registry/          lê o `appworkshop_108600.acf` do SteamCMD: a data da versão instalada de cada mod (`timeupdated`)
 │   ├── log-markers/                reconhece SteamCMD, etapas, SERVER STARTED, mods; sanitiza linhas de log (`sanitizeLiveLogLine` esconde senhas, IPs e SteamIDs do log ao vivo) e deriva o nível da linha (`logLevelOf`)
 │   └── user-log/                   `*_user.txt` → entradas e saídas, e quem está online
 │
