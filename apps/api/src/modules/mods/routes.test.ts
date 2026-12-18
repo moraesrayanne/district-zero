@@ -6,6 +6,8 @@ import {
   WorkshopItemDetails,
   WorkshopSearchResult,
 } from '@dz/shared';
+import { fileURLToPath } from 'node:url';
+import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FAKE_STEAM_KEY, useSteamServer } from '../../../test/msw/steam';
 import { WORKSHOP_FIXTURES } from '../../../test/workshop';
@@ -14,19 +16,25 @@ import { createSecurityFixture, type SecurityFixture } from '../../app/test-supp
 import { AppError } from '../../core/errors/app-error';
 import { createFakePasswordConfirmation } from '../auth';
 import { createFakeClock } from '../../platform/clock';
-import { createSteamWorkshop } from '../../platform/steam/workshop';
+import { createSteamWorkshop, STEAM_API_URL } from '../../platform/steam/workshop';
 import { createWorkshopFiles } from '../../platform/workshop-files';
 import { createModsRoutes } from './routes';
 import { createModsService } from './service';
+import { createInstalledVersionReader, type InstalledVersionSource } from './workshop-registry';
 import { noInstalledSources } from './test-support';
 
-const { calls } = useSteamServer();
+const { server, calls } = useSteamServer();
 
 let fixture: SecurityFixture;
 let cookie: string;
 let app: ReturnType<typeof buildApp>;
 
-function open(apiKey: string | null, installed: Partial<typeof noInstalledSources> = {}) {
+function open(
+  apiKey: string | null,
+  installed: Partial<typeof noInstalledSources> & {
+    installedVersions?: InstalledVersionSource;
+  } = {},
+) {
   const mods = createModsService({
     ...noInstalledSources,
     ...installed,
@@ -103,6 +111,58 @@ describe('GET /api/mods', () => {
 
   it('refuses a query it does not know', async () => {
     expect((await get('/api/mods?path=/etc')).statusCode).toBe(400);
+  });
+});
+
+describe('GET /api/mods: the update notice, from the synthetic registry of the SteamCMD', () => {
+  const ini = [
+    'Mods=',
+    'WorkshopItems=1000000001;1000000002;1000000003',
+    'Map=Muldraugh, KY',
+    '',
+  ].join('\n');
+  const STEAMAPPS = fileURLToPath(new URL('../../../test/fixtures/steamapps', import.meta.url));
+
+  async function noticesOf() {
+    await app.close();
+    open(FAKE_STEAM_KEY, {
+      ini: { read: () => Promise.resolve(ini) },
+      workshopFiles: createWorkshopFiles({
+        dir: WORKSHOP_FIXTURES,
+        logger: { warn: () => undefined },
+      }),
+      installedVersions: createInstalledVersionReader({
+        dir: STEAMAPPS,
+        logger: { warn: () => undefined },
+      }),
+    });
+    const response = await get('/api/mods');
+    expect(response.statusCode).toBe(200);
+    const body = InstalledModsResponse.parse(response.json());
+    return body.items.map((item) => [item.workshopId, item.updateAvailable]);
+  }
+
+  it('says true for the mod the author published after the installed version, false for the others', async () => {
+    expect(await noticesOf()).toEqual([
+      ['1000000001', false],
+      ['1000000002', true],
+      ['1000000003', false],
+    ]);
+  });
+
+  it('says nothing (null) for every mod when the Steam is down, and still lists them', async () => {
+    server.use(
+      http.get(
+        `${STEAM_API_URL}/IPublishedFileService/:method/v1/`,
+        () => new HttpResponse(null, { status: 500 }),
+      ),
+    );
+
+    expect(await noticesOf()).toEqual([
+      ['1000000001', null],
+      ['1000000002', null],
+      ['1000000003', null],
+    ]);
   });
 });
 
