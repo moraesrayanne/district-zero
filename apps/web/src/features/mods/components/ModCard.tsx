@@ -140,7 +140,7 @@ export function ModCard({ mod, warnings, onRemove, onOpen }: ModCardProps) {
           </ul>
         )}
       </div>
-      <ModStatus status={mod.status} pending={mod.pending} />
+      <ModStatus status={mod.status} pending={mod.pending} updateAvailable={mod.updateAvailable} />
       <div className="relative z-10 justify-self-end">
         <RemoveAction mod={mod} onRemove={onRemove} />
       </div>

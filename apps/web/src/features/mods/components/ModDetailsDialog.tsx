@@ -82,7 +82,11 @@ function ServerState({
   return (
     <Section title="Situação no servidor">
       <div className="flex flex-col gap-2 rounded-md border border-border bg-surface-1 px-3 py-2.5">
-        <ModStatus status={mod.status} pending={mod.pending} />
+        <ModStatus
+          status={mod.status}
+          pending={mod.pending}
+          updateAvailable={mod.updateAvailable}
+        />
         <p className="text-xs text-text-muted">
           Posição na lista de mods: {position} de {total}
         </p>
