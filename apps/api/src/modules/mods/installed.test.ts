@@ -8,6 +8,7 @@ import { createFakeClock } from '../../platform/clock';
 import { createSteamWorkshop, STEAM_API_URL } from '../../platform/steam/workshop';
 import { createWorkshopFiles } from '../../platform/workshop-files';
 import { type ModLoadResults } from './ports';
+import { type InstalledVersionSource } from './workshop-registry';
 import { createModsService } from './service';
 import { noInstalledSources } from './test-support';
 
@@ -52,6 +53,7 @@ interface World {
   pending?: ChangeIntent[];
   installs?: ModInstallIntent[];
   loadResults?: ModLoadResults;
+  installedVersions?: InstalledVersionSource;
   apiKey?: string | null;
 }
 
@@ -61,6 +63,7 @@ function setup(world: World = {}) {
     pending = [],
     installs = [],
     loadResults,
+    installedVersions,
     apiKey = FAKE_STEAM_KEY,
   } = world;
   return createModsService({
@@ -91,6 +94,7 @@ function setup(world: World = {}) {
       serverIsOff: () => true,
     },
     ...(loadResults ? { loadResults } : {}),
+    ...(installedVersions ? { installedVersions } : {}),
   });
 }
 
@@ -369,5 +373,131 @@ describe('listInstalled', () => {
 
     expect(JSON.stringify(response)).not.toContain(SECRET);
     expect(JSON.stringify(response)).not.toContain('Synthetic');
+  });
+});
+
+// The Steam says 1765000000 for the items 1000000001 to 1000000003 (steam/details-*.json).
+const STEAM_UPDATED = 1_765_000_000;
+
+function registryWith(dates: Record<string, number> | null): InstalledVersionSource {
+  return {
+    read: () =>
+      Promise.resolve(
+        dates === null
+          ? null
+          : new Map(Object.entries(dates).map(([id, seconds]) => [id, new Date(seconds * 1000)])),
+      ),
+  };
+}
+
+describe('listInstalled: update available', () => {
+  const ini = iniWith({ items: ['1000000001', '1000000002', '1000000003'] });
+
+  it('is true when the Steam has a version newer than the installed one, false when it is the same', async () => {
+    const installedVersions = registryWith({
+      '1000000001': STEAM_UPDATED,
+      '1000000002': STEAM_UPDATED - 86_400,
+      '1000000003': STEAM_UPDATED + 60,
+    });
+
+    const { items } = await setup({ ini, installedVersions }).listInstalled();
+
+    expect(items.map((item) => [item.workshopId, item.updateAvailable])).toEqual([
+      ['1000000001', false],
+      ['1000000002', true],
+      ['1000000003', false],
+    ]);
+  });
+
+  it('goes back to false once the registry has the new date, as after a start that downloaded it', async () => {
+    const dates: Record<string, number> = { '1000000002': STEAM_UPDATED - 86_400 };
+    const installedVersions: InstalledVersionSource = {
+      read: () => registryWith(dates).read(),
+    };
+    const service = setup({ ini, installedVersions });
+
+    expect((await service.listInstalled()).items[1]?.updateAvailable).toBe(true);
+    dates['1000000002'] = STEAM_UPDATED;
+
+    expect((await service.listInstalled()).items[1]?.updateAvailable).toBe(false);
+  });
+
+  it('is null for every item when the registry cannot be read, and the list works as before', async () => {
+    const { items } = await setup({
+      ini,
+      installedVersions: registryWith(null),
+    }).listInstalled();
+
+    expect(items.map((item) => item.updateAvailable)).toEqual([null, null, null]);
+    expect(items.map((item) => item.title)).toEqual([
+      'Example Vehicle Pack',
+      'Example Library',
+      'Example Map',
+    ]);
+  });
+
+  it('is null when no registry is wired in', async () => {
+    expect((await itemOf({ ini }, '1000000001')).updateAvailable).toBeNull();
+  });
+
+  it('is null for an item that has no entry in the registry', async () => {
+    const installedVersions = registryWith({ '1000000001': STEAM_UPDATED - 1 });
+
+    const { items } = await setup({ ini, installedVersions }).listInstalled();
+
+    expect(items.map((item) => item.updateAvailable)).toEqual([true, null, null]);
+  });
+
+  it('is null when the Steam is down, and the list works', async () => {
+    server.use(
+      http.get(
+        `${STEAM_API_URL}/IPublishedFileService/:method/v1/`,
+        () => new HttpResponse(null, { status: 500 }),
+      ),
+    );
+    const installedVersions = registryWith({ '1000000002': 1 });
+
+    const { items } = await setup({ ini, installedVersions }).listInstalled();
+
+    expect(items.map((item) => item.updateAvailable)).toEqual([null, null, null]);
+  });
+
+  it('is null for an install that waits, which has nothing downloaded to compare', async () => {
+    const pendingIni = iniWith({ items: ['1000000001'] });
+    const installedVersions = registryWith({ '1000000001': 1, '1000000002': 1 });
+
+    const { items } = await setup({
+      ini: pendingIni,
+      installs: [install('1000000002')],
+      pending: [install('1000000002')],
+      installedVersions,
+    }).listInstalled();
+
+    expect(items.map((item) => [item.workshopId, item.updateAvailable])).toEqual([
+      ['1000000001', true],
+      ['1000000002', null],
+    ]);
+  });
+
+  // Known limit (spike #281): an author who only edits the text of the page may move the date of the
+  // Steam with nothing new to download. From the dates alone it looks like an update.
+  it('cannot tell a new version from an edit of the text of the page: both show as an update', async () => {
+    const installedVersions = registryWith({ '1000000001': STEAM_UPDATED - 1 });
+
+    expect((await itemOf({ ini, installedVersions }, '1000000001')).updateAvailable).toBe(true);
+  });
+
+  it('reads the registry only for the list the page shows, never for the checks of an install', async () => {
+    let reads = 0;
+    const installedVersions: InstalledVersionSource = {
+      read: () => {
+        reads += 1;
+        return Promise.resolve(null);
+      },
+    };
+
+    await setup({ ini, installedVersions }).checkInstall('1000000001', 1);
+
+    expect(reads).toBe(0);
   });
 });
