@@ -20,7 +20,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/shared/ui/primitives/dialog';
-import { Skeleton } from '@/shared/ui/primitives/skeleton';
 import { formatRelative } from '@/shared/utils/datetime';
 import { formatNumber } from '@/shared/utils/number';
 
@@ -29,10 +28,11 @@ import { useInstalledMods } from '../hooks/useInstalledMods';
 import { steamItemUrl } from '../utils/steam';
 import { describeWarning } from '../utils/warnings';
 
-import { DescriptionText } from './DescriptionText';
+import { DescriptionSkeleton } from './DescriptionSkeleton';
 import { Chips } from './ModCard';
 import { ModImage } from './ModImage';
 import { ModStatus } from './ModStatus';
+import { TranslatedDescription } from './TranslatedDescription';
 
 interface ModDetailsDialogProps {
   workshopId: string;
@@ -150,7 +150,7 @@ function DescriptionBlock({
   item: ReturnType<typeof useWorkshopItem>;
   onRetry: () => void;
 }) {
-  if (item.data) return <DescriptionText raw={item.data.description} />;
+  if (item.data) return <TranslatedDescription raw={item.data.description} />;
 
   if (item.isError) {
     const { steamDown, text } = problemOf(item.error);
@@ -167,15 +167,7 @@ function DescriptionBlock({
     );
   }
 
-  return (
-    <div role="status" className="flex flex-col gap-2">
-      <span className="sr-only">Carregando os detalhes</span>
-      <Skeleton className="h-3.5 w-full" />
-      <Skeleton className="h-3.5 w-[92%]" />
-      <Skeleton className="h-3.5 w-[80%]" />
-      <Skeleton className="h-3.5 w-[60%]" />
-    </div>
-  );
+  return <DescriptionSkeleton label="Carregando os detalhes" />;
 }
 
 // The details of a Workshop item without leaving the Painel: the whole description as plain text,
