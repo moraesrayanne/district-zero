@@ -21,20 +21,21 @@ tela**. O Specs (`specs.dc.html`) define tokens, componentes, máquina de estado
 (`tela-*.dc.html`) definem o layout. Em caso de divergência entre uma tela e o Specs, perguntar à
 mantenedora.
 
-## Estado atual (2026-12-07)
-- PRD, arquitetura e ADRs 0001 a 0014 aceitos (o 0009 foi substituído pelo 0010).
+## Estado atual (2026-12-19)
+- PRD, arquitetura e ADRs 0001 a 0018 aceitos (o 0009 foi substituído pelo 0010).
 - Design pronto.
-- **Backlog aprovado** (2026-12-06).
-- **Todas as issues do backlog existem no GitHub** (2026-12-07): F0 e E1 a E11 com épico e
-  tarefas (sub-issues); E12 a E15 só como épicos, a detalhar antes de cada fase.
-- As recomendações das "Decisões em aberto" das issues #55 a #123 estão aprovadas: valem como
-  decisão na implementação, e a mantenedora ajusta o que precisar na hora.
+- **v1.0.0 publicada** (2026-12-19): tag e GitHub Release na `main`, com o MVP, o Mundo, os extras
+  da F3, o aviso de atualização dos mods e os perfis Administrador e Operador
+  ([ADR-0018](docs/adr/0018-permission-profiles.md)). Notas e checklist em
+  [`docs/releases/v1.0.0.md`](docs/releases/v1.0.0.md). Épicos E1 a E18 concluídos na `develop`.
+- A publicação na VPS é feita numa sessão local com SSH e o "sim" da mantenedora. O rc.6 foi o
+  último candidato publicado e validado de forma parcial (#117, por decisão da mantenedora).
 - Testes de ponta a ponta com Playwright adiados para a F3 ([ADR-0013](docs/adr/0013-defer-e2e-tests.md),
   épico E16, #125): o CI roda Vitest (unidade, integração e componentes); o que só dá para ver
   no navegador vira conferência manual.
-- F0-01, F0-02 e F0-03 concluídas.
-- Próximo passo: seguir a F0 a partir da F0-04 (#7).
-- Perfis de permissão (Administrador e Operador) decididos em 2026-12-19: [ADR-0018](docs/adr/0018-permission-profiles.md), épico E18 (#394).
+- Em aberto: configuração do repositório (#12 a #15), tarefas na VPS (#268, #280, #316, #326, #331,
+  #373), categoria "Mods" do Mundo (#266) e o PR de dependências do TypeScript 7 (#200).
+- O backup diário grava numa pasta local da VPS desde 2026-12-17; voltar ao Google Drive em janeiro.
 
 ## Idiomas
 - Interface e documentação (README, CONTRIBUTING, PRD, arquitetura, ADRs, backlog, issues) em
