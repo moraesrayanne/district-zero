@@ -71,7 +71,7 @@ feat/…  fix/…  docs/…  chore/…  test/…  refactor/…  ci/…
 ### Releases
 
 - Versões em SemVer, começando em `0.1.0`; o MVP (F1) fecha a `1.0.0`.
-- O PR de release (`develop` → `main`) tem o título `release: vX.Y.Z` e lista o que entra.
+- O PR de release (`develop` → `main`) tem o título `chore: release vX.Y.Z` e lista o que entra.
 - Depois do merge: tag `vX.Y.Z` e uma GitHub Release com as notas (geradas a partir dos PRs).
 - A publicação na VPS é manual e sempre de uma tag (`git checkout vX.Y.Z` +
   `docker compose up -d --build`), nunca de uma branch solta.

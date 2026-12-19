@@ -159,7 +159,7 @@ passa mesmo assim, graças ao `ci-ok`.
 
 ### Releases
 
-Quem mantém o projeto abre o PR de release (`develop` para `main`, título `release: vX.Y.Z`, merge
+Quem mantém o projeto abre o PR de release (`develop` para `main`, título `chore: release vX.Y.Z`, merge
 commit). Depois do merge vêm a tag `vX.Y.Z` e a GitHub Release. Quem contribui não precisa fazer
 isso.
 

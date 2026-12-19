@@ -1,6 +1,6 @@
 <!--
 PR de release: develop → main, com merge commit (ADR-0012).
-Título: "release: vX.Y.Z". Para usar este modelo, abra o PR com ?template=release.md no fim do link.
+Título: "chore: release vX.Y.Z". Para usar este modelo, abra o PR com ?template=release.md no fim do link.
 -->
 
 ## Release vX.Y.Z
