@@ -410,6 +410,7 @@ Podem mudar o desenho e devem ser conferidos antes ou durante as primeiras taref
 | [0014](adr/0014-game-update-detection.md)            | Detectar a nova versão do jogo pelo `api.steamcmd.net`, com falha silenciosa                    | Aceito                |
 | [0017](adr/0017-player-history.md)                   | Histórico de jogadores: só nome e horários, 90 dias, tela só do computador (BKP-04)             | Aceito                |
 | [0018](adr/0018-permission-profiles.md)              | Perfis de permissão: Administrador e Operador, verificados na API, mudança só pela CLI          | Aceito                |
+| [0019](adr/0019-character-export-mod.md)             | Aba Personagem: mod próprio, só de leitura, grava um JSON por conta; a API lê só o da pessoa    | Proposto              |
 
 Continuam em aberto no PRD (§16) e não são decididos aqui: proxy reverso compartilhado com outros
 serviços da VPS (#1: o dashboard sobe com o próprio Caddy; se o home lab for público, os dois passam
