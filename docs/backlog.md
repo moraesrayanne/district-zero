@@ -297,6 +297,7 @@ Critérios de aceite do épico #120. As tarefas E12-23 e E12-25 dependem do que 
 | E14 · Backups e log                 | BKP-01 (lista de backups), BKP-02 (log ao vivo, pausar e copiar)                                                                                                                                                                              |
 | E15 · Itens em aberto               | BKP-03 ("Criar backup agora": [ADR-0016](adr/0016-manual-backup-request.md), instalação e validação na VPS com a mantenedora), BKP-04 (histórico de jogadores: [ADR-0017](adr/0017-player-history.md), entra com nome e horários por 90 dias) |
 | E17 · Aviso de atualização dos mods | MOD-08: [runbook](runbook/mod-update-notice.md); leitor do `appworkshop_108600.acf`, regra `updateAvailable` e aviso na aba Instalados (épico #271)                                                                                           |
+| E18 · Perfis de permissão           | AUT-10 e AUT-11: [ADR-0018](adr/0018-permission-profiles.md); perfil no banco e na sessão, CLI, verificação na API com `403`, front por perfil e conferência (épico #394, tarefas #397 a #402)                                                |
 
 ### E16 · Testes ponta a ponta (Playwright)
 
