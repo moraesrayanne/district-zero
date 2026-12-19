@@ -1,6 +1,7 @@
 import type { InstalledMod, ModWarning, WorkshopItemDetails } from '@dz/shared';
 import { useState, type ReactNode } from 'react';
 
+import { useIsOperator } from '@/features/auth';
 import { isApiError } from '@/shared/api/errors';
 import {
   CloudOffIcon,
@@ -189,6 +190,7 @@ export function ModDetailsDialog({
 }: ModDetailsDialogProps) {
   const item = useWorkshopItem(workshopId);
   const installed = useInstalledMods();
+  const readOnly = useIsOperator();
   // Radix returns the focus to its own trigger, which does not exist when the screen owns `open`.
   const [opener] = useState(() => document.activeElement);
 
@@ -259,7 +261,7 @@ export function ModDetailsDialog({
   );
 
   // Not before the list answers: the mod may already be there.
-  const installButton = !installed.isPending && !mod && (
+  const installButton = !readOnly && !installed.isPending && !mod && (
     <Button
       onClick={() => {
         onInstall(workshopId);

@@ -1,3 +1,4 @@
+import { useIsOperator } from '@/features/auth';
 import { isApiError } from '@/shared/api/errors';
 import { useNow } from '@/shared/hooks/useNow';
 import { AutoShutdownCard, type AutoShutdownLayout } from '@/shared/ui/AutoShutdownCard';
@@ -44,6 +45,7 @@ export function AutoShutdownSection({ layout, snapshot }: AutoShutdownSectionPro
   const query = useAutoShutdown();
   const save = useSetAutoShutdown();
   const now = useNow(COUNTDOWN_REFRESH_MS);
+  const readOnly = useIsOperator();
 
   const change = (next: AutoShutdownChange) =>
     save.mutate(next, {
@@ -70,6 +72,7 @@ export function AutoShutdownSection({ layout, snapshot }: AutoShutdownSectionPro
         remainingMin={status === 'on' ? (autoShutdown.remainingMin ?? undefined) : undefined}
         countdownStartedAt={autoShutdown.countdownStartedAt ?? undefined}
         playersOnline={isLive(status) ? players.length : 0}
+        readOnly={readOnly}
         {...handlers}
       />
     );
@@ -78,7 +81,14 @@ export function AutoShutdownSection({ layout, snapshot }: AutoShutdownSectionPro
   if (!query.data) {
     if (!query.isError) return <SectionSkeleton layout={layout} />;
     return (
-      <AutoShutdownCard layout={layout} unavailable enabled={false} minutes={0} playersOnline={0} />
+      <AutoShutdownCard
+        layout={layout}
+        unavailable
+        readOnly={readOnly}
+        enabled={false}
+        minutes={0}
+        playersOnline={0}
+      />
     );
   }
 
@@ -91,6 +101,7 @@ export function AutoShutdownSection({ layout, snapshot }: AutoShutdownSectionPro
     <AutoShutdownCard
       layout={layout}
       {...cardStateOf(query.data, query.dataUpdatedAt, now, snapshot.players.length)}
+      readOnly={readOnly}
       minutesError={refused}
       {...handlers}
     />

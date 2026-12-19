@@ -10,6 +10,31 @@ import { AutoShutdownCard, type AutoShutdownCardProps } from './AutoShutdownCard
 
 const BASE: AutoShutdownCardProps = { enabled: true, minutes: 30, playersOnline: 0 };
 
+describe('AutoShutdownCard (read only)', () => {
+  it('gives only the state and the countdown, with no switch and no field', () => {
+    render(
+      <AutoShutdownCard
+        {...BASE}
+        readOnly
+        remainingMin={12}
+        countdownStartedAt="2026-12-08T18:30:00.000Z"
+      />,
+    );
+
+    expect(screen.getByText('Desliga em 12 min se ninguém entrar')).toBeVisible();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Desligar após/)).not.toBeInTheDocument();
+  });
+
+  it('has no controls when the situation could not be read either', () => {
+    render(<AutoShutdownCard {...BASE} readOnly unavailable />);
+
+    expect(screen.getByText('Sem informação')).toBeVisible();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Desligar após/)).not.toBeInTheDocument();
+  });
+});
+
 describe('AutoShutdownCard (card)', () => {
   it('says it is off when disabled and locks the field', () => {
     render(<AutoShutdownCard {...BASE} enabled={false} />);

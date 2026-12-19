@@ -8,6 +8,7 @@ import { axe } from '@/test/axe';
 import { setViewportWidth } from '@/test/match-media';
 import {
   alertsState,
+  authState,
   changesState,
   http,
   HttpResponse,
@@ -115,6 +116,18 @@ async function markFailureAsSeen(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('the failure of the backup', () => {
+  it('shows the Operador the failure and the details, and no mark of seen', async () => {
+    authState.set({ state: 'active', user: { id: 7, username: 'irmao', role: 'operator' } });
+    await open([FAILED]);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('O backup falhou');
+    expect(screen.getByRole('button', { name: 'Ver detalhes' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Marcar como visto' })).not.toBeInTheDocument();
+    });
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
   it('shows the date, the reason and the last good backup, with the two actions', async () => {
     await open([FAILED]);
 

@@ -19,6 +19,8 @@ interface SettingRowProps {
   autoLinked: boolean;
   // What the server said is wrong with the value; it goes away when the person edits the option.
   serverError?: string;
+  // The Operador reads the options: no field changes and nothing to restore.
+  readOnly?: boolean;
   onChange: (value: SettingValue) => void;
   onRestore: () => void;
 }
@@ -36,6 +38,7 @@ export function SettingRow({
   conflict,
   autoLinked,
   serverError,
+  readOnly = false,
   onChange,
   onRestore,
 }: SettingRowProps) {
@@ -132,10 +135,11 @@ export function SettingRow({
         setting={setting}
         value={value}
         serverError={serverError}
+        disabled={readOnly}
         onChange={onChange}
       />
       <div className="justify-self-end">
-        {changed && !locked && (
+        {changed && !locked && !readOnly && (
           <button
             type="button"
             title="Restaurar padrão"

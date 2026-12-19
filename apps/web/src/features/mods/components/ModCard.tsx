@@ -1,6 +1,7 @@
 import type { InstalledMod, ModWarning } from '@dz/shared';
 import { Link } from '@tanstack/react-router';
 
+import { useIsOperator } from '@/features/auth';
 import { ExternalLinkIcon, LockIcon, TriangleMarkIcon } from '@/shared/ui/icons';
 
 import { steamItemUrl } from '../utils/steam';
@@ -57,6 +58,10 @@ function RemoveAction({
   mod: InstalledMod;
   onRemove: (mod: InstalledMod) => void;
 }) {
+  const readOnly = useIsOperator();
+  // The Operador only reads the list: removing is the Administrador's.
+  if (readOnly) return null;
+
   if (mod.pending) {
     return (
       <p className="max-w-[180px] text-right text-xs leading-normal text-text-muted">

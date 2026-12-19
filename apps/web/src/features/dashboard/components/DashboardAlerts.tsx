@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 
 import { AlertsList } from '@/app/layout/AlertsList';
+import { useIsOperator } from '@/features/auth';
 import { Banner } from '@/shared/ui/Banner';
 import { WifiOffIcon } from '@/shared/ui/icons';
 import { Button } from '@/shared/ui/primitives/button';
@@ -31,6 +32,7 @@ interface DashboardAlertsProps {
 export function DashboardAlerts({ snapshot, layout, onRestartToApply }: DashboardAlertsProps) {
   const queryClient = useQueryClient();
   const mobile = layout === 'mobile';
+  const operator = useIsOperator();
   const failure = DASHBOARD_MOCK ? snapshot.backup.failure : null;
 
   return (
@@ -46,7 +48,8 @@ export function DashboardAlerts({ snapshot, layout, onRestartToApply }: Dashboar
               : `${formatShortDayTime(failure.at)} · ${failure.reason}: ${failure.detail}. O último backup válido é de ${formatShortDayTime(failure.lastValidAt)}.`
           }
           actions={
-            !mobile && (
+            !mobile &&
+            !operator && (
               <Button
                 size="sm"
                 variant="danger"

@@ -1,13 +1,16 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { Suspense } from 'react';
 
+import { AdminOnly } from '@/app/guards/AdminOnly';
 import { requireSession } from '@/app/guards/require-session';
 import { LogPage } from '@/features/log';
 
 function LogPageRoute() {
   return (
     <Suspense fallback={null}>
-      <LogPage />
+      <AdminOnly>
+        <LogPage />
+      </AdminOnly>
     </Suspense>
   );
 }

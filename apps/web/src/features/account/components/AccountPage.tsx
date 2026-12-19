@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 
 import { PageHeader } from '@/app/layout/PageHeader';
-import { useSessionUser } from '@/features/auth';
+import { ROLE_LABELS, useSessionUser } from '@/features/auth';
 
 import { LockedBanner } from './LockedBanner';
 import { PasswordCard } from './PasswordCard';
@@ -20,7 +20,7 @@ export function AccountPage() {
   return (
     <>
       <PageHeader
-        eyebrow={user ? `${user.username} · Administrador` : 'Sua conta'}
+        eyebrow={user ? `${user.username} · ${ROLE_LABELS[user.role]}` : 'Sua conta'}
         title="Conta"
         alerts={lockedUntil && <LockedBanner lockedUntil={lockedUntil} onElapsed={clearLock} />}
       />

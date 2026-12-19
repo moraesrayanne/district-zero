@@ -1,4 +1,5 @@
 import type { WorkshopItemSummary } from '@dz/shared';
+import { useIsOperator } from '@/features/auth';
 import { CheckIcon, ClockIcon, ExternalLinkIcon } from '@/shared/ui/icons';
 import { Button } from '@/shared/ui/primitives/button';
 import { formatRelative } from '@/shared/utils/datetime';
@@ -22,6 +23,8 @@ interface WorkshopResultCardProps {
 const MAX_TAGS = 3;
 
 function InstallAction({ item, installed, onInstall }: WorkshopResultCardProps) {
+  const readOnly = useIsOperator();
+
   // The button stays where it was, unavailable, and says why: icon and text, never only color.
   if (installed) {
     const pending = installed === 'pending_install';
@@ -38,6 +41,9 @@ function InstallAction({ item, installed, onInstall }: WorkshopResultCardProps) 
       </Button>
     );
   }
+
+  // The Operador only looks at the Workshop: installing is the Administrador's.
+  if (readOnly) return null;
 
   return (
     <Button

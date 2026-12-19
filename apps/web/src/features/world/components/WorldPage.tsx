@@ -3,8 +3,9 @@ import { useLocation } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 
 import { AlertArea } from '@/app/layout/AlertArea';
-import { useSessionUser } from '@/features/auth';
+import { useIsOperator, useSessionUser } from '@/features/auth';
 import { ERROR_MESSAGES, isApiError } from '@/shared/api/errors';
+import { Banner } from '@/shared/ui/Banner';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { Button } from '@/shared/ui/primitives/button';
 import { Skeleton } from '@/shared/ui/primitives/skeleton';
@@ -98,6 +99,7 @@ export function WorldPage() {
   const [announcement, setAnnouncement] = useState('');
   const [announced, setAnnounced] = useState('');
   const me = useSessionUser()?.id ?? null;
+  const readOnly = useIsOperator();
   // What the server refused: by option (a value that does not fit) or as a whole (a reason that is
   // not about one option). The edits stay in both cases.
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
@@ -362,6 +364,7 @@ export function WorldPage() {
                   conflict={conflicts.get(setting.key)}
                   autoLinked={driver !== undefined && isLinkedEdit(setting, edits)}
                   serverError={serverErrors[setting.key]}
+                  readOnly={readOnly}
                   onChange={(value) => {
                     change(setting, value);
                   }}
@@ -384,7 +387,15 @@ export function WorldPage() {
           <p className="text-[13px] text-text-muted">{subtitle}</p>
           <PageTitle className="mt-0.5">Mundo</PageTitle>
         </div>
-        <AlertArea />
+        <AlertArea>
+          {readOnly && (
+            <Banner
+              tone="neutral"
+              title="Seu perfil só pode ver o Mundo"
+              description="Mudar as opções do jogo é com o Administrador. Os campos aparecem só para leitura."
+            />
+          )}
+        </AlertArea>
         <div className="flex items-center gap-2.5">
           <SearchField
             aria-label="Buscar opções"
@@ -463,9 +474,14 @@ export function WorldPage() {
             </Button>
           </>
         )}
-        {loaded && diff.length === 0 && !hasInvalid && (
+        {loaded && diff.length === 0 && !hasInvalid && !readOnly && (
           <span className="text-[13px] text-text-muted">
             Tudo salvo. {changedCount} opções estão diferentes do padrão.
+          </span>
+        )}
+        {loaded && readOnly && (
+          <span className="text-[13px] text-text-muted">
+            {changedCount} opções estão diferentes do padrão.
           </span>
         )}
         {hasInvalid && (

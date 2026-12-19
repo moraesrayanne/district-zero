@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 
-import { useLogout } from '@/features/auth';
+import { ROLE_LABELS, useLogout, useRole } from '@/features/auth';
 import { MonitorIcon } from '@/shared/ui/icons';
 import { Button } from '@/shared/ui/primitives/button';
 import {
@@ -23,6 +23,7 @@ interface AccountSheetProps {
 // Password, 2FA and sessions are desktop-only areas, so the sheet only says where they are.
 export function AccountSheet({ open, onOpenChange, username }: AccountSheetProps) {
   const { signOut, isSigningOut } = useLogout();
+  const role = useRole();
   const cancelRef = useRef<HTMLButtonElement>(null);
 
   return (
@@ -48,7 +49,9 @@ export function AccountSheet({ open, onOpenChange, username }: AccountSheetProps
           </span>
           <div>
             <p className="text-base font-semibold">{username}</p>
-            <p className="text-[13.5px] text-text-muted">Administrador · sessão neste celular</p>
+            <p className="text-[13.5px] text-text-muted">
+              {role && `${ROLE_LABELS[role]} · `}sessão neste celular
+            </p>
           </div>
         </div>
         <div className="flex items-start gap-2.5 text-[13.5px] leading-[1.5] text-text-muted">

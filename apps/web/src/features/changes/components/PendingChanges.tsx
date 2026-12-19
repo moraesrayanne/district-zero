@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { useIsOperator } from '@/features/auth';
 import { useIsMobile } from '@/shared/hooks/useIsMobile';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
 import { Button } from '@/shared/ui/primitives/button';
@@ -22,11 +23,13 @@ function countText(count: number): string {
 }
 
 // The list of the changes that wait for the server to stop or restart, each with its author. A
-// phone only reads it: reviewing and discarding are done on a computer. Draws nothing when there
+// phone only reads it: reviewing and discarding are done on a computer, and only by the
+// Administrador. Draws nothing when there
 // is nothing pending.
 export function PendingChanges({ className }: PendingChangesProps) {
   const { data: items } = usePendingChanges();
   const isMobile = useIsMobile();
+  const operator = useIsOperator();
   const discard = useDiscardChange();
   const discardAll = useDiscardAllChanges();
   const [confirming, setConfirming] = useState(false);
@@ -57,7 +60,7 @@ export function PendingChanges({ className }: PendingChangesProps) {
               <time dateTime={item.createdAt} className="text-xs text-pending-muted">
                 {formatDateTime(item.createdAt)}
               </time>
-              {!isMobile && (
+              {!isMobile && !operator && (
                 <Button
                   size="sm"
                   variant="ghost"
@@ -77,7 +80,7 @@ export function PendingChanges({ className }: PendingChangesProps) {
           );
         })}
       </ul>
-      {!isMobile && (
+      {!isMobile && !operator && (
         <div className="mt-1 flex justify-end">
           <Button
             size="sm"

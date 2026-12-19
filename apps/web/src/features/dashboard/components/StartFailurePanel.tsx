@@ -2,6 +2,7 @@ import type { StartFailure } from '@dz/shared';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
+import { useIsOperator } from '@/features/auth';
 import { useCopyToClipboard } from '@/shared/hooks/useCopyToClipboard';
 import { buttonVariants } from '@/shared/ui/primitives/button-variants';
 import { Button } from '@/shared/ui/primitives/button';
@@ -28,6 +29,8 @@ interface StartFailurePanelProps {
 export function StartFailurePanel({ failure, undo }: StartFailurePanelProps) {
   const { copied, copy } = useCopyToClipboard();
   const lines = failure?.lines ?? [];
+  // The game log is the Administrador's: the Operador keeps the excerpt of the failure.
+  const operator = useIsOperator();
 
   const copyLines = async () => {
     if (await copy(lines.join('\n'))) return;
@@ -64,28 +67,32 @@ export function StartFailurePanel({ failure, undo }: StartFailurePanelProps) {
               Copiar linhas
             </Button>
           )}
-          <a
-            href={FULL_LOG_URL}
-            target="_blank"
-            rel="noopener"
-            className={cn(
-              buttonVariants({ variant: 'secondary', size: 'sm' }),
-              'px-3 py-1.5 text-[12.5px]',
-            )}
-          >
-            Ver o log completo
-            <span className="sr-only"> (abre em outra aba)</span>
-          </a>
-          {/* This panel is only in the layout of the computer, as the Log screen is. */}
-          <Link
-            to="/log"
-            className={cn(
-              buttonVariants({ variant: 'secondary', size: 'sm' }),
-              'px-3 py-1.5 text-[12.5px]',
-            )}
-          >
-            Abrir o log ao vivo
-          </Link>
+          {!operator && (
+            <>
+              <a
+                href={FULL_LOG_URL}
+                target="_blank"
+                rel="noopener"
+                className={cn(
+                  buttonVariants({ variant: 'secondary', size: 'sm' }),
+                  'px-3 py-1.5 text-[12.5px]',
+                )}
+              >
+                Ver o log completo
+                <span className="sr-only"> (abre em outra aba)</span>
+              </a>
+              {/* This panel is only in the layout of the computer, as the Log screen is. */}
+              <Link
+                to="/log"
+                className={cn(
+                  buttonVariants({ variant: 'secondary', size: 'sm' }),
+                  'px-3 py-1.5 text-[12.5px]',
+                )}
+              >
+                Abrir o log ao vivo
+              </Link>
+            </>
+          )}
           <span role="status" className="min-h-4 text-xs text-text-muted">
             {copied ? 'Linhas copiadas' : ''}
           </span>

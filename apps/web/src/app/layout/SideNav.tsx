@@ -1,6 +1,6 @@
 import { Link, useRouter } from '@tanstack/react-router';
 
-import { useLogout, useSessionUser } from '@/features/auth';
+import { ROLE_LABELS, useIsOperator, useLogout, useSessionUser } from '@/features/auth';
 import { useWorldPendingCount } from '@/features/changes';
 import { DASHBOARD_MOCK, usePendingCount } from '@/features/dashboard';
 import { Logo, NavIcon, SignOutIcon, type NavIconName } from '@/shared/ui/icons';
@@ -27,6 +27,9 @@ const NAV_ITEMS: readonly NavEntry[] = [
 // choice is a constant of the build, so the hooks always run in the same order.
 const useWorldBadge = DASHBOARD_MOCK ? usePendingCount : () => useWorldPendingCount();
 
+// Backups and Log are only for the Administrador: the API refuses them to the Operador.
+const ADMIN_ONLY: readonly NavEntry['to'][] = ['/backups', '/log'];
+
 const FOOTER_ITEM = 'flex min-w-0 flex-1 items-center gap-2.5 rounded-[8px] p-2 text-left';
 
 // 212 px, as in DZ Sidebar. The labels come from each route's staticData, so they live in one
@@ -34,6 +37,7 @@ const FOOTER_ITEM = 'flex min-w-0 flex-1 items-center gap-2.5 rounded-[8px] p-2 
 export function SideNav() {
   const router = useRouter();
   const user = useSessionUser();
+  const operator = useIsOperator();
   const { signOut, isSigningOut } = useLogout();
   const pendingCount = useWorldBadge();
   const labelOf = (to: NavEntry['to']) => router.routesByPath[to].options.staticData?.title ?? '';
@@ -48,7 +52,9 @@ export function SideNav() {
       </span>
       <span className="min-w-0">
         <span className="block truncate text-[13px] font-medium">{user?.username}</span>
-        <span className="block text-[11.5px] text-text-muted">Administrador</span>
+        <span className="block text-[11.5px] text-text-muted">
+          {user && ROLE_LABELS[user.role]}
+        </span>
       </span>
     </>
   );
@@ -62,18 +68,20 @@ export function SideNav() {
 
       <nav aria-label="Principal" className="flex flex-col gap-[3px]">
         <ul className="contents">
-          {NAV_ITEMS.map(({ to, icon }) => (
-            <li key={to}>
-              <NavItem
-                to={to}
-                icon={<NavIcon name={icon} />}
-                label={labelOf(to)}
-                // Pending changes are waiting on the world options and the mods; the Painel
-                // marks them on "Mundo", as DZ Sidebar does.
-                badge={to === '/world' ? pendingCount : undefined}
-              />
-            </li>
-          ))}
+          {NAV_ITEMS.filter(({ to }) => !(operator && ADMIN_ONLY.includes(to))).map(
+            ({ to, icon }) => (
+              <li key={to}>
+                <NavItem
+                  to={to}
+                  icon={<NavIcon name={icon} />}
+                  label={labelOf(to)}
+                  // Pending changes are waiting on the world options and the mods; the Painel
+                  // marks them on "Mundo", as DZ Sidebar does.
+                  badge={to === '/world' ? pendingCount : undefined}
+                />
+              </li>
+            ),
+          )}
         </ul>
       </nav>
 
