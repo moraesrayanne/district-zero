@@ -28,8 +28,9 @@ mantenedora.
   da F3, o aviso de atualização dos mods e os perfis Administrador e Operador
   ([ADR-0018](docs/adr/0018-permission-profiles.md)). Notas e checklist em
   [`docs/releases/v1.0.0.md`](docs/releases/v1.0.0.md). Épicos E1 a E18 concluídos na `develop`.
-- A publicação na VPS é feita numa sessão local com SSH e o "sim" da mantenedora. O rc.6 foi o
-  último candidato publicado e validado de forma parcial (#117, por decisão da mantenedora).
+- **A v1.0.0 está em produção na VPS** desde 2026-12-19, publicada numa sessão local com SSH e o
+  "sim" da mantenedora (cópia do banco antes; ponto de volta: rc.6 mais essa cópia). A validação na
+  VPS foi parcial (#117, por decisão da mantenedora). A conta do Operador foi criada pela CLI.
 - Testes de ponta a ponta com Playwright adiados para a F3 ([ADR-0013](docs/adr/0013-defer-e2e-tests.md),
   épico E16, #125): o CI roda Vitest (unidade, integração e componentes); o que só dá para ver
   no navegador vira conferência manual.
