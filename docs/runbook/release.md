@@ -541,12 +541,22 @@ cd <pasta-do-dashboard>
 # Criar um administrador (3 a 32 caracteres: letras, números, ".", "_" e "-")
 docker compose -f deploy/compose.yaml exec api node dist/cli.js create-user <usuario>
 
+# Criar um Operador (liga, desliga e reinicia o servidor; não mexe em mods, Mundo, Backups nem Log)
+docker compose -f deploy/compose.yaml exec api node dist/cli.js create-user <usuario> --role operator
+
+# Mudar o perfil de quem já existe (admin ou operator); a API usa o novo perfil na hora
+docker compose -f deploy/compose.yaml exec api node dist/cli.js set-role <usuario> operator
+
 # Redefinir a senha e o 2FA de alguém (encerra as sessões dela; pede confirmação)
 docker compose -f deploy/compose.yaml exec api node dist/cli.js reset-user <usuario>
 
 # Ver os comandos
 docker compose -f deploy/compose.yaml exec api node dist/cli.js --help
 ```
+
+O perfil de quem entra por `create-user` é Administrador, a menos que se passe `--role operator`
+([ADR-0018](../adr/0018-permission-profiles.md)). O último Administrador não pode ser rebaixado:
+o `set-role` recusa. Cada mudança de perfil aparece na Atividade, como ação do Sistema.
 
 A saída traz a senha temporária e até quando vale. No primeiro acesso, a pessoa troca a senha,
 cadastra o 2FA (QR code) e confirma com um código.
