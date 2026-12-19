@@ -269,7 +269,56 @@ jogo real na janela de validação. A tela é `/mods?tab=installed`.
 | ------------------------------------ | ----------------------------------- | ---------- | ---- | ------ |
 | Aviso de atualização dos mods: 1 a 6 | Compose local e janela de validação | a conferir |      |        |
 
-## 10. Resultados já registrados
+## 10. Conferência manual: perfis Administrador e Operador (AUT-10 e AUT-11, épico E18)
+
+O que só o navegador mostra (ADR-0013). O que cada perfil pode e como criar as contas:
+[`runbook/permission-profiles.md`](runbook/permission-profiles.md). Rode com o simulador (duas contas,
+uma de cada perfil, em dois navegadores ou numa janela anônima) e, no fim, na VPS, onde o primeiro uso
+real é a mantenedora criar a conta do irmão pela CLI e conferir. Use só nomes de teste.
+
+Entre como **Operador** e confira:
+
+1. Menu: Painel, Mods, Mundo e Atividade aparecem; Backups e Log não. O rodapé do menu e a tela Conta
+   dizem "Operador".
+2. Endereços diretos `/backups` e `/log`: aparece "Seu perfil não tem acesso a esta área", com o
+   caminho de volta ao Painel, e nenhum erro vermelho.
+3. Energia: Ligar, Desligar e Reiniciar funcionam e a Atividade registra a ação no nome do Operador.
+4. Mods, aba Instalados e aba Workshop: o aviso "Seu perfil só pode ver os mods" aparece; não há
+   Remover, Instalar nem o campo de Workshop ID; o diálogo de detalhes abre sem botão de instalar.
+5. Mundo: o aviso "Seu perfil só pode ver o Mundo" aparece; todos os campos estão desabilitados e não
+   há "Restaurar" nem "Revisar e salvar".
+6. Painel, cartão do desligamento automático: só o estado e a contagem regressiva, sem interruptor e
+   sem campo de minutos.
+7. Painel, com um backup que falhou: o alerta aparece com "Ver detalhes", sem "Marcar como visto" e
+   sem link para Backups.
+8. Painel, com mudanças pendentes de um Administrador: a lista aparece sem "Descartar" nem "Descartar
+   todas". Ao ligar o servidor, as mudanças são aplicadas.
+9. "Falhou ao ligar": o trecho do log e "Copiar linhas" aparecem, sem "Ver o log completo" nem "Abrir o
+   log ao vivo"; "Desfazer as últimas mudanças" funciona e pede a senha.
+10. Conta: trocar a senha e reconfigurar o 2FA funcionam.
+11. Chamada direta: com a sessão do Operador aberta, tente uma ação restrita pelo console do
+    navegador (por exemplo, um `fetch` de `POST /api/backups`). Esperado: `403` com a mensagem "Seu
+    perfil não permite fazer isso.", e a Atividade ganha a linha da tentativa negada, no nome dele.
+12. Celular (até 767 px): o Painel mostra o estado do desligamento automático em uma linha e os botões
+    de energia; as demais áreas mostram "Esta área só está disponível no computador".
+
+Entre como **Administrador** e confira:
+
+13. Nenhuma diferença em relação a antes: o menu tem as seis áreas, e Mods, Mundo, Backups, Log, o
+    desligamento automático e as pendências têm todos os controles.
+14. Pela CLI, rebaixar a conta de teste para Operador (`set-role`) e promovê-la de volta: a API passa
+    a usar o perfil novo na hora e a tela o acompanha na próxima leitura da sessão (até cerca de 30 s,
+    ou ao recarregar), sem sair e entrar. Rebaixar o último Administrador é recusado.
+
+Teclado e leitor de tela: percorra Mods, Mundo e o Painel como Operador. Esperado: os avisos de "só
+pode ver" são lidos, nenhum campo desabilitado recebe foco como se fosse editável e a ordem do foco é a
+mesma de antes.
+
+| Verificação                                         | Onde                | Resultado  | Data | Versão |
+| --------------------------------------------------- | ------------------- | ---------- | ---- | ------ |
+| Perfis: Operador (1 a 12) e Administrador (13 e 14) | Compose local e VPS | a conferir |      |        |
+
+## 11. Resultados já registrados
 
 | Data       | Meta                                     | Resultado                                                                                                                                                      | Como                                                             |
 | ---------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |

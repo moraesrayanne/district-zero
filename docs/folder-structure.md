@@ -107,13 +107,14 @@ packages/shared/src/
 ```
 apps/api/src/
 ├── main.ts                         sobe o servidor HTTP
-├── cli.ts                          comandos administrativos (criar usuário, redefinir senha e 2FA)
+├── cli.ts                          comandos administrativos (criar usuário, mudar o perfil, redefinir senha e 2FA)
 ├── cli/                            registro de comandos, ajuda, saída e a raiz de composição sem HTTP
-│   └── commands/                   um arquivo por comando (`version`; E3: usuário, senha, 2FA)
+│   └── commands/                   um arquivo por comando (`version`; E3: usuário, senha, 2FA; E18: `set-role`)
 │
 ├── app/                            liga tudo
 │   ├── composition-root.ts         cria os adaptadores e entrega aos módulos (injeção manual)
 │   ├── http.ts                     Fastify: plugins, erros, cookies, CSRF, rate limit
+│   ├── session-protection.ts       o ponto único que confere CSRF, sessão, estágio e perfil (`config.permission`) de cada rota
 │   ├── errors.ts                   tratador único de erros e 404 no formato de `shared/errors`
 │   ├── shutdown.ts                 encerramento limpo no SIGTERM e no SIGINT (limite de 10 s)
 │   └── self-check.ts               autoverificação das pastas montadas (ADR-0010)
@@ -217,7 +218,7 @@ apps/web/src/
 │   ├── router.tsx                  cria o roteador a partir de routeTree.gen.ts (gerado, no Git)
 │   ├── layout/                     AppShell, SideNav (computador), MobileHeader e AccountSheet (celular), PageHeader, área dos alertas, telas de erro
 │   ├── provisional/                peça temporária da tela inicial (estado da API)
-│   └── guards/                     exige login; DesktopOnlyNotice no celular
+│   └── guards/                     exige login; DesktopOnlyNotice no celular; AdminOnly no lugar de uma tela só do Administrador
 │
 ├── routes/                         rotas finas: só montam a tela com as features
 │   ├── __root.tsx                  monta o layout (com ou sem menu, conforme a rota)
@@ -239,7 +240,7 @@ apps/web/src/
 │   │   ├── utils/                  funções puras (ordenar, formatar, montar textos)
 │   │   └── index.ts                o que a feature expõe para as rotas
 │   │
-│   ├── auth/                       mesma estrutura: api.ts keys.ts hooks/ components/ utils/
+│   ├── auth/                       mesma estrutura: api.ts keys.ts hooks/ components/ utils/; `useRole` e `useIsOperator` leem o perfil da sessão
 │   ├── panel/                      MetricCard, HistoryChart, lista de jogadores
 │   ├── power/                      PowerControls, ServerStepper, falha ao ligar
 │   ├── changes/                    PendingChanges
