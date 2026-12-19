@@ -15,7 +15,6 @@ import { type FastifyRequest } from 'fastify';
 import { type FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { AppError } from '../../core/errors/app-error';
-import { type PasswordConfirmation } from '../auth';
 import { type ModsService } from './service';
 
 function userOf(request: FastifyRequest) {
@@ -29,7 +28,6 @@ function userOf(request: FastifyRequest) {
 // is not stored by the browser: it has a cache of its own in the service.
 export function createModsRoutes({
   mods,
-  passwordConfirmation,
 }: {
   mods: Pick<
     ModsService,
@@ -41,7 +39,6 @@ export function createModsRoutes({
     | 'checkRemoval'
     | 'removeMod'
   >;
-  passwordConfirmation: Pick<PasswordConfirmation, 'requirePasswordConfirmation'>;
 }): FastifyPluginCallbackZod {
   return (app, _options, done) => {
     app.get(
@@ -91,7 +88,7 @@ export function createModsRoutes({
       },
     );
 
-    // What the window of the removal tells before the password is asked: nothing here is an
+    // What the window of the removal tells before the removal is confirmed: nothing here is an
     // authorization, the removal checks everything again.
     app.get(
       '/api/mods/:workshopId/removal-check',
@@ -102,8 +99,8 @@ export function createModsRoutes({
       },
     );
 
-    // The password is checked (and taken out of the body) before the handler: a wrong one is
-    // INVALID_PASSWORD, never UNAUTHORIZED.
+    // No password here: the removal is undone by installing the mod again, and the window already
+    // asks for the acknowledgment. Session and CSRF come from the protection of the app.
     app.post(
       '/api/mods/:workshopId/remove',
       {
@@ -112,7 +109,6 @@ export function createModsRoutes({
           body: RemoveModRequest,
           response: { 200: RemoveModResponse },
         },
-        preHandler: passwordConfirmation.requirePasswordConfirmation(),
       },
       async (request, reply) => {
         void reply.header('cache-control', 'no-store');

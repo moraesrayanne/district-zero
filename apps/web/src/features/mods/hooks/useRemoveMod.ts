@@ -13,10 +13,7 @@ export function useRemoveMod() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ workshopId, password }: { workshopId: string; password: string }) =>
-      removeMod(workshopId, password),
-    // The password is a variable of the mutation: it must not outlive the dialog.
-    gcTime: 0,
+    mutationFn: removeMod,
     onSuccess: () =>
       Promise.all([invalidateInstalledMods(queryClient), invalidateChanges(queryClient)]),
     onError: (error) => {

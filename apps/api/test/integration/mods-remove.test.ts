@@ -1,7 +1,7 @@
 import { InstalledModsResponse, RemovalCheckResponse, RemoveModResponse } from '@dz/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readModLines } from '../../src/core/ini';
-import { changedKeys, createRig, finishRigs, PASSWORD, type Rig } from './rig';
+import { changedKeys, createRig, finishRigs, type Rig } from './rig';
 
 // Removing through POST /api/mods/:workshopId/remove, with the simulator, a real database, the
 // real file of the server and the real copies. The mod is installed through the API first, so the
@@ -11,7 +11,7 @@ vi.setConfig({ testTimeout: 30_000 });
 
 const LIBRARY = { workshopId: '1000000002', modIds: ['ExampleLib'], mapFolders: [] };
 const MAP = { workshopId: '1000000003', modIds: ['ExampleMap'], mapFolders: ['example_map'] };
-const SURE = { password: PASSWORD, acknowledgeDataLoss: true };
+const SURE = { acknowledgeDataLoss: true };
 
 async function withLibrary(rig: Rig) {
   await rig.boot();
@@ -61,18 +61,17 @@ describe('remover um mod pelo POST /api/mods/:workshopId/remove', () => {
     expect(item?.pending).toBe('remove');
   });
 
-  it('com a senha errada responde 403 INVALID_PASSWORD e o arquivo não muda', async () => {
+  it('recusa um corpo com senha, que o contrato não tem mais, e o arquivo não muda', async () => {
     const rig = await createRig();
     await withLibrary(rig);
     const before = rig.iniText();
 
     const response = await rig.api.post('/api/mods/1000000002/remove', {
-      password: 'errada',
-      acknowledgeDataLoss: true,
+      ...SURE,
+      password: 'qualquer',
     });
 
-    expect(response.statusCode).toBe(403);
-    expect(response.json()).toMatchObject({ code: 'INVALID_PASSWORD' });
+    expect(response.statusCode).toBe(400);
     expect(rig.iniText()).toBe(before);
   });
 
@@ -81,7 +80,7 @@ describe('remover um mod pelo POST /api/mods/:workshopId/remove', () => {
     await withLibrary(rig);
     const before = rig.iniText();
 
-    const response = await rig.api.post('/api/mods/1000000002/remove', { password: PASSWORD });
+    const response = await rig.api.post('/api/mods/1000000002/remove', {});
 
     expect(response.statusCode).toBe(400);
     expect(rig.iniText()).toBe(before);
