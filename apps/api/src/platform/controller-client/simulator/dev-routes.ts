@@ -12,12 +12,16 @@ export const SimulatorCommand = z.strictObject({
 // The end-to-end tests and `yarn dev` use it to change the scenario while the API is running.
 export function createSimulatorRoutes(simulator: ControllerSimulator): FastifyPluginCallbackZod {
   return (app, _options, done) => {
-    app.put('/api/dev/simulator', { schema: { body: SimulatorCommand } }, (request, reply) => {
-      const { scenario, reset } = request.body;
-      if (reset) simulator.reset();
-      simulator.setScenario(scenario);
-      return reply.status(204).send();
-    });
+    app.put(
+      '/api/dev/simulator',
+      { schema: { body: SimulatorCommand }, config: { permission: 'admin' } },
+      (request, reply) => {
+        const { scenario, reset } = request.body;
+        if (reset) simulator.reset();
+        simulator.setScenario(scenario);
+        return reply.status(204).send();
+      },
+    );
     done();
   };
 }

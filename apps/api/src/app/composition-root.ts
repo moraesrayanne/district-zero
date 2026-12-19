@@ -446,7 +446,17 @@ export async function createApp(config: Config) {
   const app = buildApp({
     logger,
     routes,
-    protection: { sessions, publicOrigin: config.publicOrigin },
+    protection: {
+      sessions,
+      publicOrigin: config.publicOrigin,
+      onPermissionDenied: ({ userId, method, route, ip }) =>
+        activity.record({
+          actor: userId,
+          action: 'auth.permission_denied',
+          details: { method, route },
+          ip,
+        }),
+    },
   });
   // Starts once the migrations ran and the port is ready, and stops before the database closes.
   // What the last run left running is settled before the supervisor reads the current operation.

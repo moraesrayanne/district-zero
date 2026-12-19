@@ -74,7 +74,10 @@ export function createServerLogRoutes({
 
     app.get(
       '/api/server/log',
-      { schema: { querystring: ServerLogQuery }, config: { access: 'active' } },
+      {
+        schema: { querystring: ServerLogQuery },
+        config: { access: 'active', permission: 'admin' },
+      },
       async (request, reply) => {
         // The protection has already refused a request without one.
         if (!request.session) throw new AppError('UNAUTHORIZED', 'Sign in to continue');

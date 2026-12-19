@@ -66,18 +66,25 @@ export function createServerRoutes({
     );
 
     // A text to open in a new tab: for whoever has no SSH to read the log of the game.
-    app.get('/api/server/start-failure/log', async (_request, reply) => {
-      const { text, filename } = await startFailure.fullLog();
-      return reply
-        .header('content-type', 'text/plain; charset=utf-8')
-        .header('content-disposition', `inline; filename="${filename}"`)
-        .send(text);
-    });
+    app.get(
+      '/api/server/start-failure/log',
+      { config: { permission: 'admin' } },
+      async (_request, reply) => {
+        const { text, filename } = await startFailure.fullLog();
+        return reply
+          .header('content-type', 'text/plain; charset=utf-8')
+          .header('content-disposition', `inline; filename="${filename}"`)
+          .send(text);
+      },
+    );
 
     // The three answer as soon as the operation is saved; they never wait for the server.
     app.post(
       '/api/server/start',
-      { schema: { body: StartServerBody, response: { 202: PowerOperationResponse } } },
+      {
+        schema: { body: StartServerBody, response: { 202: PowerOperationResponse } },
+        config: { permission: 'any' },
+      },
       async (request, reply) => {
         const { operation } = await executor.run('start', requesterOf(request));
         return reply.code(202).send({ operation });
@@ -86,7 +93,10 @@ export function createServerRoutes({
 
     app.post(
       '/api/server/stop',
-      { schema: { body: StopServerBody, response: { 202: PowerOperationResponse } } },
+      {
+        schema: { body: StopServerBody, response: { 202: PowerOperationResponse } },
+        config: { permission: 'any' },
+      },
       async (request, reply) => {
         const requester = requesterOf(request);
         await assertPlayersConfirmed(request.body.confirmPlayersOnline);
@@ -97,7 +107,10 @@ export function createServerRoutes({
 
     app.post(
       '/api/server/restart',
-      { schema: { body: RestartServerBody, response: { 202: PowerOperationResponse } } },
+      {
+        schema: { body: RestartServerBody, response: { 202: PowerOperationResponse } },
+        config: { permission: 'any' },
+      },
       async (request, reply) => {
         const requester = requesterOf(request);
         await assertPlayersConfirmed(request.body.confirmPlayersOnline);

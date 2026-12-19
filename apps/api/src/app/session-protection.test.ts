@@ -17,8 +17,9 @@ const probeRoutes: FastifyPluginCallbackZod = (app, _options, done) => {
     app[method]('/api/probe/public', { config: { access: 'public' } }, show);
     app[method]('/api/probe/totp', { config: { access: 'totp_required' } }, show);
     app[method]('/api/probe/first-access', { config: { access: 'first_access' } }, show);
-    app[method]('/api/probe/active', { config: { access: 'active' } }, show);
-    app[method]('/api/probe/undeclared', show);
+    app[method]('/api/probe/active', { config: { access: 'active', permission: 'any' } }, show);
+    app[method]('/api/probe/undeclared', { config: { permission: 'any' } }, show);
+    app[method]('/api/probe/admin', { config: { permission: 'admin' } }, show);
   }
   done();
 };
@@ -292,5 +293,127 @@ describe('CSRF', () => {
     const response = await app.inject({ method, url: '/api/probe/public' });
 
     expect(response.statusCode).toBe(403);
+  });
+});
+
+describe('permission by profile', () => {
+  const adminOnly = (cookie: string, method: 'GET' | 'POST' = 'POST') =>
+    app.inject({
+      method,
+      url: '/api/probe/admin',
+      headers: fixture.browserHeaders(cookie),
+      payload: method === 'POST' ? {} : undefined,
+    });
+
+  it('lets an Administrator into a route that asks for one', async () => {
+    const response = await adminOnly(await fixture.signIn(userId));
+
+    expect(response.statusCode).toBe(200);
+  });
+
+  it.each(['GET', 'POST'] as const)(
+    'answers 403 PERMISSION_DENIED to an Operator on a %s, before the handler runs',
+    async (method) => {
+      const operator = fixture.addUser('bia', 'operator');
+
+      const response = await adminOnly(await fixture.signIn(operator), method);
+
+      expect(response.statusCode).toBe(403);
+      expect(codeOf(response)).toBe('PERMISSION_DENIED');
+      expect(response.json()).toMatchObject({ message: 'Seu perfil não permite fazer isso.' });
+    },
+  );
+
+  it('lets an Operator into the routes that are open to every profile', async () => {
+    const operator = fixture.addUser('bia', 'operator');
+    const cookie = await fixture.signIn(operator);
+
+    expect((await get('/api/probe/active', cookie)).statusCode).toBe(200);
+    expect((await get('/api/probe/undeclared', cookie)).statusCode).toBe(200);
+  });
+
+  it('tells who was denied, with what and where, and still answers 403 if the record fails', async () => {
+    const denials: unknown[] = [];
+    const recording = buildApp({
+      routes: [probeRoutes],
+      protection: {
+        ...fixture.protection,
+        onPermissionDenied: (denial) => {
+          denials.push(denial);
+          throw new Error('the activity is down');
+        },
+      },
+    });
+    const operator = fixture.addUser('bia', 'operator');
+
+    const response = await recording.inject({
+      method: 'POST',
+      url: '/api/probe/admin',
+      headers: fixture.browserHeaders(await fixture.signIn(operator)),
+      payload: {},
+    });
+
+    expect(response.statusCode).toBe(403);
+    expect(denials).toEqual([
+      {
+        userId: operator,
+        method: 'POST',
+        route: '/api/probe/admin',
+        ip: expect.any(String) as string,
+      },
+    ]);
+    await recording.close();
+  });
+
+  it('does not tell the record about an Administrator, nor about a refusal of the session', async () => {
+    const denials: unknown[] = [];
+    const recording = buildApp({
+      routes: [probeRoutes],
+      protection: {
+        ...fixture.protection,
+        onPermissionDenied: (denial) => void denials.push(denial),
+      },
+    });
+
+    await recording.inject({
+      method: 'POST',
+      url: '/api/probe/admin',
+      headers: fixture.browserHeaders(await fixture.signIn(userId)),
+      payload: {},
+    });
+    await recording.inject({
+      method: 'POST',
+      url: '/api/probe/admin',
+      headers: fixture.browserHeaders(),
+      payload: {},
+    });
+
+    expect(denials).toEqual([]);
+    await recording.close();
+  });
+
+  it('refuses to start with a route that changes something and does not say who may use it', async () => {
+    const forgetful: FastifyPluginCallbackZod = (instance, _options, done) => {
+      instance.post('/api/probe/forgotten', () => ({ ok: true }));
+      done();
+    };
+    const unsafe = buildApp({ routes: [forgetful], protection: fixture.protection });
+
+    await expect(unsafe.ready()).rejects.toThrow(
+      /POST \/api\/probe\/forgotten.*config\.permission|config\.permission.*POST \/api\/probe\/forgotten/,
+    );
+  });
+
+  it('lets a read, a public route and a route of another stage go without the mark', async () => {
+    const reads: FastifyPluginCallbackZod = (instance, _options, done) => {
+      instance.get('/api/probe/read', () => ({ ok: true }));
+      instance.post('/api/probe/public-post', { config: { access: 'public' } }, () => ({}));
+      instance.post('/api/probe/totp-post', { config: { access: 'totp_required' } }, () => ({}));
+      done();
+    };
+    const fine = buildApp({ routes: [reads], protection: fixture.protection });
+
+    await expect(fine.ready()).resolves.toBeDefined();
+    await fine.close();
   });
 });

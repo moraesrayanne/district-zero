@@ -32,7 +32,10 @@ export function createWorldRoutes({
 
     app.post(
       '/api/world/changes',
-      { schema: { body: WorldChangesBody, response: { 200: WorldChangesResponse } } },
+      {
+        schema: { body: WorldChangesBody, response: { 200: WorldChangesResponse } },
+        config: { permission: 'admin' },
+      },
       async (request, reply) => {
         void reply.header('cache-control', 'no-store');
         return world.saveChanges({ actor: userOf(request), ip: request.ip, request: request.body });

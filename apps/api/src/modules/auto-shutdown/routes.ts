@@ -24,7 +24,7 @@ export function createAutoShutdownRoutes({
 
     app.put(
       '/api/auto-shutdown',
-      { schema: { response: { 200: AutoShutdownResponse } } },
+      { schema: { response: { 200: AutoShutdownResponse } }, config: { permission: 'admin' } },
       async (request, reply) => {
         const { session } = request;
         if (!session) throw new AppError('UNAUTHORIZED', 'Sign in to continue');

@@ -20,6 +20,21 @@ describe('describeActivity', () => {
     expect(describeActivity('constructor', {}).text).toBe('fez uma ação');
   });
 
+  it('says what the denied person tried, and stays generic when the route is not known', () => {
+    expect(
+      describeActivity('auth.permission_denied', {
+        method: 'POST',
+        route: '/api/mods/:workshopId/remove',
+      }),
+    ).toEqual({ text: 'tentou remover um mod, e o perfil dele não permite', failed: true });
+    expect(describeActivity('auth.permission_denied', { method: 'GET', route: '/x' }).text).toBe(
+      'tentou uma ação que o perfil dele não permite',
+    );
+    expect(describeActivity('auth.permission_denied', { route: 'toString' }).text).toBe(
+      'tentou uma ação que o perfil dele não permite',
+    );
+  });
+
   it('says which profile the account got, and stays generic for one it does not know', () => {
     expect(describeActivity('user.role_changed', { to: 'operator' }).text).toBe(
       'mudou o perfil de uma conta para Operador',

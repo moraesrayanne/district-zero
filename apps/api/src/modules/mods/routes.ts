@@ -54,7 +54,10 @@ export function createModsRoutes({
     // changes something; the service decides between writing now and leaving it pending.
     app.post(
       '/api/mods',
-      { schema: { body: InstallModRequest, response: { 200: InstallModResponse } } },
+      {
+        schema: { body: InstallModRequest, response: { 200: InstallModResponse } },
+        config: { permission: 'admin' },
+      },
       async (request, reply) => {
         void reply.header('cache-control', 'no-store');
         return mods.installMod({ actor: userOf(request), ip: request.ip, request: request.body });
@@ -109,6 +112,7 @@ export function createModsRoutes({
           body: RemoveModRequest,
           response: { 200: RemoveModResponse },
         },
+        config: { permission: 'admin' },
       },
       async (request, reply) => {
         void reply.header('cache-control', 'no-store');
