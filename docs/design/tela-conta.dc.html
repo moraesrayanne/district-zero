@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet"><style>body{margin:0;background:#0a0a0b;-webkit-font-smoothing:antialiased}a{color:#ededef}a:hover{color:#fff}</style></helmet>
+<div style="display:flex;min-height:940px;width:1280px;background:#0a0a0b;font-family:'Geist',system-ui,sans-serif;color:#ededef">
+<dc-import name="DZ Sidebar" active="conta" world-badge="0" style="align-self:stretch;flex:none;display:flex" hint-size="212px,940px"></dc-import>
+<main style="flex:1;min-width:0;padding:22px 26px 40px;display:flex;flex-direction:column;gap:22px;max-width:820px">
+<div><div style="font:400 13px 'Geist';color:#8f8f98">ray · administradora</div><h1 style="margin:2px 0 0;font:600 22px 'Geist';letter-spacing:-.02em">Conta</h1></div>
+
+<section style="background:#141417;border:1px solid #232327;border-radius:12px">
+<div style="padding:16px 18px;border-bottom:1px solid #232327"><h2 style="margin:0;font:600 15px 'Geist'">Senha</h2><div style="font:400 13px 'Geist';color:#8f8f98;margin-top:2px">Trocada pela última vez em 12 nov.</div></div>
+<div style="padding:18px;display:grid;grid-template-columns:1fr 1fr;gap:14px 18px">
+<label style="grid-column:1/-1;display:flex;flex-direction:column;gap:6px;font:500 13px 'Geist';max-width:360px">Senha atual<input type="password" style="padding:9px 12px;border-radius:8px;background:#0f0f11;border:1px solid #2e2e33;color:#ededef;font:400 14px 'Geist';outline:none" style-focus="border-color:#ededef;box-shadow:0 0 0 3px rgba(237,237,239,.15)"></label>
+<label style="display:flex;flex-direction:column;gap:6px;font:500 13px 'Geist'">Nova senha<input type="password" value="{{ np }}" onChange="{{ setNp }}" style="padding:9px 12px;border-radius:8px;background:#0f0f11;border:1px solid #2e2e33;color:#ededef;font:400 14px 'Geist';letter-spacing:.15em;outline:none" style-focus="border-color:#ededef;box-shadow:0 0 0 3px rgba(237,237,239,.15)"></label>
+<label style="display:flex;flex-direction:column;gap:6px;font:500 13px 'Geist'">Repita a nova senha<input type="password" value="{{ np2 }}" onChange="{{ setNp2 }}" aria-invalid="{{ mismatch }}" style="padding:9px 12px;border-radius:8px;background:#0f0f11;border:1px solid {{ np2Border }};color:#ededef;font:400 14px 'Geist';letter-spacing:.15em;outline:none"></label>
+<div style="display:flex;flex-direction:column;gap:4px"><sc-for list="{{ rules }}" as="r" hint-placeholder-count="2"><span style="display:flex;align-items:center;gap:8px;font:400 12.5px 'Geist';color:{{ r.color }}"><svg width="13" height="13" viewBox="0 0 14 14"><circle cx="7" cy="7" r="6" fill="{{ r.fill }}" stroke="{{ r.stroke }}" stroke-width="1.2"></circle><path d="{{ r.mark }}" fill="none" stroke="#0a0a0b" stroke-width="1.6"></path></svg>{{ r.label }}</span></sc-for></div>
+<div><sc-if value="{{ mismatch }}" hint-placeholder-val="{{ false }}"><span role="alert" style="display:flex;align-items:center;gap:6px;font:500 12.5px 'Geist';color:#f79595"><svg width="12" height="12" viewBox="0 0 14 14"><circle cx="7" cy="7" r="6" fill="#f26464"></circle><path d="M7 3.8v3.6M7 9.6v.4" stroke="#0a0a0b" stroke-width="1.6" stroke-linecap="round"></path></svg>As senhas não são iguais.</span></sc-if></div>
+</div>
+<div style="display:flex;justify-content:flex-end;padding:12px 18px;border-top:1px solid #232327;background:#111114;border-radius:0 0 12px 12px"><span style="padding:8px 14px;border-radius:8px;background:#ededef;color:#0a0a0b;font:600 13px 'Geist'">Trocar senha</span></div>
+</section>
+
+<section style="background:#141417;border:1px solid #232327;border-radius:12px">
+<div style="display:flex;align-items:flex-start;gap:14px;padding:16px 18px;border-bottom:1px solid #232327"><div style="flex:1"><h2 style="margin:0;font:600 15px 'Geist'">Verificação em duas etapas</h2><div style="font:400 13px 'Geist';color:#8f8f98;margin-top:2px">Código de 6 dígitos de um app autenticador, como o Google Authenticator.</div></div><span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:rgba(69,212,131,.12);color:#6fe3a1;font:600 12.5px 'Geist'"><svg width="11" height="11" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="#45d483"></circle><path d="M3.6 6.1l1.6 1.6 3-3.2" fill="none" stroke="#0a0a0b" stroke-width="1.4"></path></svg>Ativa</span></div>
+<div style="display:grid;grid-template-columns:1fr auto;gap:14px;align-items:center;padding:14px 18px"><div><div style="font:500 14px 'Geist'">App autenticador</div><div style="font:400 13px 'Geist';color:#8f8f98">Configurado em 12 nov. Troque se mudou de celular. Perdeu o celular? Outro administrador redefine o seu 2FA pelo servidor.</div></div><span style="padding:7px 12px;border-radius:8px;border:1px solid #2e2e33;font:500 13px 'Geist'">Configurar de novo</span></div>
+</section>
+
+<section style="background:#141417;border:1px solid #232327;border-radius:12px">
+<div style="display:flex;align-items:center;gap:14px;padding:16px 18px;border-bottom:1px solid #232327"><div style="flex:1"><h2 style="margin:0;font:600 15px 'Geist'">Sessões</h2><div style="font:400 13px 'Geist';color:#8f8f98;margin-top:2px">Onde sua conta está conectada. Sessões saem sozinhas após 30 dias sem uso.</div></div><button type="button" onClick="{{ endOthers }}" style="padding:7px 12px;border-radius:8px;border:0;background:rgba(242,100,100,.12);color:#f79595;font:600 13px 'Geist';cursor:pointer">Encerrar as outras</button></div>
+<sc-for list="{{ sessions }}" as="s" hint-placeholder-count="3">
+<div style="display:grid;grid-template-columns:36px 1fr auto;gap:14px;align-items:center;padding:13px 18px;border-bottom:1px solid #1d1d21">
+<span style="width:34px;height:34px;border-radius:8px;background:#1b1b1f;display:grid;place-items:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ededef" stroke-width="1.6" stroke-linejoin="round"><path d="{{ s.icon }}"></path></svg></span>
+<div><div style="display:flex;align-items:center;gap:8px;font:500 14px 'Geist'">{{ s.device }}<sc-if value="{{ s.current }}" hint-placeholder-val="{{ false }}"><span style="font:500 11.5px 'Geist';padding:1px 7px;border-radius:999px;border:1px solid #3a3a40;color:#c5c5cc">Esta sessão</span></sc-if></div><div style="font:400 12.5px 'Geist';color:#8f8f98">{{ s.meta }}</div></div>
+<sc-if value="{{ s.other }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ s.end }}" style="padding:6px 10px;border-radius:7px;border:0;background:transparent;color:#c5c5cc;font:500 13px 'Geist';cursor:pointer" style-hover="background:#1b1b1f">Encerrar</button></sc-if>
+</div>
+</sc-for>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1280,&quot;height&quot;:940}}">
+class Component extends DCLogic {
+  state = {};
+  renderVals() {
+    const np = this.state.np ?? '';
+    const np2 = this.state.np2 ?? '';
+    const rule = (ok, label) => ({ label, color: ok ? '#ededef' : '#8f8f98', fill: ok ? '#45d483' : 'none', stroke: ok ? '#45d483' : '#5f5f68', mark: ok ? 'M4.3 7.2l1.8 1.8 3.6-3.8' : '' });
+    const mismatch = np2.length > 0 && np !== np2;
+    const desktop = 'M3 4.5h18v11H3zM8.5 19.5h7M12 15.5v4';
+    const phone = 'M7 2.5h10v19H7zM11 18.5h2';
+    const all = [
+      { id: 1, device: 'Chrome no Windows', meta: 'Agora · São Paulo', icon: desktop, current: true },
+      { id: 2, device: 'Safari no iPhone', meta: 'Há 2 h · São Paulo', icon: phone },
+      { id: 3, device: 'Firefox no Linux', meta: 'Ontem, 22:14 · Campinas', icon: desktop }
+    ];
+    const ended = this.state.ended ?? [];
+    return {
+      np, np2, setNp: e => this.setState({ np: e.target.value }), setNp2: e => this.setState({ np2: e.target.value }),
+      mismatch, np2Border: mismatch ? '#f26464' : '#2e2e33',
+      rules: [rule(np.length >= 12, 'Pelo menos 12 caracteres'), rule(/\d/.test(np), 'Pelo menos um número')],
+      sessions: all.filter(s => !ended.includes(s.id)).map(s => ({ ...s, current: !!s.current, other: !s.current, end: () => this.setState({ ended: [...ended, s.id] }) })),
+      endOthers: () => this.setState({ ended: [2, 3] })
+    };
+  }
+}
+</script>
+</body>
+</html>

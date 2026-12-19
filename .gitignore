@@ -1,0 +1,33 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+.yarn/*
+!.yarn/releases
+!.yarn/patches
+!.yarn/plugins
+
+.env
+.env.*
+!.env.example
+# Only a switch for `yarn dev`, never a secret (see apps/web/README.md)
+!apps/web/.env.development
+
+apps/api/.dev-data/
+
+*.db
+*.sqlite*
+
+playwright-report/
+test-results/
+
+*.log
+.DS_Store
+Thumbs.db
+
+.claude/settings.local.json
+.claude/worktrees/
+
+# TanStack Router plugin scratch files
+.tanstack/

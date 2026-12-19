@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet"><style>body{margin:0;background:#0a0a0b;-webkit-font-smoothing:antialiased}a{color:#ededef}a:hover{color:#fff}@keyframes dzspin{to{transform:rotate(360deg)}}</style></helmet>
+<div style="display:flex;min-height:820px;width:1280px;background:#0a0a0b;font-family:'Geist',system-ui,sans-serif;color:#ededef">
+<dc-import name="DZ Sidebar" active="backups" world-badge="0" style="align-self:stretch;flex:none;display:flex" hint-size="212px,820px"></dc-import>
+<main style="flex:1;min-width:0;padding:22px 26px 32px;display:flex;flex-direction:column;gap:16px">
+<div style="display:flex;align-items:flex-end;gap:14px"><div><div style="font:400 13px 'Geist';color:#8f8f98">Automático todo dia às 03:00 · guarda os últimos 7</div><h1 style="margin:2px 0 0;font:600 22px 'Geist';letter-spacing:-.02em">Backups</h1></div><span style="margin-left:auto;font:400 12.5px 'Geist';color:#8f8f98">Disco: 41 de 80 GB · backups usam 14,6 GB</span></div>
+<sc-if value="{{ hasFailed }}" hint-placeholder-val="{{ true }}"><div role="alert" style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:10px;background:#2a1214;border:1px solid #6b2629;box-shadow:inset 4px 0 0 #f26464"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M10 2l8.5 15h-17z" fill="#f26464"></path><path d="M10 8v4M10 14.3v.2" stroke="#2a1214" stroke-width="1.8" stroke-linecap="round"></path></svg><div style="flex:1"><div style="font:600 14px 'Geist';color:#ffe1e1">O backup de hoje falhou</div><div style="font:400 13px 'Geist';color:#f2b8b8;margin-top:1px">05 dez, 03:00 · Disco cheio: faltaram 2,1 GB. Libere espaço ou apague backups antigos.</div></div></div></sc-if>
+<sc-if value="{{ empty }}" hint-placeholder-val="{{ false }}"><div style="display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:40px;border-radius:12px;border:1px dashed #2e2e33"><div style="font:600 17px 'Geist'">Nenhum backup ainda</div><div style="font:400 14px/1.55 'Geist';color:#8f8f98">O primeiro backup automático acontece hoje às 03:00.</div></div></sc-if>
+<sc-if value="{{ notEmpty }}" hint-placeholder-val="{{ true }}">
+<div style="background:#141417;border:1px solid #232327;border-radius:12px;overflow:hidden">
+<div style="display:grid;grid-template-columns:minmax(0,1.3fr) 120px minmax(0,1fr) minmax(0,1.2fr);gap:16px;padding:10px 18px;border-bottom:1px solid #232327;font:500 12px 'Geist';color:#8f8f98"><span>Data</span><span>Tamanho</span><span>Origem</span><span>Situação</span></div>
+<sc-for list="{{ rows }}" as="r" hint-placeholder-count="6">
+<div style="display:grid;grid-template-columns:minmax(0,1.3fr) 120px minmax(0,1fr) minmax(0,1.2fr);gap:16px;align-items:center;padding:13px 18px;border-bottom:1px solid #1d1d21;font:400 14px 'Geist'">
+<span style="font-weight:500">{{ r.date }}</span><span style="font:400 13px 'Geist Mono';color:#c5c5cc">{{ r.size }}</span><span style="color:#c5c5cc">{{ r.src }}</span>
+<span style="display:inline-flex;align-items:center;gap:7px;font:500 13px 'Geist';color:{{ r.color }}"><sc-if value="{{ r.running }}" hint-placeholder-val="{{ false }}"><span style="width:11px;height:11px;box-sizing:border-box;border-radius:50%;border:2px solid #c5c5cc;border-right-color:transparent;animation:dzspin .9s linear infinite"></span></sc-if><sc-if value="{{ r.static }}" hint-placeholder-val="{{ true }}"><svg width="12" height="12" viewBox="0 0 12 12"><circle cx="6" cy="6" r="{{ r.cr }}" fill="{{ r.cf }}"></circle><path d="{{ r.p }}" fill="{{ r.pf }}" stroke="{{ r.ps }}" stroke-width="1.4"></path></svg></sc-if>{{ r.status }}</span>
+</div>
+</sc-for>
+</div>
+<p style="margin:0;font:400 12.5px 'Geist';color:#8f8f98">Restaurar um backup e criar backups manuais chegam numa próxima versão.</p>
+</sc-if>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1280,&quot;height&quot;:820},&quot;running&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;},&quot;empty&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;}}">
+class Component extends DCLogic {
+  renderVals() {
+    const S = {
+      ok: { status: 'Concluído', color: '#6fe3a1', cr: 5, cf: '#45d483', p: 'M3.6 6.1l1.6 1.6 3-3.2', pf: 'none', ps: '#0a0a0b' },
+      fail: { status: 'Falhou · disco cheio', color: '#f79595', cr: 0, cf: 'none', p: 'M6 1l5 9H1z', pf: '#f26464', ps: 'none' },
+      run: { status: 'Em andamento', color: '#c5c5cc', running: true }
+    };
+    const running = !!this.props.running;
+    const rows = [
+      running ? { date: 'Hoje, 03:00', size: '—', src: 'Automático', st: 'run' } : { date: 'Hoje, 03:00', size: '—', src: 'Automático', st: 'fail' },
+      { date: 'Ontem, 03:00', size: '2,3 GB', src: 'Automático', st: 'ok' },
+      { date: '03 dez, 03:00', size: '2,2 GB', src: 'Automático', st: 'ok' },
+      { date: '02 dez, 03:00', size: '2,2 GB', src: 'Automático', st: 'ok' },
+      { date: '01 dez, 03:00', size: '2,1 GB', src: 'Automático', st: 'ok' },
+      { date: '30 nov, 03:00', size: '2,0 GB', src: 'Automático', st: 'ok' },
+      { date: '29 nov, 03:00', size: '1,9 GB', src: 'Automático', st: 'ok' }
+    ].map(r => ({ ...r, ...S[r.st], running: r.st === 'run', static: r.st !== 'run', cr: S[r.st].cr || 0, cf: S[r.st].cf || 'none', p: S[r.st].p || '', pf: S[r.st].pf || 'none', ps: S[r.st].ps || 'none' }));
+    const empty = !!this.props.empty;
+    return { rows, empty, notEmpty: !empty, hasFailed: !empty && !running };
+  }
+}
+</script>
+</body>
+</html>

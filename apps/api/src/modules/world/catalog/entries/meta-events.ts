@@ -1,0 +1,97 @@
+import { type CatalogEntry } from '../types';
+
+export const metaEventsEntries: readonly CatalogEntry[] = [
+  {
+    key: 'Helicopter',
+    category: 'meta-events',
+    name: 'Helicóptero',
+    help: 'Com que regularidade um helicóptero passa sobre a zona do evento.',
+    labels: {
+      1: 'Nunca',
+      2: 'Uma vez',
+      3: 'Às vezes',
+      4: 'Frequente',
+    },
+  },
+  {
+    key: 'MetaEvent',
+    category: 'meta-events',
+    name: 'Eventos que atraem zumbis',
+    help: 'Com que frequência acontecem eventos de metajogo que atraem zumbis, como tiros distantes.',
+    labels: {
+      1: 'Nunca',
+      2: 'Às vezes',
+      3: 'Frequente',
+    },
+  },
+  {
+    key: 'SleepingEvent',
+    category: 'meta-events',
+    name: 'Eventos durante o sono',
+    help: 'Com que frequência acontecem eventos durante o sono do jogador, como pesadelos.',
+    labels: {
+      1: 'Nunca',
+      2: 'Às vezes',
+      3: 'Frequente',
+    },
+  },
+  {
+    key: 'AnnotatedMapChance',
+    category: 'meta-events',
+    name: 'Mapas anotados',
+    help: 'Com que frequência um mapa saqueado tem anotações escritas por um sobrevivente morto.',
+    labels: {
+      1: 'Nunca',
+      2: 'Extremamente rara',
+      3: 'Rara',
+      4: 'Às vezes',
+      5: 'Frequente',
+      6: 'Muito frequente',
+    },
+  },
+  {
+    key: 'SurvivorHouseChance',
+    category: 'meta-events',
+    name: 'Casas de sobreviventes',
+    help: 'A chance de encontrar prédios aleatórios no mapa, como casas queimadas ou com esconderijos de loot ou corpos.',
+    labels: {
+      1: 'Nunca',
+      2: 'Extremamente rara',
+      3: 'Rara',
+      4: 'Às vezes',
+      5: 'Frequente',
+      6: 'Muito frequente',
+      7: 'Sempre tenta',
+    },
+  },
+  {
+    key: 'VehicleStoryChance',
+    category: 'meta-events',
+    name: 'Cenas de estrada',
+    help: 'A chance de aparecerem cenas de estrada, como bloqueios policiais.',
+    labels: {
+      1: 'Nunca',
+      2: 'Extremamente rara',
+      3: 'Rara',
+      4: 'Às vezes',
+      5: 'Frequente',
+      6: 'Muito frequente',
+      7: 'Sempre tenta',
+    },
+  },
+  {
+    key: 'ZoneStoryChance',
+    category: 'meta-events',
+    name: 'Cenas de zona do mapa',
+    help: 'A chance de aparecerem cenas específicas de zonas do mapa, como um acampamento numa floresta.',
+    labels: {
+      1: 'Nunca',
+      2: 'Extremamente rara',
+      3: 'Rara',
+      4: 'Às vezes',
+      5: 'Frequente',
+      6: 'Muito frequente',
+      7: 'Sempre tenta',
+    },
+  },
+];

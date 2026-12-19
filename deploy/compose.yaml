@@ -1,0 +1,189 @@
+# The dashboard in production: Caddy (HTTPS and the web app), the API and the controller.
+# The game runs in its own container, with its own compose file, outside this project.
+#
+# Fixed on purpose: no command of this file (down, ps) can reach the game container, which lives in
+# another project. Run it from a tag, with the variables of deploy/.env (see deploy/.env.example).
+name: dz-dashboard
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  restart: unless-stopped
+  # Node as PID 1 ignores SIGTERM without a handler; init forwards it.
+  init: true
+
+# Rotation of the container logs: at most 3 files of 10 MB per container.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '3'
+
+services:
+  caddy:
+    <<: *hardening
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+    # The image holds the web app and the Caddy that serves it. The version comes from the tag being
+    # published, so the images of the previous one stay on the host and a rollback needs no build.
+    image: dz-dashboard/web:${DZ_VERSION:-dev}
+    # The only service that publishes ports (PRD 11.6): 80 (certificate challenge and redirect to
+    # HTTPS) and 443. TCP only, since the Caddyfile turns HTTP/3 off.
+    ports:
+      - '80:80'
+      - '443:443'
+    environment:
+      # The address of the dashboard, without scheme (the site address in the Caddyfile).
+      DZ_DOMAIN: ${DZ_DOMAIN:?Set DZ_DOMAIN in deploy/.env (see deploy/.env.example)}
+    networks: [edge]
+    depends_on:
+      api:
+        condition: service_healthy
+    # The certificates and the account of the certificate authority live here: they must survive
+    # the publications, or every one of them would ask Let's Encrypt for a new certificate.
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    mem_limit: 64m
+    cpus: 0.25
+    logging: *logging
+    # Root loses the capability to bind ports 80 and 443 once ALL is dropped.
+    cap_add: [NET_BIND_SERVICE]
+    healthcheck:
+      # The listener that the Caddyfile opens only inside the container for this.
+      test: ['CMD', 'wget', '--quiet', '--spider', 'http://127.0.0.1:8081/health']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  api:
+    <<: *hardening
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    image: dz-dashboard/api:${DZ_VERSION:-dev}
+    # The same UID and GID as the user of the game (pz), so the files the API writes keep their owner.
+    user: '1000:1000'
+    # The API closes in up to 10 s (E1-03).
+    stop_grace_period: 15s
+    environment:
+      PORT: '3000'
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      # The paths inside the container are fixed; the volumes below say where they come from.
+      DZ_DATA_DIR: /srv/data
+      DZ_SERVER_DIR: /srv/zomboid/Server
+      DZ_LOGS_DIR: /srv/zomboid/Logs
+      DZ_STEAMAPPS_DIR: /srv/game/steamapps
+      # Inside the steamapps mount: one mount less to get wrong in the .env.
+      DZ_WORKSHOP_DIR: /srv/game/steamapps/workshop/content/108600
+      DZ_RUN_DIR: /srv/run
+      DZ_SERVER_NAME: ${DZ_SERVER_NAME:-district}
+      # The image sets NODE_ENV=production, which refuses the simulator.
+      DZ_CONTROLLER_MODE: real
+      DZ_CONTROLLER_URL: http://controller:3001
+      DZ_CONTROLLER_SECRET: ${DZ_CONTROLLER_SECRET:?Set DZ_CONTROLLER_SECRET in deploy/.env (see deploy/.env.example)}
+      # Encrypts the TOTP secrets in the database. The API refuses to start without a valid key.
+      DZ_TOTP_KEY: ${DZ_TOTP_KEY:?Set DZ_TOTP_KEY in deploy/.env (see deploy/.env.example)}
+      # The address people type in the browser; the CSRF check compares the Origin header with it.
+      # Built from the domain, which stays the single source of it.
+      DZ_PUBLIC_ORIGIN: https://${DZ_DOMAIN:?Set DZ_DOMAIN in deploy/.env (see deploy/.env.example)}
+      # The key of the Steam Web API, for the search on the Workshop. Optional: without it the
+      # search answers "Steam unavailable" and the rest of the panel works.
+      DZ_STEAM_API_KEY: ${DZ_STEAM_API_KEY:-}
+    networks: [edge, control]
+    # Folders of the host, in the long syntax with create_host_path off: a wrong path in the .env
+    # makes `up` fail naming the folder, instead of Docker creating an empty one owned by root.
+    # Only Server and Logs of the game are mounted, never the zomboid folder (saves and accounts).
+    volumes:
+      - type: bind
+        source: ${DZ_HOST_ZOMBOID_DIR:?Set DZ_HOST_ZOMBOID_DIR in deploy/.env (see deploy/.env.example)}/Server
+        target: /srv/zomboid/Server
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${DZ_HOST_ZOMBOID_DIR}/Logs
+        target: /srv/zomboid/Logs
+        read_only: true
+        bind:
+          create_host_path: false
+      # The whole steamapps folder, not the appmanifest alone: SteamCMD replaces that file when it
+      # updates the game, and a mount of a single file would keep showing the old one.
+      - type: bind
+        source: ${DZ_HOST_GAME_DIR:?Set DZ_HOST_GAME_DIR in deploy/.env (see deploy/.env.example)}/steamapps
+        target: /srv/game/steamapps
+        read_only: true
+        bind:
+          create_host_path: false
+      # The lock and the result of the backup, shared with backup.sh.
+      - type: bind
+        source: ${DZ_HOST_RUN_DIR:?Set DZ_HOST_RUN_DIR in deploy/.env (see deploy/.env.example)}
+        target: /srv/run
+        bind:
+          create_host_path: false
+      # The database (and its -wal and -shm files and the copies made before a migration).
+      - type: bind
+        source: ${DZ_HOST_DATA_DIR:?Set DZ_HOST_DATA_DIR in deploy/.env (see deploy/.env.example)}
+        target: /srv/data
+        bind:
+          create_host_path: false
+    mem_limit: 256m
+    cpus: 0.5
+    logging: *logging
+    tmpfs: [/tmp]
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(Number(!r.ok)), () => process.exit(1))"
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  controller:
+    <<: *hardening
+    build:
+      context: ..
+      dockerfile: apps/controller/Dockerfile
+    image: dz-dashboard/controller:${DZ_VERSION:-dev}
+    environment:
+      PORT: '3001'
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DZ_CONTROLLER_SECRET: ${DZ_CONTROLLER_SECRET:?Set DZ_CONTROLLER_SECRET in deploy/.env (see deploy/.env.example)}
+      # The only container the controller can act on.
+      DZ_GAME_CONTAINER: ${DZ_GAME_CONTAINER:-district-zero}
+    # The only service that mounts the Docker socket (deploy/check-compose.mjs enforces it in CI).
+    # ":ro" would not restrict any Docker call, so it is left out on purpose (ADR-0006).
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    # The node user (1000) reaches the socket through the group that owns it, which differs per host.
+    group_add:
+      - ${DZ_DOCKER_GID:?Set DZ_DOCKER_GID in deploy/.env (see deploy/.env.example)}
+    networks: [control]
+    # The game dumps thousands of lines while it starts and the stream turns them into garbage faster
+    # than the 0.25 CPU collects it: 64m was killed (exit 137) at the end of a start.
+    mem_limit: 128m
+    cpus: 0.25
+    pids_limit: 64
+    logging: *logging
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3001/health').then((r) => process.exit(Number(!r.ok)), () => process.exit(1))"
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  caddy-data: {}
+  caddy-config: {}
+
+networks:
+  edge: {}
+  # No route to the outside: only the API and the controller are attached.
+  control:
+    internal: true

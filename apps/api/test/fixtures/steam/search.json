@@ -1,0 +1,70 @@
+{
+  "response": {
+    "total": 3,
+    "publishedfiledetails": [
+      {
+        "publishedfileid": "1000000001",
+        "result": 1,
+        "title": "Example Vehicle Pack",
+        "short_description": "Two synthetic vehicles.",
+        "preview_url": "https://images.steamusercontent.com/ugc/0000000000000000000/0000000000000000000000000000000000000000/",
+        "subscriptions": 1234,
+        "time_updated": 1765000000,
+        "tags": [
+          {
+            "tag": "Build 42"
+          },
+          {
+            "tag": "Vehicles"
+          }
+        ],
+        "consumer_appid": 108600,
+        "file_type": 0,
+        "visibility": 0,
+        "banned": false
+      },
+      {
+        "publishedfileid": "1000000002",
+        "result": 1,
+        "title": "Example Library",
+        "short_description": "Synthetic library.",
+        "preview_url": "https://images.steamusercontent.com/ugc/0000000000000000000/0000000000000000000000000000000000000000/",
+        "subscriptions": 5678,
+        "time_updated": 1765000000,
+        "tags": [
+          {
+            "tag": "Build 42"
+          },
+          {
+            "tag": "Vehicles"
+          }
+        ],
+        "consumer_appid": 108600,
+        "file_type": 0,
+        "visibility": 0,
+        "banned": false
+      },
+      {
+        "publishedfileid": "1000000003",
+        "result": 1,
+        "title": "Example Map",
+        "short_description": "A synthetic map.",
+        "preview_url": "https://images.steamusercontent.com/ugc/0000000000000000000/0000000000000000000000000000000000000000/",
+        "subscriptions": 1234,
+        "time_updated": 1765000000,
+        "tags": [
+          {
+            "tag": "Build 42"
+          },
+          {
+            "tag": "Vehicles"
+          }
+        ],
+        "consumer_appid": 108600,
+        "file_type": 0,
+        "visibility": 0,
+        "banned": false
+      }
+    ]
+  }
+}

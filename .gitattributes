@@ -1,0 +1,6 @@
+* text=auto eol=lf
+
+# Server file samples keep their original bytes (CRLF included) for byte-by-byte comparisons.
+apps/api/test/fixtures/** -text
+
+.yarn/releases/** -diff linguist-vendored

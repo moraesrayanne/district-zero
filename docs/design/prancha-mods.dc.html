@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics><meta name="design_doc_mode" content="canvas"><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet"><style>body{margin:0;background:#050506;font-family:'Geist',system-ui,sans-serif;color:#ededef}a{color:#ededef}a:hover{color:#fff}.dv-turn{background:#050506;padding:48px 56px;border-bottom:1px solid #1b1b1f;width:max-content;min-width:100%;box-sizing:border-box}.dv-thd{display:flex;align-items:baseline;gap:12px;margin:0 0 8px}.dv-tid{font:600 11px 'Geist Mono',monospace;padding:3px 8px;background:#ededef;color:#0a0a0b;border-radius:4px;text-decoration:none}.dv-tname{font:600 20px 'Geist';letter-spacing:-.01em}.dv-desc{margin:0 0 28px;max-width:860px;font:400 14px/1.6 'Geist';color:#8f8f98}.dv-opts{display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start;max-width:2700px}.dv-opt{flex:none;display:flex;flex-direction:column;gap:10px}.dv-oid{font:600 11px 'Geist Mono',monospace;padding:3px 7px;background:#1b1b1f;color:#ededef;border-radius:5px;text-decoration:none}.dv-olabel{display:flex;align-items:baseline;gap:8px;font:400 13px/1.4 'Geist';color:#a1a1aa}.dv-card{border:1px solid #232327;border-radius:10px;overflow:hidden}</style></helmet>
+<section class="dv-turn" id="mf">
+<div class="dv-thd"><a class="dv-tid" href="#mf">F</a><span class="dv-tname">Fluxo (b): instalar, pendência, remover, bloqueio</span></div>
+<p class="dv-desc">Em Fb1, clique em Instalar num mod e confirme: aparecem o toast e o banner de alterações pendentes. Depois, na aba Instalados, tente remover o Project RV Interior (bloqueado) ou outro mod (pede senha). O ligar/reiniciar que aplica tudo está no Painel, prancha Fa.</p>
+<div class="dv-opts">
+<div class="dv-opt" id="Fb1"><div class="dv-olabel"><a class="dv-oid" href="#Fb1">Fb1</a>Workshop · interativo</div><div class="dv-card"><dc-import name="DZ Mods" tab="workshop" hint-size="1280px,940px"></dc-import></div></div>
+<div class="dv-opt" id="Fb2"><div class="dv-olabel"><a class="dv-oid" href="#Fb2">Fb2</a>Janela de instalação · '69 Ford Mustang, 2 Mod IDs, dependência já instalada</div><div class="dv-card"><dc-import name="DZ Mods" tab="workshop" modal="install" hint-size="1280px,940px"></dc-import></div></div>
+<div class="dv-opt" id="Fb3"><div class="dv-olabel"><a class="dv-oid" href="#Fb3">Fb3</a>Instalação com dependência faltando</div><div class="dv-card"><dc-import name="DZ Mods" tab="workshop" modal="install" install-target="missing" hint-size="1280px,940px"></dc-import></div></div>
+<div class="dv-opt" id="Fb4"><div class="dv-olabel"><a class="dv-oid" href="#Fb4">Fb4</a>Depois de instalar · banner de pendência</div><div class="dv-card"><dc-import name="DZ Mods" tab="installed" pending="install" hint-size="1280px,940px"></dc-import></div></div>
+<div class="dv-opt" id="Fb5"><div class="dv-olabel"><a class="dv-oid" href="#Fb5">Fb5</a>Remover that DAMN Library · lista os carros KI5 que dependem dele, pede senha</div><div class="dv-card"><dc-import name="DZ Mods" tab="installed" modal="remove" remove-target="damnlib" hint-size="1280px,940px"></dc-import></div></div>
+<div class="dv-opt" id="Fb6"><div class="dv-olabel"><a class="dv-oid" href="#Fb6">Fb6</a>Bloqueado · Project RV Interior traz o mapa em uso</div><div class="dv-card"><dc-import name="DZ Mods" tab="installed" modal="blocked" hint-size="1280px,940px"></dc-import></div></div>
+</div>
+</section>
+<section class="dv-turn" id="me">
+<div class="dv-thd"><a class="dv-tid" href="#me">E</a><span class="dv-tname">Estados vazios, carregando e erro</span></div>
+<div class="dv-opts">
+<div class="dv-opt" id="Me1"><div class="dv-olabel"><a class="dv-oid" href="#Me1">Me1</a>Steam fora do ar</div><div class="dv-card"><dc-import name="DZ Mods" tab="workshop" steam-down="{{ true }}" hint-size="1280px,940px"></dc-import></div></div>
+<div class="dv-opt" id="Me2"><div class="dv-olabel"><a class="dv-oid" href="#Me2">Me2</a>Busca sem resultado</div><div class="dv-card"><dc-import name="DZ Mods" tab="workshop" empty-search="{{ true }}" hint-size="1280px,940px"></dc-import></div></div>
+<div class="dv-opt" id="Me3"><div class="dv-olabel"><a class="dv-oid" href="#Me3">Me3</a>Carregando</div><div class="dv-card"><dc-import name="DZ Mods" tab="workshop" loading="{{ true }}" hint-size="1280px,940px"></dc-import></div></div>
+<div class="dv-opt" id="Me4"><div class="dv-olabel"><a class="dv-oid" href="#Me4">Me4</a>Instalados · densidade compacta</div><div class="dv-card"><dc-import name="DZ Mods" tab="installed" density="compact" hint-size="1280px,940px"></dc-import></div></div>
+</div>
+</section>
+</x-dc>
+</body>
+</html>

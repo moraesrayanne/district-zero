@@ -1,0 +1,525 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop]
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+# Actions are pinned by commit SHA (the tag stays in the comment for Dependabot).
+# New jobs (E2E) must be added to `needs` of `ci-ok`.
+jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+      controller: ${{ steps.controller.outputs.controller }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          predicate-quantifier: every
+          filters: |
+            code:
+              - '**'
+              - '!docs/**'
+              - '!**/*.md'
+              - '!LICENSE'
+              - '!.github/ISSUE_TEMPLATE/**'
+      # Its own step: `every` above would ask a file to match all the patterns of a filter.
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: controller
+        with:
+          filters: |
+            controller:
+              - 'apps/controller/**'
+              - 'packages/shared/src/controller/**'
+              - 'yarn.lock'
+              - '.github/workflows/ci.yml'
+
+  pr-title:
+    name: pr-title
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+      - run: yarn install --immutable
+      - name: Lint the PR title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: echo "$PR_TITLE" | yarn commitlint
+
+  gitleaks:
+    name: gitleaks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: 'false'
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: 'false'
+
+  quality:
+    name: quality
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+      - run: yarn install --immutable
+      - run: yarn lint
+      # A schema change without its migration leaves a new or changed file in the migrations folder.
+      - name: Check that the schema and the migrations are in sync
+        run: |
+          yarn workspace @dz/api db:generate
+          if [ -n "$(git status --porcelain -- apps/api/src/platform/db/migrations)" ]; then
+            git status --porcelain -- apps/api/src/platform/db/migrations
+            echo "The schema has changes without a migration: run 'yarn workspace @dz/api db:generate' and commit the result."
+            exit 1
+          fi
+      - run: yarn typecheck
+      - run: yarn test
+      - run: yarn build
+      # Needs the dist/ from the build above, so it does not run inside `yarn test`.
+      - run: yarn workspace @dz/web test:dist
+
+  docker:
+    name: docker
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # A name ending in .localhost gets a certificate from Caddy's internal authority, with no internet.
+      DZ_DOMAIN: dz.localhost
+      # Throwaway value so the compose file resolves; it protects nothing.
+      DZ_CONTROLLER_SECRET: ci-only-ci-only-ci-only-ci-only-ci-only
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # A random key per run, made here: nothing key-like is written in the repository.
+      - name: Make a throwaway TOTP key
+        run: echo "DZ_TOTP_KEY=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+      # The group that owns the socket on the runner, as a deploy/.env would carry it.
+      - name: Read the group of the Docker socket
+        run: echo "DZ_DOCKER_GID=$(stat -c %g /var/run/docker.sock)" >> "$GITHUB_ENV"
+      # Folders of the host, as the .env of the VPS names them: the compose file refuses to start
+      # when one is missing. Owned by UID 1000, like the user of the game and of the API.
+      - name: Prepare the folders of the host
+        run: |
+          set -eu
+          root="$RUNNER_TEMP/dz"
+          mkdir -p "$root/zomboid/Server" "$root/zomboid/Logs" "$root/game/steamapps/workshop/content/108600" "$root/run" "$root/data"
+          cp apps/api/test/fixtures/district.ini "$root/zomboid/Server/district.ini"
+          sudo chown -R 1000:1000 "$root"
+          {
+            echo "DZ_HOST_ZOMBOID_DIR=$root/zomboid"
+            echo "DZ_HOST_GAME_DIR=$root/game"
+            echo "DZ_HOST_RUN_DIR=$root/run"
+            echo "DZ_HOST_DATA_DIR=$root/data"
+          } >> "$GITHUB_ENV"
+      - run: docker compose -f deploy/compose.yaml config --quiet
+      # With nothing but the .env.example: it has to list every variable the compose file asks for.
+      - name: Check the compose file (socket, ports, hardening and game folders)
+        run: |
+          node --test deploy/check-compose.test.mjs
+          node --test deploy/backup/history.test.mjs
+          env -i PATH="$PATH" HOME="$HOME" docker compose --env-file deploy/.env.example -f deploy/compose.yaml config --format json | node deploy/check-compose.mjs
+      - name: Build the web image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: false
+          load: true
+          tags: dz-dashboard/web:dev
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+      - name: Build the api image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          push: false
+          load: true
+          tags: dz-dashboard/api:dev
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+      # The image must open a WAL database with the Node built into it (ADR-0008), under the same
+      # restrictions the compose file applies: default user, read-only root, writable /tmp only.
+      - name: Check node:sqlite inside the api image
+        env:
+          SMOKE_SCRIPT: |
+            let warning;
+            process.on('warning', (w) => { warning = w; });
+            const { DatabaseSync } = require('node:sqlite');
+            const assert = require('node:assert/strict');
+            const db = new DatabaseSync('/tmp/smoke.db');
+            assert.equal(db.prepare('PRAGMA journal_mode = WAL').get().journal_mode, 'wal');
+            db.exec('CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT NOT NULL)');
+            db.prepare('INSERT INTO t (v) VALUES (?)').run('ok');
+            assert.equal(db.prepare('SELECT v FROM t').get().v, 'ok');
+            db.exec("VACUUM INTO '/tmp/copy.db'");
+            db.close();
+            const copy = new DatabaseSync('/tmp/copy.db', { readOnly: true });
+            assert.equal(copy.prepare('SELECT v FROM t').get().v, 'ok');
+            assert.equal(copy.prepare('PRAGMA integrity_check').get().integrity_check, 'ok');
+            copy.close();
+            setImmediate(() => {
+              assert.equal(warning, undefined, String(warning));
+              console.log('node:sqlite ok on ' + process.version);
+            });
+        run: docker run --rm --read-only --tmpfs /tmp --entrypoint node dz-dashboard/api:dev -e "$SMOKE_SCRIPT"
+      # The admin CLI is a second bundle in the same image (dist/cli.js); the help needs neither the
+      # configuration nor the database.
+      - name: Check the admin CLI help inside the api image
+        run: |
+          set -eu
+          help="$(docker run --rm --read-only --tmpfs /tmp --entrypoint node dz-dashboard/api:dev dist/cli.js --help)"
+          echo "$help"
+          echo "$help" | grep -q 'version'
+          # A wrong command is a usage error: exit code 2.
+          code=0
+          docker run --rm --entrypoint node dz-dashboard/api:dev dist/cli.js no-such-command 2> /dev/null || code=$?
+          test "$code" = 2
+      - name: Build the controller image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/controller/Dockerfile
+          push: false
+          load: true
+          tags: dz-dashboard/controller:dev
+          cache-from: type=gha,scope=controller
+          cache-to: type=gha,mode=max,scope=controller
+      # Image names match the ones in the compose file, so `up --no-build` uses these images.
+      # create_host_path is off: a wrong folder in the .env stops the start and names the folder,
+      # instead of Docker creating an empty one owned by root.
+      - name: Refuse to start when a folder of the host is missing
+        run: |
+          set -eu
+          if out="$(DZ_HOST_ZOMBOID_DIR=/no/such/dz-folder docker compose -f deploy/compose.yaml create api 2>&1)"; then
+            echo "The API was created with a folder that does not exist."
+            exit 1
+          fi
+          echo "$out"
+          # Docker names the first folder it fails on, and the order varies (Server, Logs, ...).
+          echo "$out" | grep -q '/no/such/dz-folder/'
+      - name: Start the stack
+        run: docker compose -f deploy/compose.yaml up --detach --no-build --wait --wait-timeout 90
+      - name: Check the stack
+        run: |
+          set -eu
+          # The certificate comes from Caddy's own authority, which curl does not know: the details
+          # of the certificate and of the headers are checked by the caddy-integration job.
+          web() { curl --fail --silent --show-error --insecure --resolve "$DZ_DOMAIN:443:127.0.0.1" "https://$DZ_DOMAIN$1"; }
+          test "$(web /api/health)" = '{"status":"ok"}'
+          web / | grep -q 'id="root"'
+          web /some/client/route | grep -q 'id="root"'
+          test "$(docker run --rm dz-dashboard/api:dev id -u)" = 1000
+          test "$(docker run --rm dz-dashboard/controller:dev id -u)" = 1000
+          test -z "$(docker compose -f deploy/compose.yaml ps --format '{{.Ports}}' api controller | grep -- '->' || true)"
+          # The API runs as UID 1000, writes the Server, run and data folders and only reads the others.
+          api() { docker compose -f deploy/compose.yaml exec -T api "$@"; }
+          test "$(api id -u)" = 1000
+          api touch /srv/zomboid/Server/ci-write /srv/run/ci-write /srv/data/ci-write
+          api rm /srv/zomboid/Server/ci-write /srv/run/ci-write /srv/data/ci-write
+          for folder in /srv/zomboid/Logs /srv/game/steamapps /srv/game/steamapps/workshop/content/108600; do
+            if api touch "$folder/ci-write" 2> /dev/null; then
+              echo "The API could write to $folder."
+              exit 1
+            fi
+          done
+          # The whole zomboid folder is never mounted: only Logs and Server are inside it.
+          test "$(api ls -m /srv/zomboid)" = 'Logs, Server'
+          # The controller sits on an internal network, so it has no route to the internet.
+          docker compose -f deploy/compose.yaml exec -T controller node -e "fetch('https://example.com', { signal: AbortSignal.timeout(5000) }).then(() => process.exit(1), () => process.exit(0))"
+      # A busybox named like the game stands in for it; the request goes from the api, which is on
+      # the control network like the real caller will be (the controller has no other way in).
+      - name: Check the controller against a stand-in game container
+        env:
+          STATE_SCRIPT: |
+            const assert = require('node:assert/strict');
+            const url = 'http://controller:3001/state';
+            const expected = process.argv[1];
+            (async () => {
+              const denied = await fetch(url);
+              assert.equal(denied.status, 401, 'without the secret');
+              const headers = { authorization: 'Bearer ' + process.env.DZ_CONTROLLER_SECRET };
+              const reply = await fetch(url, { headers });
+              assert.equal(reply.status, Number(expected), 'with the secret');
+              const body = await reply.json();
+              if (reply.ok) assert.equal(body.running, true);
+              else assert.equal(body.code, 'CONTAINER_NOT_FOUND');
+              console.log('GET /state with the secret: ' + reply.status);
+            })().catch((error) => { console.error(error); process.exit(1); });
+        run: |
+          set -eu
+          state() { docker compose -f deploy/compose.yaml exec -T api node -e "$STATE_SCRIPT" "$1"; }
+          # No game yet: the controller answers, and its health does not depend on Docker.
+          state 404
+          docker run --detach --name district-zero busybox:1.37 sleep 600
+          state 200
+          test "$(docker inspect --format '{{.State.Health.Status}}' "$(docker compose -f deploy/compose.yaml ps --quiet controller)")" = healthy
+          # The root file system is read-only, /tmp included.
+          if docker compose -f deploy/compose.yaml exec -T controller node -e "require('node:fs').writeFileSync('/tmp/x', '')"; then
+            echo "The controller could write to /tmp."
+            exit 1
+          fi
+          # Nothing that installs packages is left in the image.
+          docker run --rm --entrypoint node dz-dashboard/controller:dev -e "
+            const { existsSync } = require('node:fs');
+            const left = ['npm', 'npx', 'corepack', 'yarn'].filter((name) => existsSync('/usr/local/bin/' + name));
+            if (left.length > 0) { console.error('left in the image: ' + left); process.exit(1); }
+          "
+      # A second process on the same database as the running api, started the way the maintainer will.
+      - name: Check the admin CLI against the running api
+        run: |
+          set -eu
+          out="$(docker compose -f deploy/compose.yaml exec -T api node dist/cli.js version)"
+          echo "$out"
+          echo "$out" | grep -q 'Última migração aplicada'
+      # The password hash is the argon2 of the Node inside the image (node:crypto, no native module):
+      # in the hardened container the CLI must create the account, and the temporary password it
+      # printed must match the stored hash when argon2 is computed again, apart from our code. The
+      # same goes for the temporary password that reset-user prints afterwards.
+      - name: Check create-user, reset-user and argon2 inside the running api
+        env:
+          VERIFY_SCRIPT: |
+            const { DatabaseSync } = require('node:sqlite');
+            const { argon2Sync, timingSafeEqual } = require('node:crypto');
+            const assert = require('node:assert/strict');
+            const db = new DatabaseSync('/srv/data/dashboard.db');
+            const row = db.prepare('SELECT password_hash, must_change_password FROM users WHERE username = ?').get('ci-smoke');
+            db.close();
+            assert.equal(row.must_change_password, 1);
+            const [, algorithm, version, cost, salt, hash] = row.password_hash.split('$');
+            assert.deepEqual([algorithm, version, cost], ['argon2id', 'v=19', 'm=19456,t=2,p=1']);
+            const matches = (password) => {
+              const key = argon2Sync('argon2id', {
+                message: password,
+                nonce: Buffer.from(salt, 'base64'),
+                memory: 19456,
+                passes: 2,
+                parallelism: 1,
+                tagLength: Buffer.from(hash, 'base64').length,
+              });
+              return timingSafeEqual(key, Buffer.from(hash, 'base64'));
+            };
+            assert.equal(matches(process.argv[1]), true, 'the printed password matches the hash');
+            assert.equal(matches(process.argv[1] + 'x'), false, 'a wrong password does not');
+            console.log('argon2id hash verified');
+        run: |
+          set -eu
+          out="$(docker compose -f deploy/compose.yaml exec -T api node dist/cli.js create-user ci-smoke)"
+          password="$(echo "$out" | sed -n 's/^Senha temporária: //p')"
+          echo "$password" | grep -Eq '^[A-HJ-NP-Z2-9]{4}(-[A-HJ-NP-Z2-9]{4}){3}$'
+          docker compose -f deploy/compose.yaml exec -T api node -e "$VERIFY_SCRIPT" "$password"
+          # The same name again is refused with exit code 1.
+          code=0
+          docker compose -f deploy/compose.yaml exec -T api node dist/cli.js create-user ci-smoke > /dev/null 2>&1 || code=$?
+          test "$code" = 1
+          # The recovery path: without a terminal the reset needs --yes, an unknown name is refused,
+          # and the new temporary password replaces the old hash (checked as above, on the new one).
+          old="$(docker compose -f deploy/compose.yaml exec -T api node dist/cli.js reset-user ci-smoke --yes | sed -n 's/^Senha temporária: //p')"
+          code=0
+          docker compose -f deploy/compose.yaml exec -T api node dist/cli.js reset-user ci-smoke > /dev/null 2>&1 || code=$?
+          test "$code" = 1
+          code=0
+          docker compose -f deploy/compose.yaml exec -T api node dist/cli.js reset-user ci-nobody --yes > /dev/null 2>&1 || code=$?
+          test "$code" = 1
+          new="$(docker compose -f deploy/compose.yaml exec -T api node dist/cli.js reset-user ci-smoke --yes | sed -n 's/^Senha temporária: //p')"
+          echo "$new" | grep -Eq '^[A-HJ-NP-Z2-9]{4}(-[A-HJ-NP-Z2-9]{4}){3}$'
+          test "$new" != "$old"
+          docker compose -f deploy/compose.yaml exec -T api node -e "$VERIFY_SCRIPT" "$new"
+      # The API migrates its database at start, inside the data volume. A recreated container (not
+      # only a restarted one) must find the same data again.
+      - name: Check the database in the data volume
+        env:
+          WRITE_SCRIPT: |
+            const { DatabaseSync } = require('node:sqlite');
+            const assert = require('node:assert/strict');
+            const db = new DatabaseSync('/srv/data/dashboard.db');
+            assert.equal(db.prepare('PRAGMA journal_mode').get().journal_mode, 'wal');
+            assert.equal(db.prepare('PRAGMA user_version = 42').run().changes, 0);
+            db.close();
+          READ_SCRIPT: |
+            const { DatabaseSync } = require('node:sqlite');
+            const assert = require('node:assert/strict');
+            const db = new DatabaseSync('/srv/data/dashboard.db');
+            assert.equal(db.prepare('PRAGMA journal_mode').get().journal_mode, 'wal');
+            assert.equal(db.prepare('PRAGMA user_version').get().user_version, 42);
+            db.close();
+            console.log('database kept its data');
+        run: |
+          set -eu
+          docker compose -f deploy/compose.yaml exec -T api node -e "$WRITE_SCRIPT"
+          docker compose -f deploy/compose.yaml up --detach --no-build --force-recreate --wait --wait-timeout 90 api
+          docker compose -f deploy/compose.yaml exec -T api node -e "$READ_SCRIPT"
+      - name: Show the container logs
+        if: failure()
+        run: docker compose -f deploy/compose.yaml logs
+      - name: Stop the stack
+        if: always()
+        run: |
+          docker rm --force district-zero || true
+          docker compose -f deploy/compose.yaml down --volumes
+
+  # Goes through Caddy over real HTTPS with the compose running the simulator instead of the
+  # controller and the game, and no browser (ADR-0013): headers, redirect, routes, cache and the
+  # event stream without buffering. It needs ports 80 and 443 of the runner.
+  caddy-integration:
+    name: caddy-integration
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE: docker compose -f deploy/compose.yaml -f deploy/compose.sim.yaml
+      DZ_DOMAIN: dz.localhost
+      # Throwaway value so the compose file resolves; it protects nothing.
+      DZ_CONTROLLER_SECRET: ci-only-ci-only-ci-only-ci-only-ci-only
+      # Compose resolves these before it merges the overlay, which then swaps the mounts for the
+      # sample folders: any value does.
+      DZ_HOST_ZOMBOID_DIR: /unused
+      DZ_HOST_GAME_DIR: /unused
+      DZ_HOST_RUN_DIR: /unused
+      DZ_HOST_DATA_DIR: /unused
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - run: yarn install --immutable
+      # A random key per run, made here: nothing key-like is written in the repository.
+      - name: Make a throwaway TOTP key
+        run: echo "DZ_TOTP_KEY=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+      # The compose file asks for it even though only the services the test needs are started.
+      - name: Read the group of the Docker socket
+        run: echo "DZ_DOCKER_GID=$(stat -c %g /var/run/docker.sock)" >> "$GITHUB_ENV"
+      # The sample folders the overlay mounts (what `yarn dev` prepares), owned by UID 1000.
+      - name: Prepare the sample folders
+        run: |
+          set -eu
+          yarn workspace @dz/api dev:prepare
+          sudo chown -R 1000:1000 apps/api/.dev-data
+      # Same image names and cache scopes as the docker job, so `up --no-build` uses these images.
+      - name: Build the web image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: false
+          load: true
+          tags: dz-dashboard/web:dev
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+      - name: Build the api image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          push: false
+          load: true
+          tags: dz-dashboard/api:dev
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+      # Only Caddy and the API (its dependency): the controller and the Docker socket stay out.
+      - name: Start Caddy and the API with the simulator
+        run: $COMPOSE up --detach --no-build --wait --wait-timeout 90 caddy
+      - run: yarn test:caddy
+      - name: Show the container logs
+        if: failure()
+        run: $COMPOSE logs
+      - name: Stop the stack
+        if: always()
+        run: $COMPOSE down --volumes
+
+  # Runs the controller against the Docker of the runner, with throwaway busybox containers
+  # (ADR-0010). It does not use the repository secrets.
+  controller-docker:
+    name: controller-docker
+    needs: changes
+    if: needs.changes.outputs.controller == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+      - run: yarn install --immutable
+      - run: yarn workspace @dz/controller test:docker
+      - name: Check that no test container is left
+        run: |
+          left="$(docker ps --all --quiet --filter 'name=dz-test-')"
+          if [ -n "$left" ]; then
+            docker ps --all --filter 'name=dz-test-'
+            echo "Test containers were left behind."
+            exit 1
+          fi
+
+  ci-ok:
+    name: ci-ok
+    if: always()
+    needs: [changes, pr-title, gitleaks, quality, docker, caddy-integration, controller-docker]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the results of the needed jobs
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" = "failure" ] || [ "$result" = "cancelled" ]; then
+              echo "A needed job finished as $result."
+              exit 1
+            fi
+          done

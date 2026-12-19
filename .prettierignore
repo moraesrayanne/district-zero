@@ -1,0 +1,8 @@
+dist/
+coverage/
+.yarn/
+playwright-report/
+yarn.lock
+CLAUDE.md
+apps/web/src/routeTree.gen.ts
+docs/design/

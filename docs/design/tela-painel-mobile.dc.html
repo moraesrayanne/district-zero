@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet"><style>body{margin:0;background:#050506;-webkit-font-smoothing:antialiased}a{color:#ededef}a:hover{color:#fff}@keyframes dzspin{to{transform:rotate(360deg)}}@keyframes dzup{from{transform:translateY(100%)}to{transform:none}}@keyframes dzfade{from{opacity:0}to{opacity:1}}</style></helmet>
+<div style="width:410px;height:864px;box-sizing:border-box;padding:10px;border-radius:52px;background:#1d1d21;box-shadow:inset 0 0 0 1px #2e2e33;font-family:'Geist',system-ui,sans-serif;color:#ededef">
+<div style="position:relative;width:390px;height:844px;border-radius:42px;overflow:hidden;background:#0a0a0b;display:flex;flex-direction:column">
+<div style="height:46px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 28px 0 34px;font:600 15px 'Geist'"><span>20:41</span><span style="width:110px;height:30px;border-radius:15px;background:#000"></span><span style="display:flex;gap:5px;align-items:center"><svg width="17" height="11" viewBox="0 0 17 11" fill="#ededef"><rect x="0" y="7" width="3" height="4" rx="1"></rect><rect x="4.5" y="5" width="3" height="6" rx="1"></rect><rect x="9" y="2.5" width="3" height="8.5" rx="1"></rect><rect x="13.5" y="0" width="3" height="11" rx="1"></rect></svg><svg width="24" height="12" viewBox="0 0 24 12" fill="none"><rect x=".5" y=".5" width="20" height="11" rx="3" stroke="#8f8f98"></rect><rect x="2" y="2" width="14" height="8" rx="1.5" fill="#ededef"></rect></svg></span></div>
+
+<div style="flex:none;display:flex;align-items:center;gap:9px;padding:8px 18px 12px;border-bottom:1px solid #1b1b1f"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" style="flex:none;display:block"><path d="M7.2 1h9.6L23 7.2v9.6L16.8 23H7.2L1 16.8V7.2z" fill="#ededef"></path><path d="M7.3 7.4h9.4L7.3 16.6h9.4" fill="none" stroke="#0a0a0b" stroke-width="2.6" stroke-linejoin="miter" stroke-linecap="square"></path><path d="M5.2 12h3.2M15.6 12h3.2" stroke="#0a0a0b" stroke-width="1.4" stroke-linecap="butt"></path></svg><span style="font:600 16px 'Geist';letter-spacing:-.01em">District Zero</span><button type="button" aria-label="Conta de {{ userName }}" onClick="{{ openAccount }}" style="margin-left:auto;width:44px;height:44px;margin-right:-6px;border:0;background:transparent;display:grid;place-items:center;border-radius:50%;cursor:pointer" style-focus="outline:none;box-shadow:0 0 0 2px #ededef"><span style="width:32px;height:32px;border-radius:50%;background:#2a2a30;display:grid;place-items:center;font:600 13px 'Geist';color:#ededef">{{ initial }}</span></button></div>
+
+<sc-if value="{{ isPainel }}" hint-placeholder-val="{{ true }}">
+<div style="flex:1;overflow-y:auto;scrollbar-width:none;padding:16px 16px 20px;display:flex;flex-direction:column;gap:12px">
+<sc-if value="{{ backupFailed }}" hint-placeholder-val="{{ false }}">
+<div role="alert" style="display:flex;gap:12px;padding:12px 14px;border-radius:12px;background:#2a1214;border:1px solid #6b2629;box-shadow:inset 4px 0 0 #f26464"><svg width="18" height="18" viewBox="0 0 20 20" style="flex:none;margin-top:1px"><path d="M10 2l8.5 15h-17z" fill="#f26464"></path><path d="M10 8v4M10 14.3v.2" stroke="#2a1214" stroke-width="1.8" stroke-linecap="round"></path></svg><div><div style="font:600 14px 'Geist';color:#ffe1e1">O backup de hoje falhou</div><div style="font:400 13px/1.45 'Geist';color:#f2b8b8;margin-top:2px">05 dez, 03:00 · Disco cheio. Último backup válido: 04 dez.</div></div></div>
+</sc-if>
+
+<div style="background:#141417;border:1px solid #232327;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;align-items:center;justify-content:space-between"><span style="font:500 13px 'Geist';color:#8f8f98">Servidor</span><span style="font:400 12px 'Geist Mono';color:#8f8f98">42.13.1</span></div>
+<div><span role="status" style="display:inline-flex;align-items:center;gap:8px;padding:6px 13px 6px 11px;border-radius:999px;background:{{ meta.bg }};border:1px solid {{ meta.border }};color:{{ meta.fg }};font:600 16px 'Geist'"><svg width="12" height="12" viewBox="0 0 10 10"><circle cx="5" cy="5" r="{{ meta.r }}" fill="{{ meta.cFill }}" stroke="{{ meta.cStroke }}" stroke-width="1.6"></circle><path d="{{ meta.p }}" fill="{{ meta.pFill }}" stroke="{{ meta.pStroke }}" stroke-width="1.6" stroke-linecap="round"></path></svg>{{ meta.label }}</span><div style="font:400 13.5px 'Geist';color:#8f8f98;margin-top:8px">{{ meta.sub }}</div></div>
+<sc-if value="{{ showStepper }}" hint-placeholder-val="{{ false }}">
+<ol aria-label="Progresso por etapas" style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:0">
+<sc-for list="{{ steps }}" as="s" hint-placeholder-count="4">
+<li style="display:flex;gap:12px;min-height:34px"><div style="display:flex;flex-direction:column;align-items:center;width:16px">
+<sc-if value="{{ s.done }}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 14 14"><circle cx="7" cy="7" r="6" fill="{{ s.accent }}"></circle><path d="M4.3 7.2l1.8 1.8 3.6-3.8" fill="none" stroke="#0a0a0b" stroke-width="1.6"></path></svg></sc-if>
+<sc-if value="{{ s.current }}" hint-placeholder-val="{{ false }}"><span style="width:16px;height:16px;box-sizing:border-box;border-radius:50%;border:2px solid {{ s.accent }};border-right-color:transparent;animation:dzspin .9s linear infinite"></span></sc-if>
+<sc-if value="{{ s.todo }}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#5f5f68" stroke-width="1.4"></circle></svg></sc-if>
+<span style="flex:1;width:2px;background:{{ s.line }};margin:3px 0"></span></div>
+<div style="font:{{ s.font }};color:{{ s.color }};padding-bottom:12px">{{ s.label }}<span style="font:400 12px 'Geist Mono';color:#8f8f98;margin-left:8px">{{ s.note }}</span></div></li>
+</sc-for>
+</ol>
+</sc-if>
+<div style="display:flex;border-top:1px solid #232327;padding-top:12px;gap:16px;font:400 12.5px 'Geist';color:#8f8f98"><div style="flex:1">{{ timeLabel }}<div style="font:500 14px 'Geist';color:#ededef;margin-top:2px">{{ timeValue }}</div></div><div style="flex:1">Versão nova<div style="font:500 14px 'Geist Mono';color:#ededef;margin-top:2px">42.13.2</div></div></div>
+</div>
+
+<div style="background:#141417;border:1px solid #232327;border-radius:14px;padding:14px 16px">
+<div style="display:flex;justify-content:space-between;font:500 13px 'Geist';color:#8f8f98">Jogadores online<span style="font-family:'Geist Mono';color:#ededef">{{ playerCount }} / 4</span></div>
+<sc-if value="{{ hasPlayers }}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px"><sc-for list="{{ players }}" as="pl" hint-placeholder-count="2"><span style="display:flex;align-items:center;gap:7px;padding:5px 10px 5px 5px;border-radius:999px;background:#1b1b1f;font:500 14px 'Geist'"><span style="width:22px;height:22px;border-radius:50%;background:#2a2a30;display:grid;place-items:center;font-size:11px">{{ pl.initial }}</span>{{ pl.name }}</span></sc-for></div></sc-if>
+<sc-if value="{{ noPlayers }}" hint-placeholder-val="{{ false }}"><div style="font:400 14px 'Geist';color:#c5c5cc;margin-top:8px">{{ noPlayersText }}</div></sc-if>
+<div style="display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid #232327;font:400 13px 'Geist';color:#c5c5cc"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#8f8f98" stroke-width="1.5"><circle cx="8" cy="8" r="6.5"></circle><path d="M8 4.5V8l2.5 1.5"></path></svg>{{ autoText }}</div>
+</div>
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+<sc-for list="{{ metrics }}" as="m" hint-placeholder-count="4">
+<div style="background:#141417;border:1px solid #232327;border-radius:14px;padding:12px 14px"><div style="font:500 12.5px 'Geist';color:#8f8f98">{{ m.label }}</div><div style="font:600 20px 'Geist';letter-spacing:-.02em;margin-top:3px">{{ m.value }}<span style="font-size:13px;color:#8f8f98">{{ m.unit }}</span></div><sc-if value="{{ m.live }}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 120 24" preserveAspectRatio="none" style="width:100%;height:22px;margin-top:6px;display:block"><path d="{{ m.spark }}" fill="none" stroke="#ededef" stroke-width="1.4" vector-effect="non-scaling-stroke"></path></svg></sc-if><sc-if value="{{ m.idle }}" hint-placeholder-val="{{ false }}"><div style="font:400 12px 'Geist';color:#8f8f98;margin-top:6px;height:22px">desligado</div></sc-if></div>
+</sc-for>
+</div>
+
+<sc-if value="{{ hasPending }}" hint-placeholder-val="{{ false }}">
+<div style="border-radius:14px;background:#111726;border:1px solid #23314d;padding:14px 16px"><div style="display:flex;align-items:center;gap:8px;font:600 14px 'Geist'"><span style="width:8px;height:8px;border-radius:50%;background:#6aa8ff"></span>{{ pendingTitle }}</div><div style="font:400 13px/1.5 'Geist';color:#a3b4d1;margin-top:4px">{{ pendingText }} As mudanças valem na próxima vez que o jogo ligar.</div><div style="font:400 12.5px 'Geist';color:#8a9bb8;margin-top:8px">Para revisar ou descartar, use o computador.</div></div>
+</sc-if>
+</div>
+
+<div style="flex:none;padding:12px 16px 30px;border-top:1px solid #1b1b1f;background:#0a0a0b;display:flex;flex-direction:column;gap:8px">
+<sc-if value="{{ hasBlocked }}" hint-placeholder-val="{{ false }}"><div style="display:flex;align-items:center;justify-content:center;gap:8px;font:400 13px 'Geist';color:#c5c5cc"><span style="width:11px;height:11px;border-radius:50%;border:2px solid #8f8f98;border-right-color:transparent;animation:dzspin 1s linear infinite"></span>{{ blockedReason }}</div></sc-if>
+<button type="button" aria-disabled="{{ action.disabled }}" onClick="{{ action.onClick }}" style="height:52px;border-radius:14px;border:{{ action.border }};background:{{ action.bg }};color:{{ action.fg }};font:600 16px 'Geist';display:flex;align-items:center;justify-content:center;gap:9px;cursor:pointer" style-focus="outline:none;box-shadow:0 0 0 2px #0a0a0b,0 0 0 4px #ededef"><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{ action.icon }}" fill="{{ action.fill }}"></path></svg>{{ action.label }}</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ isDesktopOnly }}" hint-placeholder-val="{{ false }}">
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center;padding:32px 28px;gap:14px">
+<span style="width:52px;height:52px;border-radius:14px;background:#141417;border:1px solid #232327;display:grid;place-items:center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ededef" stroke-width="1.6" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="12.5" rx="2"></rect><path d="M8.5 20h7M12 16.5V20"></path></svg></span>
+<div style="font:600 22px/1.25 'Geist';letter-spacing:-.02em">Esta área só está disponível no computador</div>
+<div style="font:400 15px/1.55 'Geist';color:#8f8f98">Mods, Mundo, Atividade, Conta, Backups e Log precisam de tela grande. No celular você pode ver o Painel e ligar ou desligar o servidor.</div>
+<span style="margin-top:8px;height:52px;border-radius:14px;background:#ededef;color:#0a0a0b;font:600 16px 'Geist';display:flex;align-items:center;justify-content:center">Ir para o Painel</span>
+</div>
+</sc-if>
+
+<sc-if value="{{ hasSheet }}" hint-placeholder-val="{{ false }}">
+<div style="position:absolute;inset:0;background:rgba(5,5,6,.7);display:flex;flex-direction:column;justify-content:flex-end;animation:dzfade .2s">
+<div role="dialog" aria-modal="true" aria-labelledby="dz-sheet-title" style="background:#141417;border-top:1px solid #2e2e33;border-radius:22px 22px 0 0;padding:10px 18px 30px;display:flex;flex-direction:column;gap:14px;animation:dzup .25s ease-out">
+<span style="align-self:center;width:38px;height:5px;border-radius:3px;background:#3a3a40"></span>
+<div id="dz-sheet-title" style="font:600 19px 'Geist';letter-spacing:-.01em">{{ sheet.title }}</div>
+<div style="font:400 14.5px/1.5 'Geist';color:#8f8f98;margin-top:-6px">{{ sheet.body }}</div>
+<sc-if value="{{ sheet.showPlayers }}" hint-placeholder-val="{{ false }}"><div style="border-radius:12px;border:1px solid #232327"><sc-for list="{{ players }}" as="pl" hint-placeholder-count="2"><div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid #232327;margin-bottom:-1px;font:500 15px 'Geist'"><span style="width:26px;height:26px;border-radius:50%;background:#2a2a30;display:grid;place-items:center;font:600 12px 'Geist'">{{ pl.initial }}</span>{{ pl.name }}<span style="margin-left:auto;font:400 12.5px 'Geist Mono';color:#8f8f98">há {{ pl.time }}</span></div></sc-for></div></sc-if>
+<sc-if value="{{ sheet.showAccount }}" hint-placeholder-val="{{ false }}"><div style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;border:1px solid #232327"><span style="width:40px;height:40px;border-radius:50%;background:#2a2a30;display:grid;place-items:center;font:600 16px 'Geist'">{{ initial }}</span><div><div style="font:600 16px 'Geist'">{{ userName }}</div><div style="font:400 13.5px 'Geist';color:#8f8f98">{{ role }} · sessão neste celular</div></div></div><div style="display:flex;gap:10px;align-items:flex-start;font:400 13.5px/1.5 'Geist';color:#8f8f98"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8f8f98" stroke-width="1.6" style="flex:none;margin-top:2px"><rect x="2.5" y="4" width="19" height="12.5" rx="2"></rect><path d="M8.5 20h7M12 16.5V20"></path></svg>Senha, 2FA e sessões ficam em Conta, no computador.</div></sc-if>
+<sc-if value="{{ sheet.showPending }}" hint-placeholder-val="{{ false }}"><div style="display:flex;gap:10px;padding:12px 14px;border-radius:12px;background:#111726;border:1px solid #23314d;font:400 14px/1.45 'Geist'"><span style="width:8px;height:8px;border-radius:50%;background:#6aa8ff;margin-top:6px;flex:none"></span><span>Vai aplicar: <b style="font-weight:600">{{ pendingText }}</b></span></div></sc-if>
+<button type="button" onClick="{{ sheet.confirm }}" style="height:52px;border-radius:14px;border:0;background:{{ sheet.bg }};color:{{ sheet.fg }};font:600 16px 'Geist';cursor:pointer">{{ sheet.cta }}</button>
+<button type="button" autofocus onClick="{{ closeSheet }}" style="height:52px;border-radius:14px;border:1px solid #2e2e33;background:transparent;color:#ededef;font:500 16px 'Geist';cursor:pointer" style-focus="outline:none;box-shadow:0 0 0 2px #141417,0 0 0 4px #ededef">Cancelar</button>
+</div></div>
+</sc-if>
+</div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:410,&quot;height&quot;:864},&quot;screen&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;painel&quot;,&quot;desktopOnly&quot;],&quot;default&quot;:&quot;painel&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;status&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;off&quot;,&quot;updating&quot;,&quot;starting&quot;,&quot;on&quot;,&quot;stopping&quot;,&quot;failed&quot;],&quot;default&quot;:&quot;on&quot;,&quot;tsType&quot;:&quot;ServerStatus&quot;},&quot;step&quot;:{&quot;editor&quot;:&quot;int&quot;,&quot;min&quot;:0,&quot;max&quot;:3,&quot;default&quot;:2,&quot;tsType&quot;:&quot;number&quot;},&quot;players&quot;:{&quot;editor&quot;:&quot;int&quot;,&quot;min&quot;:0,&quot;max&quot;:3,&quot;default&quot;:2,&quot;tsType&quot;:&quot;number&quot;},&quot;pending&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;none&quot;,&quot;ray&quot;,&quot;jack&quot;,&quot;both&quot;],&quot;default&quot;:&quot;ray&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;sheet&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;none&quot;,&quot;start&quot;,&quot;stop&quot;,&quot;account&quot;],&quot;default&quot;:&quot;none&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;backupFailed&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;},&quot;backupRunning&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;},&quot;user&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;Ray&quot;,&quot;Jack&quot;],&quot;default&quot;:&quot;Ray&quot;,&quot;tsType&quot;:&quot;string&quot;}}">
+class Component extends DCLogic {
+  state = {};
+  timers = [];
+  componentWillUnmount() { this.timers.forEach(clearTimeout); }
+  later(ms, fn) { this.timers.push(setTimeout(fn, ms)); }
+  g(k, d) { return this.state[k] !== undefined ? this.state[k] : (this.props[k] ?? d); }
+  start() {
+    this.setState({ sheet: null, status: 'starting', step: 0 });
+    this.later(1600, () => this.setState({ status: 'updating', step: 1 }));
+    this.later(3800, () => this.setState({ status: 'starting', step: 2 }));
+    this.later(6400, () => this.setState({ status: 'on', step: 3, pendingGone: true, justStarted: true }));
+  }
+  stop() {
+    this.setState({ sheet: null, status: 'stopping' });
+    this.later(2200, () => this.setState({ status: 'off', justStarted: false }));
+  }
+  renderVals() {
+    const status = this.g('status', 'on');
+    const step = this.g('step', 2);
+    const user = this.props.user ?? 'Ray';
+    const live = ['on', 'problem', 'stopping'].includes(status);
+    const n = this.props.players ?? 2;
+    const players = live ? [{ name: 'Ray', time: '1 h 02' }, { name: 'Jack', time: '41 min' }, { name: 'Bea', time: '18 min' }].slice(0, n).map(p => ({ ...p, initial: p.name[0] })) : [];
+    const pendingMode = this.state.pendingGone ? 'none' : (this.props.pending ?? 'ray');
+    const pendingText = { none: '', ray: 'Ray alterou 3 opções do mundo.', jack: "Jack instalou '69 Ford Mustang.", both: "Ray alterou 3 opções e Jack instalou '69 Ford Mustang." }[pendingMode];
+    const pc = pendingMode === 'both' ? 2 : pendingMode === 'none' ? 0 : 1;
+    const M = {
+      off: { label: 'Desligado', fg: '#c5c5cc', bg: 'transparent', border: '#2e2e33', r: 3.6, cFill: 'none', cStroke: '#8f8f98', p: '', pFill: 'none', pStroke: 'none', sub: 'há 3 h · desligou por inatividade' },
+      updating: { label: 'Atualizando jogo e mods', fg: '#7ad9d5', bg: 'rgba(62,199,194,.12)', border: 'transparent', r: 0, cFill: 'none', cStroke: 'none', p: 'M5 1v7M2 5.5l3 3 3-3', pFill: 'none', pStroke: '#3ec7c2', sub: 'Sem previsão exata. Costuma levar de 2 a 4 min.' },
+      starting: { label: 'Ligando', fg: '#f8c066', bg: 'rgba(245,165,36,.12)', border: 'transparent', r: 3.6, cFill: 'none', cStroke: '#f5a524', p: 'M5 1.4a3.6 3.6 0 0 1 0 7.2z', pFill: '#f5a524', pStroke: 'none', sub: 'Sem previsão exata. Costuma levar de 2 a 4 min.' },
+      on: { label: 'Ligado', fg: '#6fe3a1', bg: 'rgba(69,212,131,.12)', border: 'transparent', r: 4, cFill: '#45d483', cStroke: 'none', p: '', pFill: 'none', pStroke: 'none', sub: 'Pronto para jogar' },
+      stopping: { label: 'Desligando', fg: '#f8c066', bg: 'rgba(245,165,36,.12)', border: 'transparent', r: 3.6, cFill: 'none', cStroke: '#f5a524', p: 'M5 1.4a3.6 3.6 0 0 0 0 7.2z', pFill: '#f5a524', pStroke: 'none', sub: 'Salvando o mundo e desconectando jogadores' },
+      failed: { label: 'Falhou ao ligar', fg: '#f79595', bg: 'rgba(242,100,100,.12)', border: 'transparent', r: 0, cFill: 'none', cStroke: 'none', p: 'M2 2l6 6M8 2l-6 6', pFill: 'none', pStroke: '#f26464', sub: 'às 20:14. Veja o log no computador.' }
+    };
+    const meta = M[status] || M.off;
+    const accent = status === 'updating' ? '#3ec7c2' : '#f5a524';
+    const steps = ['Iniciando', 'Atualizando', 'Carregando o mundo', 'Pronto'].map((label, i) => ({
+      label, done: i < step, current: i === step, todo: i > step, accent,
+      line: i === 3 ? 'transparent' : i < step ? accent : '#232327',
+      font: i === step ? "600 15px 'Geist'" : "500 15px 'Geist'",
+      color: i > step ? '#8f8f98' : '#ededef', note: i < step ? 'ok' : i === step ? 'agora' : ''
+    }));
+    const backupRunning = !!this.props.backupRunning;
+    let blockedReason = backupRunning ? 'Backup em andamento, tente de novo em instantes.' : '';
+    const transitioning = ['starting', 'updating', 'stopping'].includes(status);
+    let action;
+    const I = { start: 'M8 1.5v6M4.5 3.8a5.5 5.5 0 1 0 7 0', stop: 'M8 1.5v6M4.5 3.8a5.5 5.5 0 1 0 7 0' };
+    if (transitioning) action = { label: status === 'stopping' ? 'Desligando…' : 'Ligando…', icon: I.start, bg: '#141417', fg: '#5f5f68', border: '1px solid #232327', disabled: true, onClick: () => {} };
+    else if (live) action = { label: 'Desligar servidor', icon: I.stop, bg: 'rgba(242,100,100,.14)', fg: '#f79595', border: '1px solid rgba(242,100,100,.3)', disabled: backupRunning, onClick: () => !backupRunning && (players.length ? this.setState({ sheet: 'stop' }) : this.stop()) };
+    else action = { label: 'Ligar servidor', icon: I.start, bg: '#45d483', fg: '#05140b', border: '0', disabled: backupRunning, onClick: () => !backupRunning && this.setState({ sheet: 'start' }) };
+    action.fill = 'none';
+    if (backupRunning) { action.bg = '#141417'; action.fg = '#5f5f68'; action.border = '1px solid #232327'; }
+    const sheetType = this.state.sheet ?? (this.props.sheet && this.props.sheet !== 'none' && this.state.sheet !== null ? this.props.sheet : null);
+    let sheet = {};
+    if (sheetType === 'stop') sheet = { title: `Desligar com ${players.length} ${players.length > 1 ? 'jogadores' : 'jogador'} online?`, body: 'Eles serão desconectados. O jogo salva o mundo antes de desligar.', showPlayers: true, showPending: false, cta: 'Desligar mesmo assim', bg: '#f26464', fg: '#1a0a0b', confirm: () => this.stop() };
+    if (sheetType === 'start') sheet = { title: 'Ligar o servidor?', body: 'Costuma levar de 2 a 4 minutos. Você acompanha as etapas aqui.', showPlayers: false, showPending: pc > 0, cta: 'Ligar', bg: '#45d483', fg: '#05140b', confirm: () => this.start() };
+    if (sheetType === 'account') sheet = { title: 'Sua conta', body: '', showAccount: true, showPlayers: false, showPending: false, cta: 'Sair', bg: 'rgba(242,100,100,.14)', fg: '#f79595', confirm: () => this.setState({ sheet: null }) };
+    const mdef = [
+      { label: 'CPU', value: '38', unit: '%', spark: 'M0 18 L15 14 L30 16 L45 8 L60 12 L75 10 L90 14 L105 6 L120 9' },
+      { label: 'Memória', value: '5,2', unit: ' / 8 GB', spark: 'M0 16 L20 15 L40 13 L60 12 L80 10 L100 10 L120 9' },
+      { label: 'Disco', value: '41', unit: ' / 80 GB', spark: 'M0 13 L120 12', always: true },
+      { label: 'Rede', value: '1,4', unit: ' MB/s', spark: 'M0 20 L15 12 L30 18 L45 10 L60 16 L75 6 L90 14 L105 10 L120 12' }
+    ];
+    const metrics = mdef.map(m => { const l = live || m.always; return { ...m, live: l, idle: !l, value: l ? m.value : '—', unit: l ? m.unit : '' }; });
+    const autoText = live && players.length ? `Desligamento automático pausado: ${players.length} ${players.length > 1 ? 'jogadores' : 'jogador'} online` : status === 'on' ? 'Desliga em 18 min se ninguém entrar' : 'Desligamento automático ativo: 30 min';
+    return {
+      initial: user[0], userName: user, role: user === 'Ray' ? 'Administradora' : 'Administrador',
+      openAccount: () => this.setState({ sheet: 'account' }),
+      isPainel: (this.props.screen ?? 'painel') === 'painel', isDesktopOnly: this.props.screen === 'desktopOnly',
+      backupFailed: !!this.props.backupFailed,
+      meta, steps, showStepper: status === 'starting' || status === 'updating',
+      timeLabel: live ? 'Tempo ligado' : 'Última vez ligado', timeValue: live ? (this.state.justStarted ? 'agora mesmo' : '2 h 14 min') : 'hoje, 17:40',
+      players, playerCount: players.length, hasPlayers: players.length > 0, noPlayers: players.length === 0,
+      noPlayersText: live ? 'Ninguém online agora.' : 'Servidor desligado.',
+      autoText, metrics,
+      hasPending: pc > 0, pendingTitle: status === 'off' ? `${pc} ${pc > 1 ? 'mudanças gravadas' : 'mudança gravada'}` : `${pc} ${pc > 1 ? 'mudanças pendentes' : 'mudança pendente'}`, pendingText,
+      hasBlocked: !!blockedReason, blockedReason, action,
+      hasSheet: !!sheetType, sheet, closeSheet: () => this.setState({ sheet: null })
+    };
+  }
+}
+</script>
+</body>
+</html>

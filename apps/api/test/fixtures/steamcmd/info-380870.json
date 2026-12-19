@@ -1,0 +1,13 @@
+{
+  "status": "success",
+  "data": {
+    "380870": {
+      "depots": {
+        "branches": {
+          "public": { "buildid": "1000009", "timeupdated": "1790000000" },
+          "example-branch": { "buildid": "1000002", "description": "Synthetic beta branch" }
+        }
+      }
+    }
+  }
+}

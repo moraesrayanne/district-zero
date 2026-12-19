@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet"><style>body{margin:0;background:#0a0a0b;-webkit-font-smoothing:antialiased}a{color:#ededef}a:hover{color:#fff}@keyframes dzpulse{0%,100%{opacity:.45}50%{opacity:1}}</style></helmet>
+<div style="display:flex;min-height:940px;width:1280px;background:#0a0a0b;font-family:'Geist',system-ui,sans-serif;color:#ededef">
+<dc-import name="DZ Sidebar" active="atividade" world-badge="0" style="align-self:stretch;flex:none;display:flex" hint-size="212px,940px"></dc-import>
+<main style="flex:1;min-width:0;padding:22px 26px 32px;display:flex;flex-direction:column;gap:16px;max-width:900px">
+<div><div style="font:400 13px 'Geist';color:#8f8f98">Quem fez o quê no servidor</div><h1 style="margin:2px 0 0;font:600 22px 'Geist';letter-spacing:-.02em">Atividade</h1></div>
+<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+<div role="group" aria-label="Autor" style="display:flex;gap:2px;padding:2px;border-radius:7px;background:#0f0f11;border:1px solid #232327"><sc-for list="{{ users }}" as="u" hint-placeholder-count="4"><button type="button" aria-pressed="{{ u.on }}" onClick="{{ u.select }}" style="padding:6px 11px;border-radius:5px;border:0;background:{{ u.bg }};color:{{ u.color }};font:500 12.5px 'Geist';cursor:pointer">{{ u.label }}</button></sc-for></div>
+<div role="group" aria-label="Tipo" style="display:flex;gap:6px"><sc-for list="{{ types }}" as="t" hint-placeholder-count="4"><button type="button" aria-pressed="{{ t.on }}" onClick="{{ t.select }}" style="display:flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;border:1px solid {{ t.border }};background:{{ t.bg }};color:{{ t.color }};font:500 12.5px 'Geist';cursor:pointer">{{ t.check }}{{ t.label }}</button></sc-for></div>
+<span style="margin-left:auto;display:flex;align-items:center;gap:8px;padding:7px 11px;border-radius:7px;background:#0f0f11;border:1px solid #2e2e33;font:500 12.5px 'Geist'"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="#8f8f98" stroke-width="1.5"><rect x="2" y="3" width="12" height="11" rx="1.5"></rect><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3"></path></svg>Últimos 7 dias<svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="#8f8f98" stroke-width="1.5"><path d="M3 4.5l3 3 3-3"></path></svg></span>
+</div>
+
+<sc-if value="{{ isEmpty }}" hint-placeholder-val="{{ false }}"><div style="display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:40px;border-radius:12px;border:1px dashed #2e2e33"><span style="width:44px;height:44px;border-radius:12px;background:#141417;border:1px solid #2e2e33;display:grid;place-items:center"><svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="#c5c5cc" stroke-width="1.4"><path d="M1.5 8h3l2-5 3 10 2-5h3"></path></svg></span><div style="font:600 17px 'Geist'">{{ emptyTitle }}</div><div style="font:400 14px/1.55 'Geist';color:#8f8f98;max-width:520px">{{ emptySub }}</div></div></sc-if>
+
+<sc-for list="{{ days }}" as="d" hint-placeholder-count="2">
+<section>
+<h2 style="margin:8px 0 6px;font:600 13px 'Geist';color:#8f8f98">{{ d.label }}</h2>
+<ol style="list-style:none;margin:0;padding:0">
+<sc-for list="{{ d.items }}" as="it" hint-placeholder-count="4">
+<li style="display:grid;grid-template-columns:52px 32px 1fr;gap:12px;align-items:start;padding:12px 0;border-bottom:1px solid #18181b">
+<span style="font:400 12.5px 'Geist Mono';color:#8f8f98;padding-top:6px">{{ it.time }}</span>
+<span style="position:relative;width:30px;height:30px">
+<sc-if value="{{ it.isUser }}" hint-placeholder-val="{{ true }}"><span style="width:30px;height:30px;border-radius:50%;background:#2a2a30;display:grid;place-items:center;font:600 12px 'Geist'">{{ it.initial }}</span></sc-if>
+<sc-if value="{{ it.isSystem }}" hint-placeholder-val="{{ false }}"><span aria-label="Sistema" style="width:30px;height:30px;box-sizing:border-box;border-radius:8px;border:1px dashed #5f5f68;display:grid;place-items:center"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="#c5c5cc" stroke-width="1.4"><circle cx="8" cy="8" r="2.2"></circle><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"></path></svg></span></sc-if>
+<span style="position:absolute;right:-4px;bottom:-4px;width:16px;height:16px;border-radius:50%;background:{{ it.kindBg }};border:2px solid #0a0a0b;display:grid;place-items:center"><svg width="9" height="9" viewBox="0 0 16 16" fill="none" stroke="{{ it.kindFg }}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="{{ it.kindIcon }}"></path></svg></span>
+</span>
+<div style="min-width:0">
+<div style="font:400 14px/1.45 'Geist'"><b style="font-weight:600;color:{{ it.authorColor }};font-style:{{ it.authorStyle }}">{{ it.who }}</b> {{ it.text }}</div>
+<sc-if value="{{ it.hasDetail }}" hint-placeholder-val="{{ false }}"><div style="font:400 13px/1.5 'Geist';color:#8f8f98;margin-top:2px">{{ it.detail }}</div></sc-if>
+<sc-if value="{{ it.hasDiff }}" hint-placeholder-val="{{ false }}"><div style="margin-top:8px;border-radius:8px;border:1px solid #1d1d21;background:#0f0f11"><sc-for list="{{ it.diff }}" as="df" hint-placeholder-count="2"><div style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid #18181b;margin-bottom:-1px;font:400 12.5px 'Geist'"><span style="min-width:170px;color:#c5c5cc">{{ df.n }}</span><span style="color:#8f8f98;text-decoration:line-through;text-decoration-color:#5f5f68">{{ df.a }}</span><span style="color:#6b6b74">→</span><span>{{ df.b }}</span></div></sc-for></div></sc-if>
+</div>
+</li>
+</sc-for>
+</ol>
+</section>
+</sc-for>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1280,&quot;height&quot;:940},&quot;empty&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;}}">
+class Component extends DCLogic {
+  state = {};
+  renderVals() {
+    const user = this.state.user ?? 'all';
+    const types = this.state.types ?? [];
+    const K = {
+      power: { icon: 'M8 2v6M4.5 4.5a5 5 0 1 0 7 0', bg: '#ededef', fg: '#0a0a0b' },
+      mod: { icon: 'M2 5l6-3 6 3v6l-6 3-6-3zM2 5l6 3 6-3M8 8v6', bg: '#2a2a30', fg: '#ededef' },
+      world: { icon: 'M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2zM2 8h12', bg: '#6aa8ff', fg: '#0a0a0b' },
+      backup: { icon: 'M3 4h10v3H3zM3 9h10v3H3z', bg: '#2a2a30', fg: '#ededef' },
+      fail: { icon: 'M8 4v5M8 12v.2', bg: '#f26464', fg: '#1a0a0b' }
+    };
+    const all = [
+      { day: 'Hoje · sexta, 05 dez', time: '20:41', who: 'Sistema', kind: 'power', type: 'power', text: 'desligou o servidor por inatividade', detail: '30 min sem jogadores.' },
+      { day: 'Hoje · sexta, 05 dez', time: '20:14', who: 'Ray', kind: 'power', type: 'power', text: 'ligou o servidor', detail: "Aplicou 2 mudanças: 3 opções do mundo e '69 Ford Mustang." },
+      { day: 'Hoje · sexta, 05 dez', time: '20:09', who: 'Jack', kind: 'mod', type: 'mod', text: "instalou '69 Ford Mustang", detail: 'Mod IDs: 69fordMustang, 69fordMustangExtra' },
+      { day: 'Hoje · sexta, 05 dez', time: '19:57', who: 'Ray', kind: 'world', type: 'world', text: 'alterou 3 opções do mundo', diff: [{ n: 'Duração da noite', a: 'Normal', b: 'Sempre noite' }, { n: 'Corte de água', a: '0 a 30 dias', b: '0 a 2 meses' }, { n: 'Frequência do helicóptero', a: 'Uma vez', b: 'Nunca' }] },
+      { day: 'Hoje · sexta, 05 dez', time: '03:00', who: 'Sistema', kind: 'fail', type: 'backup', text: 'não conseguiu criar o backup', detail: 'Disco cheio: faltaram 2,1 GB.' },
+      { day: 'Ontem · quinta, 04 dez', time: '23:10', who: 'Jack', kind: 'power', type: 'power', text: 'reiniciou o servidor', detail: '2 jogadores online foram desconectados.' },
+      { day: 'Ontem · quinta, 04 dez', time: '21:32', who: 'Jack', kind: 'mod', type: 'mod', text: 'removeu Improvised Silencers (versão antiga)', detail: 'Confirmado com senha.' },
+      { day: 'Ontem · quinta, 04 dez', time: '17:40', who: 'Sistema', kind: 'power', type: 'power', text: 'desligou o servidor por inatividade', detail: '30 min sem jogadores.' },
+      { day: 'Ontem · quinta, 04 dez', time: '03:00', who: 'Sistema', kind: 'backup', type: 'backup', text: 'criou um backup', detail: '2,3 GB · automático' }
+    ];
+    const list = this.props.empty ? [] : all.filter(i => (user === 'all' || i.who === user) && (!types.length || types.includes(i.type)));
+    const days = [];
+    list.forEach(i => { let d = days.find(x => x.label === i.day); if (!d) days.push(d = { label: i.day, items: [] }); d.items.push({ ...i, initial: i.who[0], isUser: i.who !== 'Sistema', isSystem: i.who === 'Sistema', authorColor: i.who === 'Sistema' ? '#c5c5cc' : '#ededef', authorStyle: 'normal', kindIcon: K[i.kind].icon, kindBg: K[i.kind].bg, kindFg: K[i.kind].fg, hasDetail: !!i.detail, hasDiff: !!i.diff, diff: i.diff || [] }); });
+    const tg = id => this.setState({ types: types.includes(id) ? types.filter(t => t !== id) : [...types, id] });
+    return {
+      users: [['all', 'Todos'], ['Ray', 'Ray'], ['Jack', 'Jack'], ['Sistema', 'Sistema']].map(([id, label]) => ({ label, on: user === id, bg: user === id ? '#232327' : 'transparent', color: user === id ? '#ededef' : '#8f8f98', select: () => this.setState({ user: id }) })),
+      types: [['power', 'Energia'], ['mod', 'Mods'], ['world', 'Mundo'], ['backup', 'Backups']].map(([id, label]) => { const on = types.includes(id); return { label, on, check: on ? '✓ ' : '', border: on ? '#ededef' : '#2e2e33', bg: on ? '#1b1b1f' : 'transparent', color: on ? '#ededef' : '#c5c5cc', select: () => tg(id) }; }),
+      days, isEmpty: days.length === 0,
+      emptyTitle: this.props.empty ? 'Nenhuma atividade ainda' : 'Nada com esses filtros',
+      emptySub: this.props.empty ? 'Quando alguém ligar o servidor, instalar um mod ou mudar uma opção, aparece aqui. Ações automáticas aparecem como Sistema.' : 'Tente outro autor ou tipo, ou aumente o período.'
+    };
+  }
+}
+</script>
+</body>
+</html>

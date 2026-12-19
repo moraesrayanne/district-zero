@@ -1,0 +1,1 @@
+ALTER TABLE `metric_rollups` ADD `stopped_samples` integer DEFAULT 0 NOT NULL;
