@@ -1,8 +1,8 @@
-import { Fragment, useMemo, type ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 
 import { ExternalLinkIcon } from '@/shared/ui/icons';
 
-import { parseDescription, type DescriptionPart } from '../utils/bbcode';
+import type { DescriptionLine, DescriptionPart } from '../utils/bbcode';
 
 function Parts({ parts }: { parts: readonly DescriptionPart[] }) {
   return parts.map((part, index) => {
@@ -25,8 +25,7 @@ function Parts({ parts }: { parts: readonly DescriptionPart[] }) {
 }
 
 // The description of the page as plain text: lines, bullets and links, all drawn as React text.
-export function DescriptionText({ raw }: { raw: string }) {
-  const lines = useMemo(() => parseDescription(raw), [raw]);
+export function DescriptionText({ lines }: { lines: readonly DescriptionLine[] }) {
   if (lines.length === 0) {
     return <p className="text-[13px] text-text-muted">Este mod não tem descrição na Workshop.</p>;
   }
