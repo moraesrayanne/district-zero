@@ -40,7 +40,11 @@ export function createAccountRoutes({
 
     app.post(
       '/api/account/password',
-      { schema: { body: ChangePasswordBody }, preHandler: confirmed },
+      {
+        schema: { body: ChangePasswordBody },
+        preHandler: confirmed,
+        config: { permission: 'any' },
+      },
       async (request, reply) => {
         const issued = await account.changePassword(sessionOf(request), request.body.newPassword, {
           origin: originOf(request),
@@ -56,6 +60,7 @@ export function createAccountRoutes({
       {
         schema: { body: ReconfigureTotpBody, response: { 200: ReconfigureTotpResponse } },
         preHandler: confirmed,
+        config: { permission: 'any' },
       },
       async (request, reply) => {
         // The answer carries the secret: no browser or proxy may keep a copy.
@@ -66,7 +71,7 @@ export function createAccountRoutes({
 
     app.post(
       '/api/account/totp/confirm',
-      { schema: { body: ConfirmTotpBody } },
+      { schema: { body: ConfirmTotpBody }, config: { permission: 'any' } },
       async (request, reply) => {
         await account.confirmTotp(sessionOf(request), request.body.code, {
           origin: originOf(request),
@@ -83,7 +88,7 @@ export function createAccountRoutes({
 
     app.post(
       '/api/account/sessions/revoke-others',
-      { schema: { response: { 200: RevokeOthersResponse } } },
+      { schema: { response: { 200: RevokeOthersResponse } }, config: { permission: 'any' } },
       async (request) => ({
         revoked: await account.revokeOtherSessions(sessionOf(request), {
           origin: originOf(request),

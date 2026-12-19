@@ -6,9 +6,11 @@ import { AppError } from '../core/errors/app-error';
 import {
   clearSessionCookie,
   DEFAULT_ACCESS,
+  DEFAULT_PERMISSION,
   readSessionToken,
   setSessionCookie,
   type AccessLevel,
+  type Permission,
   type SessionsService,
 } from '../modules/auth';
 
@@ -16,6 +18,18 @@ export interface ProtectionDeps {
   sessions: Pick<SessionsService, 'resolve'>;
   // Exactly what the browser sends in `Origin` for the panel, such as https://painel.exemplo.com.
   publicOrigin: string;
+  // Told about every request refused for the profile of the user, so it can go to the Activity.
+  // A failure here never turns the refusal into another error.
+  onPermissionDenied?: (denial: PermissionDenial) => void | Promise<void>;
+}
+
+export interface PermissionDenial {
+  userId: number;
+  method: string;
+  // The pattern of the route (`/api/mods/:workshopId/remove`), never the address that was asked:
+  // the parameters are not worth keeping.
+  route: string;
+  ip: string;
 }
 
 const SAFE_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -54,12 +68,52 @@ function assertAccess(request: FastifyRequest, required: AccessLevel) {
   throw new AppError('UNAUTHORIZED', 'Sign in to continue');
 }
 
+// The profile of the session against what the route asks (ADR-0018). The only place that decides.
+async function assertPermission(
+  request: FastifyRequest,
+  required: Permission,
+  onDenied: ProtectionDeps['onPermissionDenied'],
+) {
+  const { session } = request;
+  if (required === 'any' || !session || session.role === 'admin') return;
+
+  try {
+    await onDenied?.({
+      userId: session.userId,
+      method: request.method,
+      route: request.routeOptions.url ?? request.url,
+      ip: request.ip,
+    });
+  } catch {
+    // The refusal below is the answer; a record that could not be written does not change it.
+  }
+  throw new AppError('PERMISSION_DENIED', 'Seu perfil não permite fazer isso.');
+}
+
 // Runs before the body is read, for every route (the unknown ones included), so a route cannot
 // forget it. GET never changes anything on the server, in any module: that is what lets the CSRF
 // check skip it.
 export const sessionProtection = fp<ProtectionDeps>(
-  async (app, { sessions, publicOrigin }) => {
+  async (app, { sessions, publicOrigin, onPermissionDenied }) => {
     await app.register(fastifyCookie);
+
+    // A route that changes something and does not say who may use it is a mistake, found when
+    // the app starts: it never reaches a user.
+    const unmarked: string[] = [];
+    app.addHook('onRoute', (route) => {
+      const config = route.config;
+      if ((config?.access ?? DEFAULT_ACCESS) !== 'active' || config?.permission !== undefined)
+        return;
+      const methods = [route.method].flat();
+      if (methods.every((method) => SAFE_METHODS.has(method))) return;
+      unmarked.push(`${methods.join(', ')} ${route.url}`);
+    });
+    app.addHook('onReady', () => {
+      if (unmarked.length === 0) return;
+      throw new Error(
+        `these routes must say who may use them (config.permission): ${unmarked.join('; ')}`,
+      );
+    });
 
     app.addHook('onRequest', async (request, reply) => {
       assertSameOrigin(request, publicOrigin);
@@ -79,7 +133,10 @@ export const sessionProtection = fp<ProtectionDeps>(
 
       // A path with no route has nothing to protect: it answers 404 to everyone.
       if (request.is404) return;
-      assertAccess(request, request.routeOptions.config.access ?? DEFAULT_ACCESS);
+      const { access = DEFAULT_ACCESS, permission = DEFAULT_PERMISSION } =
+        request.routeOptions.config;
+      assertAccess(request, access);
+      if (access === 'active') await assertPermission(request, permission, onPermissionDenied);
     });
   },
   { name: 'session-protection' },

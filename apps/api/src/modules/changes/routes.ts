@@ -40,14 +40,18 @@ export function createChangesRoutes({
       },
     );
 
-    app.delete('/api/changes/:id', { schema: { params: ChangeParams } }, async (request, reply) => {
-      await changes.discard(request.params.id, userOf(request));
-      return reply.code(204).send();
-    });
+    app.delete(
+      '/api/changes/:id',
+      { schema: { params: ChangeParams }, config: { permission: 'admin' } },
+      async (request, reply) => {
+        await changes.discard(request.params.id, userOf(request));
+        return reply.code(204).send();
+      },
+    );
 
     app.post(
       '/api/changes/discard-all',
-      { schema: { response: { 200: DiscardAllResponse } } },
+      { schema: { response: { 200: DiscardAllResponse } }, config: { permission: 'admin' } },
       async (request) => ({ discarded: await changes.discardAll(userOf(request)) }),
     );
 
@@ -68,6 +72,7 @@ export function createChangesRoutes({
       {
         schema: { body: UndoBody, response: { 202: UndoResponse } },
         preHandler: passwordConfirmation.requirePasswordConfirmation(),
+        config: { permission: 'any' },
       },
       async (request, reply) => {
         const result = await changes.undo(userOf(request), request.ip);

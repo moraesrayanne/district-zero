@@ -36,6 +36,33 @@ const text = (details: Details, key: string): string | undefined => {
   return typeof value === 'string' && value !== '' ? value : undefined;
 };
 
+const DENIED_WHAT: Readonly<Record<string, string>> = {
+  'POST /api/mods': 'instalar um mod',
+  'POST /api/mods/:workshopId/remove': 'remover um mod',
+  'POST /api/world/changes': 'editar o Mundo',
+  'DELETE /api/changes/:id': 'descartar uma mudança pendente',
+  'POST /api/changes/discard-all': 'descartar as mudanças pendentes',
+  'GET /api/backups': 'ver os backups',
+  'POST /api/backups': 'criar um backup',
+  'GET /api/server/log': 'ver o log do jogo',
+  'GET /api/server/start-failure/log': 'ver o log do jogo',
+  'PUT /api/auto-shutdown': 'configurar o desligamento automático',
+  'POST /api/alerts/:id/ack': 'dispensar um alerta',
+};
+
+const permissionDenied = (details: Details): ActivityDescription => {
+  const method = text(details, 'method');
+  const route = text(details, 'route');
+  const key = `${method ?? ''} ${route ?? ''}`;
+  const what = Object.hasOwn(DENIED_WHAT, key) ? DENIED_WHAT[key] : undefined;
+  return {
+    text: what
+      ? `tentou ${what}, e o perfil dele não permite`
+      : 'tentou uma ação que o perfil dele não permite',
+    failed: true,
+  };
+};
+
 const list = (details: Details, key: string): string[] => {
   const value = details[key];
   if (!Array.isArray(value)) return [];
@@ -213,6 +240,7 @@ const DESCRIBERS: Record<ActivityAction, (details: Details) => ActivityDescripti
   'auth.password_changed': () => ({ text: 'trocou a senha' }),
   'auth.totp_changed': () => ({ text: 'trocou o aplicativo autenticador' }),
   'auth.sessions_revoked': sessionsRevoked,
+  'auth.permission_denied': permissionDenied,
   'server.start': power('ligou o servidor', 'não conseguiu ligar o servidor'),
   'server.stop': power('desligou o servidor', 'não conseguiu desligar o servidor'),
   'server.restart': power('reiniciou o servidor', 'não conseguiu reiniciar o servidor'),

@@ -10,6 +10,8 @@ import { loadConfig } from '../platform/config';
 import { DATABASE_FILE } from '../platform/db';
 import { createApp } from './composition-root';
 
+const codeOf = (response: { json(): unknown }) => ErrorResponse.parse(response.json()).code;
+
 const SECRET = 'segredo-de-teste-com-mais-de-trinta-e-dois-caracteres';
 
 let dataDir: string;
@@ -42,22 +44,22 @@ const browserHeaders = (config: { publicOrigin: string }, cookie?: string) => ({
 
 // Another connection to the database of a running app, as the CLI is: it writes a user and an
 // active session straight into the tables and returns the cookie of that session.
-function openSession(): string {
+function openSession({ username = 'ana', role = 'admin' } = {}): string {
   const token = randomBytes(32).toString('base64url');
   const database = new DatabaseSync(path.join(dataDir, DATABASE_FILE));
   const now = Date.now();
   database
     .prepare(
-      `INSERT INTO users (username, password_hash, must_change_password, password_changed_at,
-                          created_at, updated_at) VALUES ('ana', 'x', 0, ?, ?, ?)`,
+      `INSERT INTO users (username, password_hash, must_change_password, role,
+                          password_changed_at, created_at, updated_at) VALUES (?, 'x', 0, ?, ?, ?, ?)`,
     )
-    .run(now, now, now);
+    .run(username, role, now, now, now);
   database
     .prepare(
       `INSERT INTO sessions (token_hash, user_id, stage, created_at, last_used_at)
-       VALUES (?, 1, 'active', ?, ?)`,
+       VALUES (?, (SELECT id FROM users WHERE username = ?), 'active', ?, ?)`,
     )
-    .run(createHash('sha256').update(token).digest('hex'), now, now);
+    .run(createHash('sha256').update(token).digest('hex'), username, now, now);
   database.close();
   return `__Host-dz_session=${token}`;
 }
@@ -201,7 +203,8 @@ describe('createApp', () => {
     // here without anyone remembering to list it. The table is a tree, and a child line holds
     // only the rest of its parent's path (which may not start with a slash, as in `-failure`), so the indentation says which line is the parent.
     function registeredRoutes(app: Awaited<ReturnType<typeof createApp>>) {
-      const routes: { method: 'GET' | 'POST'; url: string }[] = [];
+      const routes: { method: 'GET' | 'POST' | 'PUT' | 'DELETE'; url: string; pattern: string }[] =
+        [];
       const parents: { column: number; path: string }[] = [];
       for (const line of app.printRoutes({ commonPrefix: false }).split('\n')) {
         const found = /^([^\w/:-]*)([\w/:-]\S*)(?: \(([A-Z, ]+)\))?$/.exec(line);
@@ -213,7 +216,9 @@ describe('createApp', () => {
 
         if (!found[3]) continue;
         const url = path.replace(/:\w+/g, 'x');
-        for (const method of found[3].split(', ')) routes.push({ method: method as 'GET', url });
+        for (const method of found[3].split(', ')) {
+          routes.push({ method: method as 'GET', url, pattern: path });
+        }
       }
       return routes;
     }
@@ -241,6 +246,121 @@ describe('createApp', () => {
         await app.close();
       },
     );
+
+    // What an Operator may not do (ADR-0018). Every other route that changes something is listed
+    // as open to every profile, so a route added without a decision here fails the test below.
+    const ADMIN_ONLY = [
+      'GET /api/backups',
+      'POST /api/backups',
+      'GET /api/server/log',
+      'GET /api/server/start-failure/log',
+      'POST /api/mods',
+      'POST /api/mods/:workshopId/remove',
+      'POST /api/world/changes',
+      'DELETE /api/changes/:id',
+      'POST /api/changes/discard-all',
+      'PUT /api/auto-shutdown',
+      'POST /api/alerts/:id/ack',
+      'PUT /api/dev/simulator',
+    ];
+    const OPEN_TO_EVERY_PROFILE = [
+      'POST /api/server/start',
+      'POST /api/server/stop',
+      'POST /api/server/restart',
+      'POST /api/changes/undo',
+      'POST /api/account/password',
+      'POST /api/account/totp',
+      'POST /api/account/totp/confirm',
+      'POST /api/account/sessions/revoke-others',
+    ];
+    const SAFE = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+    it.each([
+      ['simulated', {}],
+      ['real', realEnv],
+    ])(
+      'sorts every route that changes something into admin-only or open (%s mode)',
+      async (_mode, env) => {
+        const config = configOf(env);
+        const app = await createApp(config);
+        const named = registeredRoutes(app)
+          .filter(({ pattern }) => !PUBLIC_ROUTES.some((name) => name.endsWith(` ${pattern}`)))
+          .filter(({ pattern }) => !pattern.startsWith('/api/auth/'))
+          .map(({ method, pattern }) => `${method} ${pattern}`);
+        await app.close();
+
+        const decided = new Set([...ADMIN_ONLY, ...OPEN_TO_EVERY_PROFILE]);
+        const undecided = named.filter(
+          (name) => !SAFE.has(name.split(' ')[0] ?? '') && !decided.has(name),
+        );
+
+        expect(undecided).toEqual([]);
+        expect(named.length).toBeGreaterThan(OPEN_TO_EVERY_PROFILE.length);
+      },
+    );
+
+    it('answers 403 PERMISSION_DENIED to an Operator on every admin-only route, and records each one', async () => {
+      const config = configOf();
+      const app = await createApp(config);
+      const cookie = openSession({ username: 'bia', role: 'operator' });
+      const routes = registeredRoutes(app).filter(({ method, pattern }) =>
+        ADMIN_ONLY.includes(`${method} ${pattern}`),
+      );
+
+      expect(routes).toHaveLength(ADMIN_ONLY.length);
+      for (const { method, url } of routes) {
+        const response = await app.inject({
+          method,
+          url,
+          headers: browserHeaders(config, cookie),
+          ...(method === 'GET' ? {} : { payload: {} }),
+        });
+
+        expect([`${method} ${url}`, response.statusCode, codeOf(response)]).toEqual([
+          `${method} ${url}`,
+          403,
+          'PERMISSION_DENIED',
+        ]);
+      }
+
+      const database = new DatabaseSync(path.join(dataDir, DATABASE_FILE));
+      const records = database
+        .prepare("SELECT action, details FROM activity WHERE action = 'auth.permission_denied'")
+        .all();
+      database.close();
+      expect(records).toHaveLength(routes.length);
+      expect(records.map((row) => JSON.parse(String(row.details)) as unknown)).toContainEqual({
+        method: 'POST',
+        route: '/api/mods/:workshopId/remove',
+      });
+      await app.close();
+    });
+
+    it('lets an Operator through every route that is open to every profile', async () => {
+      const config = configOf();
+      const app = await createApp(config);
+      const cookie = openSession({ username: 'bia', role: 'operator' });
+
+      for (const { method, url, pattern } of registeredRoutes(app)) {
+        const name = `${method} ${pattern}`;
+        const mine =
+          OPEN_TO_EVERY_PROFILE.includes(name) || (method === 'GET' && pattern !== '/api/events');
+        if (!mine || ADMIN_ONLY.includes(name) || pattern.startsWith('/api/auth/')) continue;
+
+        const response = await app.inject({
+          method,
+          url,
+          headers: browserHeaders(config, cookie),
+          ...(method === 'GET' ? {} : { payload: {} }),
+        });
+
+        expect([
+          name,
+          response.statusCode === 403 && codeOf(response) === 'PERMISSION_DENIED',
+        ]).toEqual([name, false]);
+      }
+      await app.close();
+    });
 
     it('refuses a request that is not a GET without the CSRF header, even on a public route', async () => {
       const config = configOf();

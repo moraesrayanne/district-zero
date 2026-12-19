@@ -20,8 +20,8 @@ import { createAuthService, type AuthService, type AuthServiceDeps } from './ser
 import { createSessionRepository } from './session-repository';
 import { createSessionsService, type SessionsDeps, type SessionsService } from './sessions';
 
-export type { AccessLevel } from './access';
-export { DEFAULT_ACCESS } from './access';
+export type { AccessLevel, Permission } from './access';
+export { DEFAULT_ACCESS, DEFAULT_PERMISSION } from './access';
 export {
   InvalidUsernameError,
   SecretDecryptionError,

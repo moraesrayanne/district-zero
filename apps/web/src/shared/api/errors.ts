@@ -21,6 +21,7 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   NOT_FOUND: 'Não encontramos o que você procurou.',
   UNAUTHORIZED: 'Seu acesso expirou. Entre de novo.',
   FORBIDDEN: 'Você não tem permissão para fazer isso.',
+  PERMISSION_DENIED: 'Seu perfil não permite fazer isso.',
   CONFLICT: 'Isso entra em conflito com o estado atual. Atualize a página e tente de novo.',
   LOG_STREAMS_LIMIT:
     'O log já está aberto em outras abas ou telas. Feche uma delas e tente de novo.',

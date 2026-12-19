@@ -12,6 +12,7 @@ export const ACTIVITY_ACTIONS = [
   'auth.password_changed',
   'auth.totp_changed',
   'auth.sessions_revoked',
+  'auth.permission_denied',
   'server.start',
   'server.stop',
   'server.restart',

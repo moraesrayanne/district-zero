@@ -76,7 +76,11 @@ beforeEach(async () => {
   const sensitive: FastifyPluginCallbackZod = (instance, _options, done) => {
     instance.post(
       '/api/test/sensitive',
-      { schema: { body: Sensitive }, preHandler: confirmation.requirePasswordConfirmation() },
+      {
+        schema: { body: Sensitive },
+        preHandler: confirmation.requirePasswordConfirmation(),
+        config: { permission: 'any' },
+      },
       (request) => {
         handled.push(request.body);
         return { ok: true };
@@ -307,7 +311,11 @@ describe('createFakePasswordConfirmation', () => {
     const plugin: FastifyPluginCallbackZod = (instance, _options, done) => {
       instance.post(
         '/api/test/sensitive',
-        { schema: { body: Sensitive }, preHandler: fake.requirePasswordConfirmation() },
+        {
+          schema: { body: Sensitive },
+          preHandler: fake.requirePasswordConfirmation(),
+          config: { permission: 'any' },
+        },
         (request) => {
           received.push(request.body);
           return { ok: true };

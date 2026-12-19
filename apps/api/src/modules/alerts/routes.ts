@@ -20,13 +20,17 @@ export function createAlertsRoutes({
       },
     );
 
-    app.post('/api/alerts/:id/ack', { schema: { params: AlertParams } }, async (request, reply) => {
-      const { session } = request;
-      // The protection of every route already refused a request with no session.
-      if (!session) throw new AppError('UNAUTHORIZED', 'Sign in to continue');
-      await alerts.acknowledge(request.params.id, session.userId, request.ip);
-      return reply.code(204).send();
-    });
+    app.post(
+      '/api/alerts/:id/ack',
+      { schema: { params: AlertParams }, config: { permission: 'admin' } },
+      async (request, reply) => {
+        const { session } = request;
+        // The protection of every route already refused a request with no session.
+        if (!session) throw new AppError('UNAUTHORIZED', 'Sign in to continue');
+        await alerts.acknowledge(request.params.id, session.userId, request.ip);
+        return reply.code(204).send();
+      },
+    );
     done();
   };
 }

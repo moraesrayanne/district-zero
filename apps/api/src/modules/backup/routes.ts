@@ -16,7 +16,7 @@ export function createBackupRoutes({
   return (app, _options, done) => {
     app.get(
       '/api/backups',
-      { schema: { response: { 200: BackupsResponse } } },
+      { schema: { response: { 200: BackupsResponse } }, config: { permission: 'admin' } },
       async (_request, reply) => {
         void reply.header('cache-control', 'no-store');
         return runs.list();
@@ -25,7 +25,10 @@ export function createBackupRoutes({
 
     app.post(
       '/api/backups',
-      { schema: { body: BackupRequestBody, response: { 202: BackupRequestResponse } } },
+      {
+        schema: { body: BackupRequestBody, response: { 202: BackupRequestResponse } },
+        config: { permission: 'admin' },
+      },
       async (request, reply) => {
         const { session } = request;
         if (!session) throw new AppError('UNAUTHORIZED', 'Sign in to continue');
