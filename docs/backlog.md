@@ -201,7 +201,7 @@ PRD: MOD-01 a MOD-07. Critério de aceite 9.
 | E8-01 | Cliente da Steam: busca, detalhes, itens obrigatórios, Mod IDs na descrição; respostas reais gravadas para o MSW | api         | E1-03               | Testes sem rede, com itens reais (KI5 + `damnlib`) |
 | E8-02 | Lista de instalados: `district.ini` + pasta da Workshop + `mod.info`                                             | api         | E7-01               | Inclui "Será baixado ao ligar"                     |
 | E8-03 | Instalar: Mod IDs editáveis, dependências faltando, cria a intenção                                              | api, shared | E7-05, E8-01        | Grava ou vira pendência conforme o estado          |
-| E8-04 | Remover com as proteções: aviso, cópia + backup recente, bloqueio por mapa em uso, dependentes, senha            | api         | E7-05, E9-02, E3-08 | Remoção do mod do mapa em uso é bloqueada          |
+| E8-04 | Remover com as proteções: aviso, cópia + backup recente, bloqueio por mapa em uso, dependentes                   | api         | E7-05, E9-02, E3-08 | Remoção do mod do mapa em uso é bloqueada          |
 | E8-05 | Situação depois de ligar: "Carregado" ou "Não carregou", lida no log                                             | api         | E5-01, E5-04        | Aviso quando um mod novo não carrega               |
 | E8-06 | Aba Instalados: ModCard, ModStatus, RemoveModDialog                                                              | web         | E8-02, E8-04        | Igual ao design                                    |
 | E8-07 | Aba Workshop: busca, ordenação e página na URL, selo "Instalado", InstallModDialog                               | web         | E8-01, E8-03        | Igual ao design                                    |

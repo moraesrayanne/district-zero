@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../../app/http';
 import { createSecurityFixture, type SecurityFixture } from '../../app/test-support';
 import { AppError } from '../../core/errors/app-error';
-import { createFakePasswordConfirmation } from '../auth';
 import { createModsRoutes } from './routes';
 import { type ModsService } from './service';
 
@@ -45,7 +44,6 @@ function build() {
       dependents: [...CHECK.dependents],
     }),
   );
-  const passwordConfirmation = createFakePasswordConfirmation('right-password');
   const app = buildApp({
     routes: [
       createModsRoutes({
@@ -58,7 +56,6 @@ function build() {
           checkRemoval,
           removeMod,
         },
-        passwordConfirmation,
       }),
     ],
     protection: fixture.protection,
@@ -71,7 +68,7 @@ function build() {
       payload: payload as object,
       headers,
     });
-  return { app, checkRemoval, removeMod, passwordConfirmation, remove };
+  return { app, checkRemoval, removeMod, remove };
 }
 
 describe('GET /api/mods/:workshopId/removal-check', () => {
@@ -90,8 +87,8 @@ describe('GET /api/mods/:workshopId/removal-check', () => {
     expect(checkRemoval).toHaveBeenCalledExactlyOnceWith('1000000002');
   });
 
-  it('answers 401 without a session and 400 for a bad id, without asking for a password', async () => {
-    const { app, passwordConfirmation } = build();
+  it('answers 401 without a session and 400 for a bad id', async () => {
+    const { app } = build();
 
     const withoutSession = await app.inject({
       method: 'GET',
@@ -105,7 +102,6 @@ describe('GET /api/mods/:workshopId/removal-check', () => {
 
     expect(withoutSession.statusCode).toBe(401);
     expect(bad.statusCode).toBe(400);
-    expect(passwordConfirmation.calls).toHaveLength(0);
   });
 
   it('answers the errors of the check with their status', async () => {
@@ -121,10 +117,10 @@ describe('GET /api/mods/:workshopId/removal-check', () => {
 });
 
 describe('POST /api/mods/:workshopId/remove', () => {
-  it('removes with the right password and the acknowledgment, and the service never sees the password', async () => {
-    const { removeMod, passwordConfirmation, remove } = build();
+  it('removes with the acknowledgment alone, without asking for a password', async () => {
+    const { removeMod, remove } = build();
 
-    const response = await remove({ password: 'right-password', acknowledgeDataLoss: true });
+    const response = await remove({ acknowledgeDataLoss: true });
 
     expect(response.statusCode).toBe(200);
     expect(response.headers['cache-control']).toBe('no-store');
@@ -137,42 +133,29 @@ describe('POST /api/mods/:workshopId/remove', () => {
       ip: expect.any(String) as string,
       workshopId: '1000000002',
     });
-    expect(JSON.stringify(removeMod.mock.calls)).not.toContain('right-password');
-    expect(passwordConfirmation.calls).toHaveLength(1);
-  });
-
-  it('answers 403 INVALID_PASSWORD, never 401, and changes nothing', async () => {
-    const { removeMod, remove } = build();
-
-    const response = await remove({ password: 'wrong', acknowledgeDataLoss: true });
-
-    expect(response.statusCode).toBe(403);
-    expect(ErrorResponse.parse(response.json()).code).toBe('INVALID_PASSWORD');
-    expect(removeMod).not.toHaveBeenCalled();
   });
 
   it.each([
-    ['without acknowledgeDataLoss', { password: 'right-password' }],
-    ['with acknowledgeDataLoss false', { password: 'right-password', acknowledgeDataLoss: false }],
-    ['without a password', { acknowledgeDataLoss: true }],
+    ['without acknowledgeDataLoss', {}],
+    ['with acknowledgeDataLoss false', { acknowledgeDataLoss: false }],
     [
-      'with a field beyond the contract',
-      { password: 'right-password', acknowledgeDataLoss: true, x: 1 },
+      'with a password, which the contract no longer has',
+      { acknowledgeDataLoss: true, password: 'x' },
     ],
-  ])('answers 400 VALIDATION_ERROR %s, before asking for the password', async (_name, payload) => {
-    const { removeMod, passwordConfirmation, remove } = build();
+    ['with a field beyond the contract', { acknowledgeDataLoss: true, x: 1 }],
+  ])('answers 400 VALIDATION_ERROR %s', async (_name, payload) => {
+    const { removeMod, remove } = build();
 
     const response = await remove(payload);
 
     expect(response.statusCode).toBe(400);
     expect(ErrorResponse.parse(response.json()).code).toBe('VALIDATION_ERROR');
     expect(removeMod).not.toHaveBeenCalled();
-    expect(passwordConfirmation.calls).toHaveLength(0);
   });
 
   it('answers 401 without a session and 403 without the CSRF headers', async () => {
     const { removeMod, remove } = build();
-    const body = { password: 'right-password', acknowledgeDataLoss: true };
+    const body = { acknowledgeDataLoss: true };
 
     expect((await remove(body, fixture.browserHeaders())).statusCode).toBe(401);
     expect((await remove(body, { cookie })).statusCode).toBe(403);
@@ -188,7 +171,7 @@ describe('POST /api/mods/:workshopId/remove', () => {
     const { removeMod, remove } = build();
     removeMod.mockRejectedValueOnce(new AppError(code));
 
-    const response = await remove({ password: 'right-password', acknowledgeDataLoss: true });
+    const response = await remove({ acknowledgeDataLoss: true });
 
     expect(response.statusCode).toBe(status);
     expect(ErrorResponse.parse(response.json()).code).toBe(code);

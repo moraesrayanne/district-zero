@@ -6,7 +6,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { handleServerEvent } from '@/app/server-events';
 import { axe } from '@/test/axe';
 import {
-  BAD_PASSWORD_SUFFIX,
   http,
   HttpResponse,
   INSTALLED_MODS,
@@ -15,8 +14,6 @@ import {
   server,
 } from '@/test/msw';
 import { renderApp } from '@/test/render-app';
-
-const PASSWORD = 'synthetic-password';
 
 type User = ReturnType<typeof userEvent.setup>;
 
@@ -37,9 +34,8 @@ async function openRemoval(user: User, name: string) {
   return screen.findByRole('dialog');
 }
 
-async function confirmRemoval(user: User, dialog: HTMLElement, password = PASSWORD) {
+async function confirmRemoval(user: User, dialog: HTMLElement) {
   await user.click(within(dialog).getByRole('checkbox', { name: 'Li o aviso' }));
-  await user.type(within(dialog).getByLabelText('Sua senha'), password);
   await user.click(within(dialog).getByRole('button', { name: 'Remover mod' }));
 }
 
@@ -298,7 +294,7 @@ describe('Mods screen, update notice', () => {
 });
 
 describe('removing a mod', () => {
-  it('explains that a mod whose map is in use cannot be removed, with no password field', async () => {
+  it('explains that a mod whose map is in use cannot be removed', async () => {
     const user = userEvent.setup();
     free({ blocked: { reason: 'map_in_use', maps: ['example_town'] } });
     modsState.setInstalled({
@@ -316,7 +312,6 @@ describe('removing a mod', () => {
 
     expect(within(dialog).getAllByText('example_town').length).toBeGreaterThan(0);
     expect(within(dialog).getByRole('button', { name: 'Entendi' })).toHaveFocus();
-    expect(within(dialog).queryByLabelText('Sua senha')).not.toBeInTheDocument();
     expect(modsState.removeBodies()).toEqual([]);
 
     await user.click(within(dialog).getByRole('button', { name: 'Entendi' }));
@@ -330,17 +325,15 @@ describe('removing a mod', () => {
 
     let dialog = await openRemoval(user, 'Example Library');
     expect(within(dialog).getByText(/Não deu para saber se algum mapa/)).toBeInTheDocument();
-    expect(within(dialog).queryByLabelText('Sua senha')).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Entendi' }));
 
     free({ backup: { recent: false, lastSuccessAt: '2026-12-01T09:30:00.000Z' } });
     dialog = await openRemoval(user, 'Example Library');
     expect(within(dialog).getByText(/exige um backup recente/)).toBeInTheDocument();
     expect(within(dialog).getByText(/01\/12\/2026 06:30/)).toBeInTheDocument();
-    expect(within(dialog).queryByLabelText('Sua senha')).not.toBeInTheDocument();
   });
 
-  it('warns, lists the dependents and the backup, and only removes after "Li o aviso" and the password', async () => {
+  it('warns, lists the dependents and the backup, and only removes after "Li o aviso"', async () => {
     const user = userEvent.setup();
     free({
       dependents: [{ workshopId: '1000000002', title: 'Example Vehicles' }],
@@ -366,13 +359,12 @@ describe('removing a mod', () => {
     const remove = within(dialog).getByRole('button', { name: 'Remover mod' });
     expect(remove).toHaveAttribute('aria-disabled', 'true');
 
-    await user.type(within(dialog).getByLabelText('Sua senha'), PASSWORD);
-    expect(remove).toHaveAttribute('aria-disabled', 'true');
+    expect(within(dialog).queryByLabelText('Sua senha')).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole('checkbox', { name: 'Li o aviso' }));
     expect(remove).not.toHaveAttribute('aria-disabled');
   });
 
-  it('sends the password and the acknowledgement in the body, says what happened and reads the list again', async () => {
+  it('sends only the acknowledgement in the body, without a password, says what happened and reads the list again', async () => {
     const user = userEvent.setup();
     await openInstalled();
 
@@ -384,7 +376,7 @@ describe('removing a mod', () => {
       await screen.findByText('As mudanças valem na próxima vez que o servidor ligar.'),
     ).toBeInTheDocument();
     expect(screen.getByText('Mod removido.')).toBeInTheDocument();
-    expect(modsState.removeBodies()).toEqual([{ password: PASSWORD, acknowledgeDataLoss: true }]);
+    expect(modsState.removeBodies()).toEqual([{ acknowledgeDataLoss: true }]);
     await waitFor(() => {
       expect(screen.queryByText('Example Library')).not.toBeInTheDocument();
     });
@@ -404,35 +396,22 @@ describe('removing a mod', () => {
     expect(screen.getByText('Remoção pendente:')).toBeInTheDocument();
   });
 
-  it('keeps the dialog open with the error when the password is wrong, and clears the field', async () => {
+  it('keeps the dialog open with the error when the removal fails for another reason', async () => {
     const user = userEvent.setup();
-    await openInstalled();
-
-    const dialog = await openRemoval(user, 'Example Library');
-    await confirmRemoval(user, dialog, `${PASSWORD}${BAD_PASSWORD_SUFFIX}`);
-
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Senha incorreta');
-    expect(dialog).toBeInTheDocument();
-    expect(within(dialog).getByLabelText('Sua senha')).toHaveValue('');
-    expect(screen.getByText('Example Library')).toBeInTheDocument();
-  });
-
-  it('closes the dialog and shows the block when too many wrong passwords locked the account', async () => {
-    const user = userEvent.setup();
-    const lockedUntil = new Date(Date.now() + 15 * 60_000).toISOString();
     server.use(
       http.post('/api/mods/:workshopId/remove', () =>
-        HttpResponse.json(makeErrorResponse({ code: 'ACCOUNT_LOCKED', details: { lockedUntil } }), {
-          status: 423,
-        }),
+        HttpResponse.json(makeErrorResponse({ code: 'INTERNAL_ERROR' }), { status: 503 }),
       ),
     );
     await openInstalled();
 
-    await confirmRemoval(user, await openRemoval(user, 'Example Library'));
+    const dialog = await openRemoval(user, 'Example Library');
+    await confirmRemoval(user, dialog);
 
-    expect(await screen.findByText('Conta bloqueada por enquanto')).toBeInTheDocument();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+    expect(dialog).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Remover mod' })).toBeInTheDocument();
+    expect(screen.getByText('Example Library')).toBeInTheDocument();
   });
 
   it('turns into the explanation when the removal finds the map in use after the check passed', async () => {
@@ -456,7 +435,6 @@ describe('removing a mod', () => {
       name: 'Example Library não pode ser removido',
     });
     expect(within(dialog).getAllByText('example_map').length).toBeGreaterThan(0);
-    expect(within(dialog).queryByLabelText('Sua senha')).not.toBeInTheDocument();
   });
 
   it('turns into the backup explanation when the backup is gone by the time of the removal', async () => {
@@ -520,17 +498,16 @@ describe('removing a mod', () => {
     expect(await screen.findByRole('checkbox', { name: 'Li o aviso' })).toBeInTheDocument();
   });
 
-  it('clears the password when the dialog closes', async () => {
+  it('starts unread again when the dialog is opened a second time', async () => {
     const user = userEvent.setup();
     await openInstalled();
 
     let dialog = await openRemoval(user, 'Example Library');
-    await user.type(within(dialog).getByLabelText('Sua senha'), PASSWORD);
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Li o aviso' }));
     await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     dialog = await openRemoval(user, 'Example Library');
-    expect(within(dialog).getByLabelText('Sua senha')).toHaveValue('');
     expect(within(dialog).getByRole('checkbox', { name: 'Li o aviso' })).not.toBeChecked();
   });
 });

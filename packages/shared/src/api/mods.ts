@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { Author } from '../domain/author';
 import { MapFolder, ModId, WorkshopId } from '../domain/changes';
-import { withPasswordConfirmation } from './account';
 import { SubmitResult } from './changes';
 
 // The Workshop of the game as the panel sees it. Nothing here is the JSON of the Steam: the API
@@ -239,9 +238,7 @@ export type RemovalCheckResponse = z.infer<typeof RemovalCheckResponse>;
 
 // `acknowledgeDataLoss`: the person read that items, vehicles and buildings of the mod may vanish
 // from the saved world.
-export const RemoveModRequest = withPasswordConfirmation(
-  z.strictObject({ acknowledgeDataLoss: z.literal(true) }),
-);
+export const RemoveModRequest = z.strictObject({ acknowledgeDataLoss: z.literal(true) });
 export type RemoveModRequest = z.infer<typeof RemoveModRequest>;
 
 export const RemoveModResponse = SubmitResult.extend({ dependents: z.array(Dependent) });

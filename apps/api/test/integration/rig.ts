@@ -463,7 +463,7 @@ export async function createRig(options: RigOptions = {}) {
         }),
       }),
       createChangesRoutes({ changes, passwordConfirmation }),
-      createModsRoutes({ mods, passwordConfirmation }),
+      createModsRoutes({ mods }),
       createWorldRoutes({ world: createWorldService({ files, changes }) }),
     ],
     protection: fixture.protection,

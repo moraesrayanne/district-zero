@@ -10,7 +10,6 @@ import type {
 import { http, HttpResponse } from 'msw';
 
 import { makeErrorResponse } from '../factories';
-import { BAD_PASSWORD_SUFFIX } from './auth';
 
 // What the window of installation sees: the check is worked out from the simulated Workshop and
 // the installed list (what the item requires and is not installed is missing), with a server that
@@ -275,14 +274,9 @@ export const modsHandlers = [
     });
   }),
 
-  // The password and the acknowledgement go in the body; a wrong one (BAD_PASSWORD_SUFFIX) is
-  // refused as in the other routes, and a right one takes the mod off the simulated list.
+  // The acknowledgement goes in the body; the removal takes the mod off the simulated list.
   http.post('/api/mods/:workshopId/remove', async ({ request, params }) => {
-    const body = (await request.json()) as { password: string };
-    removeBodies.push(body);
-    if (body.password.endsWith(BAD_PASSWORD_SUFFIX)) {
-      return HttpResponse.json(makeErrorResponse({ code: 'INVALID_PASSWORD' }), { status: 403 });
-    }
+    removeBodies.push(await request.json());
     const workshopId = String(params.workshopId);
     installed = { ...installed, items: installed.items.filter((i) => i.workshopId !== workshopId) };
     return HttpResponse.json(removal);

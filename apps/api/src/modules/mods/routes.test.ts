@@ -14,7 +14,6 @@ import { WORKSHOP_FIXTURES } from '../../../test/workshop';
 import { buildApp } from '../../app/http';
 import { createSecurityFixture, type SecurityFixture } from '../../app/test-support';
 import { AppError } from '../../core/errors/app-error';
-import { createFakePasswordConfirmation } from '../auth';
 import { createFakeClock } from '../../platform/clock';
 import { createSteamWorkshop, STEAM_API_URL } from '../../platform/steam/workshop';
 import { createWorkshopFiles } from '../../platform/workshop-files';
@@ -42,7 +41,7 @@ function open(
     clock: createFakeClock(),
   });
   app = buildApp({
-    routes: [createModsRoutes({ mods, passwordConfirmation: createFakePasswordConfirmation() })],
+    routes: [createModsRoutes({ mods })],
     protection: fixture.protection,
   });
 }
