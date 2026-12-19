@@ -1,9 +1,15 @@
 import { randomBytes } from 'node:crypto';
-import { Username, type TotpEnrollment } from '@dz/shared';
+import { Username, type Role, type TotpEnrollment } from '@dz/shared';
 import { type Clock } from '../../platform/clock';
 import { type ActivityService } from '../activity';
-import { InvalidUsernameError, UserNotFoundError, UsernameTakenError } from './errors';
+import {
+  InvalidUsernameError,
+  LastAdminError,
+  UserNotFoundError,
+  UsernameTakenError,
+} from './errors';
 import { type PasswordHasher, type SecretCipher } from './ports';
+import { readRole } from './role';
 import { type User, type UserRepository } from './repository';
 import { generateTemporaryPassword } from './temporary-password';
 import { TOTP_SECRET_BYTES, base32Decode, base32Encode, buildOtpauthUri, verifyTotp } from './totp';
@@ -18,6 +24,7 @@ export const PENDING_TOTP_TTL_MS = 30 * 60 * 1000;
 export interface CreatedUser {
   id: number;
   username: string;
+  role: Role;
   // The only copy: the database keeps just the hash. Whoever receives it shows it once and drops it.
   temporaryPassword: string;
   temporaryPasswordExpiresAt: Date;
@@ -35,9 +42,23 @@ export interface ResetUserResult {
   sessionsEnded: number;
 }
 
+export interface RoleChangeResult {
+  id: number;
+  username: string;
+  // What the account had before; `changed` is false when it already had the asked profile.
+  previous: Role;
+  role: Role;
+  changed: boolean;
+}
+
 export interface AuthService {
-  // There is no sign-up: accounts exist because someone with access to the VPS ran the CLI.
-  createUser(username: string): Promise<CreatedUser>;
+  // There is no sign-up: accounts exist because someone with access to the VPS ran the CLI. The
+  // profile is `admin` unless the caller asks for another (ADR-0018).
+  createUser(username: string, role?: Role): Promise<CreatedUser>;
+  // Changes the profile of an account (the only way to do it, ADR-0018). Refuses with
+  // LastAdminError to demote the only Administrator; nothing is recorded when nothing changed. The
+  // sessions need no revocation: they read the profile of the account at every request.
+  setUserRole(userId: number, role: Role): Promise<RoleChangeResult>;
   // The account a typed name points to (read as the login reads it); undefined when there is none
   // or the name could not belong to one.
   findUser(username: string): Promise<{ id: number; username: string } | undefined>;
@@ -106,7 +127,7 @@ export function createAuthService({
   generateTotpSecret = () => randomBytes(TOTP_SECRET_BYTES),
 }: AuthServiceDeps): AuthService {
   return {
-    async createUser(input) {
+    async createUser(input, role = 'admin') {
       const parsed = Username.safeParse(input);
       if (!parsed.success) throw new InvalidUsernameError();
       const username = parsed.data;
@@ -123,6 +144,7 @@ export function createAuthService({
         passwordHash,
         mustChangePassword: true,
         temporaryPasswordExpiresAt,
+        role,
         now,
       });
 
@@ -130,10 +152,10 @@ export function createAuthService({
       await activity.record({
         actor: 'system',
         action: 'user.created',
-        details: { source: 'cli', userId: user.id },
+        details: { source: 'cli', userId: user.id, role },
       });
 
-      return { id: user.id, username, temporaryPassword, temporaryPasswordExpiresAt };
+      return { id: user.id, username, role, temporaryPassword, temporaryPasswordExpiresAt };
     },
 
     async findUser(input) {
@@ -144,6 +166,28 @@ export function createAuthService({
     },
 
     usernamesOf: (ids) => repository.findUsernames([...new Set(ids)]),
+
+    async setUserRole(userId, role) {
+      const user = await repository.findById(userId);
+      if (!user) throw new UserNotFoundError(userId);
+
+      const change = await repository.changeRole(user.id, role, clock.now());
+      if (!change) throw new UserNotFoundError(userId);
+      if (change.result === 'last_admin') throw new LastAdminError(user.id);
+
+      const previous = readRole(user.id, change.previous);
+      const changed = change.result === 'changed';
+      if (changed) {
+        // The name stays out, as in user.created.
+        await activity.record({
+          actor: 'system',
+          action: 'user.role_changed',
+          details: { source: 'cli', userId: user.id, from: previous, to: role },
+        });
+      }
+
+      return { id: user.id, username: user.username, previous, role, changed };
+    },
 
     async resetUser(userId) {
       const user = await repository.findById(userId);

@@ -4,7 +4,7 @@ import { formatLocal } from '../format-local';
 
 export const resetUserCommand: Command = {
   name: 'reset-user',
-  summary: 'Redefine a senha e o 2FA de um administrador e encerra as sessões dele.',
+  summary: 'Redefine a senha e o 2FA de um usuário e encerra as sessões dele.',
   positionals: [{ name: 'usuário', description: 'Nome de login da pessoa.' }],
   options: {
     yes: {

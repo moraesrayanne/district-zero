@@ -35,6 +35,18 @@ describe('describeActivity', () => {
     );
   });
 
+  it('says which profile the account got, and stays generic for one it does not know', () => {
+    expect(describeActivity('user.role_changed', { to: 'operator' }).text).toBe(
+      'mudou o perfil de uma conta para Operador',
+    );
+    expect(describeActivity('user.role_changed', { to: 'admin' }).text).toBe(
+      'mudou o perfil de uma conta para Administrador',
+    );
+    expect(describeActivity('user.role_changed', { to: 'x' }).text).toBe(
+      'mudou o perfil de uma conta',
+    );
+  });
+
   it('writes the name of the mod, or says "um mod" when it is not there', () => {
     expect(describeActivity('mod.install', { name: 'Example Mod' })).toMatchObject({
       text: 'instalou o mod Example Mod',
