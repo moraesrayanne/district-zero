@@ -1,6 +1,7 @@
 import type { WorkshopItemSummary } from '@dz/shared';
 import { useEffect, useRef, type ReactNode } from 'react';
 
+import { useIsOperator } from '@/features/auth';
 import { CloudOffIcon } from '@/shared/ui/icons';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { Pagination } from '@/shared/ui/Pagination';
@@ -49,6 +50,7 @@ interface WorkshopTabProps {
 // The Workshop: search, order and page in the address, the mods as cards, and the way in by ID.
 export function WorkshopTab({ onInstall, onOpen, onShowInstalled }: WorkshopTabProps) {
   const { query, change } = useWorkshopSearchParams();
+  const readOnly = useIsOperator();
   const workshop = useWorkshopSearch(query);
   const installed = useInstalledMods();
   const idFieldRef = useRef<HTMLInputElement>(null);
@@ -121,7 +123,11 @@ export function WorkshopTab({ onInstall, onOpen, onShowInstalled }: WorkshopTabP
     body = (
       <EmptyState
         title={query.q ? `Nenhum mod encontrado para "${query.q}"` : 'Nenhum mod encontrado'}
-        description="Tente um nome mais curto ou em inglês, como aparece na Steam. Se você já tem o número ou o link do mod, use o campo Instalar pelo Workshop ID."
+        description={
+          readOnly
+            ? 'Tente um nome mais curto ou em inglês, como aparece na Steam.'
+            : 'Tente um nome mais curto ou em inglês, como aparece na Steam. Se você já tem o número ou o link do mod, use o campo Instalar pelo Workshop ID.'
+        }
         actions={
           <>
             {query.q && (
@@ -134,13 +140,15 @@ export function WorkshopTab({ onInstall, onOpen, onShowInstalled }: WorkshopTabP
                 Limpar busca
               </Button>
             )}
-            <Button
-              onClick={() => {
-                idFieldRef.current?.focus();
-              }}
-            >
-              Instalar pelo Workshop ID
-            </Button>
+            {!readOnly && (
+              <Button
+                onClick={() => {
+                  idFieldRef.current?.focus();
+                }}
+              >
+                Instalar pelo Workshop ID
+              </Button>
+            )}
           </>
         }
       />
@@ -176,7 +184,7 @@ export function WorkshopTab({ onInstall, onOpen, onShowInstalled }: WorkshopTabP
     <div className="flex flex-col gap-(--dz-gap)">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <WorkshopSearch query={query} onChange={change} />
-        <InstallByIdField inputRef={idFieldRef} onInstall={onInstall} />
+        {!readOnly && <InstallByIdField inputRef={idFieldRef} onInstall={onInstall} />}
       </div>
       {body}
     </div>

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { axe } from '@/test/axe';
+import { authState } from '@/test/msw';
 import { renderWithProviders } from '@/test/render';
 
 import { StartFailurePanel } from './StartFailurePanel';
@@ -37,6 +38,18 @@ describe('StartFailurePanel', () => {
     expect(screen.getByText('O servidor não terminou de ligar em 10 minutos')).toBeInTheDocument();
     expect(screen.getByText(/Tentativa das 20:04, falhou às 20:14/)).toBeInTheDocument();
     expect(block()).toHaveTextContent('LOG : Loading world');
+  });
+
+  it('keeps the excerpt for the Operador and takes away the way to the game log', async () => {
+    authState.set({ state: 'active', user: { id: 7, username: 'irmao', role: 'operator' } });
+    await renderWithProviders(<StartFailurePanel failure={TIMEOUT} />);
+
+    expect(block()).toHaveTextContent('LOG : Loading world');
+    await waitFor(() => {
+      expect(screen.queryByRole('link', { name: /log completo/ })).not.toBeInTheDocument();
+    });
+    expect(screen.queryByRole('link', { name: /log ao vivo/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Copiar linhas' })).toBeInTheDocument();
   });
 
   it('shows the text of a line as text, never as HTML', async () => {

@@ -20,6 +20,13 @@ export { PasswordConfirmDialog } from './components/PasswordConfirmDialog';
 export type { TotpSetupPhase } from './components/TotpSetup';
 export { destinationFor } from './destination';
 export { useLogout } from './hooks/useLogout';
-export { useHasActiveSession, useSession, useSessionUser } from './hooks/useSession';
+export {
+  useHasActiveSession,
+  useIsOperator,
+  useRole,
+  useSession,
+  useSessionUser,
+} from './hooks/useSession';
+export { ROLE_LABELS } from './role-labels';
 export { authKeys } from './keys';
 export { createSessionSource, sessionQueryOptions } from './session-query';

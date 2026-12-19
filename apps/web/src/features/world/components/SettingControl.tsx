@@ -21,6 +21,8 @@ interface SettingControlProps {
   value: SettingValue;
   // What the server said is wrong with this option; the number field also shows its own error.
   serverError?: string;
+  // The Operador sees the value and cannot change it.
+  disabled?: boolean;
   onChange: (value: SettingValue) => void;
 }
 
@@ -30,7 +32,13 @@ const TEXT_FIELD =
 // The field of a row, by the kind of the option: Select, Switch, NumberField, TextField or the
 // hatched box of a read-only value. An error of the server is tied to the field with
 // aria-invalid and aria-describedby, as the number field does with its own.
-export function SettingControl({ setting, value, serverError, onChange }: SettingControlProps) {
+export function SettingControl({
+  setting,
+  value,
+  serverError,
+  disabled = false,
+  onChange,
+}: SettingControlProps) {
   const { name, kind } = setting;
   const messageId = useId();
   const aria = serverError
@@ -45,6 +53,7 @@ export function SettingControl({ setting, value, serverError, onChange }: Settin
         unit={setting.unit}
         error={numberError(setting, value) ?? serverError ?? null}
         range={rangeText(setting)}
+        disabled={disabled}
         onChange={onChange}
       />
     );
@@ -53,7 +62,7 @@ export function SettingControl({ setting, value, serverError, onChange }: Settin
   let field;
   if (kind === 'enum') {
     field = (
-      <Select value={String(value)} onValueChange={onChange}>
+      <Select value={String(value)} onValueChange={onChange} disabled={disabled}>
         <SelectTrigger aria-label={name} {...aria}>
           <SelectValue>
             {labelOf(setting, value)}
@@ -81,6 +90,7 @@ export function SettingControl({ setting, value, serverError, onChange }: Settin
         aria-label={name}
         {...aria}
         checked={value === true}
+        disabled={disabled}
         onCheckedChange={onChange}
         labelPlacement="end"
         className="gap-2.5 text-[13.5px] text-text-soft"
@@ -96,6 +106,7 @@ export function SettingControl({ setting, value, serverError, onChange }: Settin
           autoComplete="off"
           spellCheck={false}
           value={String(value)}
+          disabled={disabled}
           placeholder={setting.placeholder}
           onChange={(event) => {
             onChange(event.target.value);

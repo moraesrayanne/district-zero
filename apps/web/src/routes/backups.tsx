@@ -1,13 +1,16 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { Suspense } from 'react';
 
+import { AdminOnly } from '@/app/guards/AdminOnly';
 import { requireSession } from '@/app/guards/require-session';
 import { BackupsPage } from '@/features/backups';
 
 function BackupsPageRoute() {
   return (
     <Suspense fallback={null}>
-      <BackupsPage />
+      <AdminOnly>
+        <BackupsPage />
+      </AdminOnly>
     </Suspense>
   );
 }

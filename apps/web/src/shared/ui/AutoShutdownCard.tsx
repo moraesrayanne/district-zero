@@ -29,6 +29,8 @@ interface AutoShutdownCardProps {
   suspendedReason?: AutoShutdownSuspendReason;
   // The situation could not be read: no times, no controls, only the notice.
   unavailable?: boolean;
+  // Only the state and the countdown: no switch and no field. For who may not change it.
+  readOnly?: boolean;
   // The server refused the last value typed: the message shows in the field until the next change.
   minutesError?: string;
   onEnabledChange?: (enabled: boolean) => void;
@@ -192,6 +194,7 @@ function AutoShutdownCard({
   layout = 'card',
   className,
   unavailable = false,
+  readOnly = false,
   minutesError,
   onEnabledChange,
   onMinutesChange,
@@ -221,19 +224,21 @@ function AutoShutdownCard({
           <h2 id={labelId} className="font-medium">
             Desligamento automático
           </h2>
-          <Switch
-            checked={false}
-            disabled
-            aria-labelledby={labelId}
-            labels={{ on: 'Ativo', off: 'Inativo' }}
-            className="text-xs"
-          />
+          {!readOnly && (
+            <Switch
+              checked={false}
+              disabled
+              aria-labelledby={labelId}
+              labels={{ on: 'Ativo', off: 'Inativo' }}
+              className="text-xs"
+            />
+          )}
         </div>
         <div>
           <p className="text-sm font-semibold">{UNAVAILABLE_TITLE}</p>
           <p className="mt-0.5 text-[12.5px] leading-normal text-text-muted">{UNAVAILABLE_SUB}</p>
         </div>
-        <MinutesField minutes={null} disabled />
+        {!readOnly && <MinutesField minutes={null} disabled />}
       </section>
     );
   }
@@ -274,13 +279,15 @@ function AutoShutdownCard({
         <h2 id={labelId} className="font-medium">
           Desligamento automático
         </h2>
-        <Switch
-          checked={state.enabled}
-          onCheckedChange={onEnabledChange}
-          aria-labelledby={labelId}
-          labels={{ on: 'Ativo', off: 'Inativo' }}
-          className="text-xs"
-        />
+        {!readOnly && (
+          <Switch
+            checked={state.enabled}
+            onCheckedChange={onEnabledChange}
+            aria-labelledby={labelId}
+            labels={{ on: 'Ativo', off: 'Inativo' }}
+            className="text-xs"
+          />
+        )}
       </div>
       <div>
         {/* Read when the text changes: the countdown is renewed only when the minute changes. */}
@@ -295,12 +302,14 @@ function AutoShutdownCard({
           <div className="h-full rounded-[2px] bg-text" style={{ width: `${remainingShare}%` }} />
         </div>
       )}
-      <MinutesField
-        minutes={state.minutes}
-        disabled={!state.enabled}
-        error={minutesError}
-        onMinutesChange={onMinutesChange}
-      />
+      {!readOnly && (
+        <MinutesField
+          minutes={state.minutes}
+          disabled={!state.enabled}
+          error={minutesError}
+          onMinutesChange={onMinutesChange}
+        />
+      )}
     </section>
   );
 }

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { handleServerEvent } from '@/app/server-events';
 import { axe } from '@/test/axe';
 import { setViewportWidth } from '@/test/match-media';
-import { changesState, makePendingChange, server, http, HttpResponse } from '@/test/msw';
+import { authState, changesState, makePendingChange, server, http, HttpResponse } from '@/test/msw';
 import { createTestQueryClient, renderWithProviders } from '@/test/render';
 
 import { PendingChanges } from './PendingChanges';
@@ -83,6 +83,18 @@ describe('PendingChanges', () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(list()).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Descartar/ })).not.toBeInTheDocument();
+  });
+
+  it('shows the list to the Operador without the way to discard', async () => {
+    twoChanges();
+    authState.set({ state: 'active', user: { id: 7, username: 'irmao', role: 'operator' } });
+    await renderWithProviders(<PendingChanges />);
+
+    expect(await findRows()).toHaveLength(2);
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /Descartar/ })).not.toBeInTheDocument();
+    });
+    expect(rows()).toHaveLength(2);
   });
 
   it('discards one change without asking', async () => {

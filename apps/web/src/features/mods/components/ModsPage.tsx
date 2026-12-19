@@ -2,6 +2,8 @@ import type { InstalledMod, RemoveModResponse } from '@dz/shared';
 import { useCallback, useState } from 'react';
 
 import { PageHeader } from '@/app/layout/PageHeader';
+import { useIsOperator } from '@/features/auth';
+import { Banner } from '@/shared/ui/Banner';
 import { toast } from '@/shared/ui/primitives/sonner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/primitives/tabs';
 
@@ -31,6 +33,7 @@ const REMOVED_TEXT: Record<RemoveModResponse['result'], { title: string; descrip
 export function ModsPage() {
   const { tab, setTab } = useWorkshopSearchParams();
   const installed = useInstalledMods();
+  const readOnly = useIsOperator();
   // The window of installation, as a stack: "Instalar este primeiro" opens the item that is
   // needed on top, and closing it with the mod installed goes back to the one underneath.
   const [installing, setInstalling] = useState<string[]>([]);
@@ -51,7 +54,22 @@ export function ModsPage() {
 
   return (
     <>
-      <PageHeader eyebrow="Steam Workshop" title="Mods" alerts={<NewlyFailedBanner />} />
+      <PageHeader
+        eyebrow="Steam Workshop"
+        title="Mods"
+        alerts={
+          <>
+            {readOnly && (
+              <Banner
+                tone="neutral"
+                title="Seu perfil só pode ver os mods"
+                description="Instalar e remover mods é com o Administrador. Você pode ver a lista, os detalhes e a Workshop."
+              />
+            )}
+            <NewlyFailedBanner />
+          </>
+        }
+      />
       <Tabs
         value={tab}
         onValueChange={(value) => {
@@ -105,7 +123,7 @@ export function ModsPage() {
         />
       )}
 
-      {installingNow && (
+      {installingNow && !readOnly && (
         <InstallModDialog
           key={installingNow}
           workshopId={installingNow}
@@ -119,7 +137,7 @@ export function ModsPage() {
         />
       )}
 
-      {removing && (
+      {removing && !readOnly && (
         <RemoveModDialog
           key={removing.workshopId}
           mod={removing}

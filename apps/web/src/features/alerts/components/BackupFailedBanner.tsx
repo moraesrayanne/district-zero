@@ -1,6 +1,7 @@
 import type { Alert } from '@dz/shared';
 import { useId, useState } from 'react';
 
+import { useIsOperator } from '@/features/auth';
 import { isApiError } from '@/shared/api/errors';
 import { useIsMobile } from '@/shared/hooks/useIsMobile';
 import { Banner } from '@/shared/ui/Banner';
@@ -34,7 +35,8 @@ function lastValid(lastSuccessAt: string | null, mobile: boolean): string {
 }
 
 // The failure of the backup, critical: when, why and the last good one. "Marcar como visto" hides
-// it for both people; a new failure comes back by itself. A phone only reads it.
+// it for both people; a new failure comes back by itself. A phone only reads it, and so does the
+// Operador.
 export function BackupFailedBanner({
   alert,
   announce = true,
@@ -42,6 +44,7 @@ export function BackupFailedBanner({
 }: BackupFailedBannerProps) {
   const mobile = useIsMobile();
   const acknowledge = useAcknowledgeAlert();
+  const readOnly = useIsOperator();
   const [open, setOpen] = useState(false);
   const [announced] = useState(announce);
   const detailsId = useId();
@@ -67,14 +70,16 @@ export function BackupFailedBanner({
             >
               Ver detalhes
             </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              loading={acknowledge.isPending}
-              onClick={() => acknowledge.mutate(alert.id)}
-            >
-              {acknowledge.isPending ? 'Marcando…' : 'Marcar como visto'}
-            </Button>
+            {!readOnly && (
+              <Button
+                size="sm"
+                variant="secondary"
+                loading={acknowledge.isPending}
+                onClick={() => acknowledge.mutate(alert.id)}
+              >
+                {acknowledge.isPending ? 'Marcando…' : 'Marcar como visto'}
+              </Button>
+            )}
           </>
         )
       }
