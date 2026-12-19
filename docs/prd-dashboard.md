@@ -34,19 +34,21 @@ O painel anterior serve de referência para as funcionalidades, não para o visu
 
 ## 3. Fora de escopo
 
-| Item                                                                                    | Motivo                                                                                                                                 |
-| --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Terminal, gerenciador de arquivos e console com comandos                                | O dashboard não executa comandos arbitrários. A administração avançada continua por SSH.                                               |
-| Configurações gerais do servidor (`district.ini`: nome, senhas, vagas, PvP, rede, RCON) | Reúnem os parâmetros de maior risco e continuam sendo geridas na VPS. O dashboard altera apenas três linhas desse arquivo (seção 7.3). |
-| Reordenar mods                                                                          | A ordem é calculada pelas regras de dependência (seção 7.3).                                                                           |
-| Restaurar ou excluir backups                                                            | São operações destrutivas e continuam sendo feitas por SSH.                                                                            |
-| Perfis de permissão, subusuários, convites, FTP, importação de save e tarefas agendadas | Com dois usuários do mesmo nível, esses recursos não são necessários.                                                                  |
-| Administração da VPS (firewall, snapshots, reinício da máquina)                         | Fica fora do propósito do produto.                                                                                                     |
+| Item                                                                                                              | Motivo                                                                                                                                  |
+| ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Terminal, gerenciador de arquivos e console com comandos                                                          | O dashboard não executa comandos arbitrários. A administração avançada continua por SSH.                                                |
+| Configurações gerais do servidor (`district.ini`: nome, senhas, vagas, PvP, rede, RCON)                           | Reúnem os parâmetros de maior risco e continuam sendo geridas na VPS. O dashboard altera apenas três linhas desse arquivo (seção 7.3).  |
+| Reordenar mods                                                                                                    | A ordem é calculada pelas regras de dependência (seção 7.3).                                                                            |
+| Restaurar ou excluir backups                                                                                      | São operações destrutivas e continuam sendo feitas por SSH.                                                                             |
+| Perfis criados pela tela, permissões por área, subusuários, convites, FTP, importação de save e tarefas agendadas | Há só dois perfis fixos (seção 4, [ADR-0018](adr/0018-permission-profiles.md)); com poucas pessoas, esses recursos não são necessários. |
+| Administração da VPS (firewall, snapshots, reinício da máquina)                                                   | Fica fora do propósito do produto.                                                                                                      |
 
 ## 4. Usuários e permissões
 
-- O dashboard tem **dois usuários**, ambos **administradores com acesso idêntico**. Não há cadastro público nem papéis diferentes.
-- As contas são criadas por um **comando administrativo no servidor (CLI)**, executado por quem tem acesso à VPS.
+- O dashboard tem poucos usuários (hoje, **duas pessoas**) e **dois perfis fixos**, definidos no código ([ADR-0018](adr/0018-permission-profiles.md)). Não há cadastro público nem perfis criados pela tela.
+  - **Administrador**: tudo o que existe no produto. Os usuários atuais são administradores.
+  - **Operador**: liga, desliga e reinicia o servidor, usa o "Desfazer as últimas mudanças", vê o Painel, os jogadores, a Atividade, o Mundo e os mods (só leitura) e vê o alerta de backup e o cartão do desligamento automático sem ação. Não instala nem remove mods, não edita o Mundo, não vê Backups nem Log, não cria backup e não configura o desligamento automático.
+- As contas são criadas, e o perfil é definido ou mudado, por um **comando administrativo no servidor (CLI)**, executado por quem tem acesso à VPS. Não há tela de gestão de perfis.
 - Nem todo administrador tem acesso SSH. Por isso, qualquer falha que o próprio dashboard possa causar precisa ter uma saída dentro dele (ver o estado "Falhou ao ligar", seção 6.2.3).
 
 ## 5. Premissas e restrições
@@ -64,17 +66,19 @@ Cada requisito indica a fase de entrega: **F1** (MVP), **F2** ou **F3**. O plano
 
 ### 6.1 Autenticação e conta
 
-| ID     | Requisito                                                                                                                                                                                                                                                                                            | Fase |
-| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
-| AUT-01 | Login com usuário e senha, seguido de 2FA obrigatório.                                                                                                                                                                                                                                               | F1   |
-| AUT-02 | 2FA por aplicativo autenticador (TOTP), compatível com qualquer aplicativo padrão (Google Authenticator, Microsoft Authenticator, Aegis e similares). Não haverá 2FA por e-mail: ele exigiria um serviço de envio, é menos seguro e acrescenta um ponto de falha. Passkey fica como evolução futura. | F1   |
-| AUT-03 | Primeiro acesso: login com senha temporária → troca obrigatória da senha → leitura do QR code (ou digitação da chave manual) → confirmação de um código de 6 dígitos.                                                                                                                                | F1   |
-| AUT-04 | Não há códigos de recuperação. Com poucos administradores e acesso SSH ao servidor, a redefinição por comando (AUT-05) cobre a perda do celular com menos telas, menos dados guardados e menos pontos de ataque.                                                                                     | F1   |
-| AUT-05 | Quem perder o celular (ou a senha) tem a senha e o 2FA redefinidos por comando administrativo no servidor; no próximo login, refaz o primeiro acesso. Não existe "esqueci minha senha".                                                                                                              | F1   |
-| AUT-06 | A sessão expira após 30 dias sem uso. Um prazo menor obrigaria a digitar senha e código com frequência, e o 2FA, o bloqueio por tentativas e a opção de encerrar sessões em Conta já protegem o acesso.                                                                                              | F1   |
-| AUT-07 | Ações sensíveis pedem a senha de novo: "Desfazer as últimas mudanças", trocar a senha e reconfigurar o 2FA. Remover mod não pede (decidido em 2026-12-19): a remoção já tem a confirmação com o aviso de perda, as checagens de mapa, dependentes e backup, e se desfaz instalando o mod de novo.    | F1   |
-| AUT-08 | Botão "Sair" em todas as telas.                                                                                                                                                                                                                                                                      | F1   |
-| AUT-09 | Tela **Conta**: trocar a senha, reconfigurar o 2FA, ver as sessões ativas e encerrar as outras sessões.                                                                                                                                                                                              | F1   |
+| ID     | Requisito                                                                                                                                                                                                                                                                                                                                              | Fase |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---- |
+| AUT-01 | Login com usuário e senha, seguido de 2FA obrigatório.                                                                                                                                                                                                                                                                                                 | F1   |
+| AUT-02 | 2FA por aplicativo autenticador (TOTP), compatível com qualquer aplicativo padrão (Google Authenticator, Microsoft Authenticator, Aegis e similares). Não haverá 2FA por e-mail: ele exigiria um serviço de envio, é menos seguro e acrescenta um ponto de falha. Passkey fica como evolução futura.                                                   | F1   |
+| AUT-03 | Primeiro acesso: login com senha temporária → troca obrigatória da senha → leitura do QR code (ou digitação da chave manual) → confirmação de um código de 6 dígitos.                                                                                                                                                                                  | F1   |
+| AUT-04 | Não há códigos de recuperação. Com poucos administradores e acesso SSH ao servidor, a redefinição por comando (AUT-05) cobre a perda do celular com menos telas, menos dados guardados e menos pontos de ataque.                                                                                                                                       | F1   |
+| AUT-05 | Quem perder o celular (ou a senha) tem a senha e o 2FA redefinidos por comando administrativo no servidor; no próximo login, refaz o primeiro acesso. Não existe "esqueci minha senha".                                                                                                                                                                | F1   |
+| AUT-06 | A sessão expira após 30 dias sem uso. Um prazo menor obrigaria a digitar senha e código com frequência, e o 2FA, o bloqueio por tentativas e a opção de encerrar sessões em Conta já protegem o acesso.                                                                                                                                                | F1   |
+| AUT-07 | Ações sensíveis pedem a senha de novo: "Desfazer as últimas mudanças", trocar a senha e reconfigurar o 2FA. Remover mod não pede (decidido em 2026-12-19): a remoção já tem a confirmação com o aviso de perda, as checagens de mapa, dependentes e backup, e se desfaz instalando o mod de novo.                                                      | F1   |
+| AUT-08 | Botão "Sair" em todas as telas.                                                                                                                                                                                                                                                                                                                        | F1   |
+| AUT-09 | Tela **Conta**: trocar a senha, reconfigurar o 2FA, ver as sessões ativas e encerrar as outras sessões.                                                                                                                                                                                                                                                | F1   |
+| AUT-10 | Cada usuário tem um perfil: **Administrador** ou **Operador** (seção 4). A regra vale na API: uma ação fora do perfil responde `403`, mesmo chamada direto, e a tentativa negada é registrada na Atividade. O front esconde ou desabilita o que a pessoa não pode usar e explica em texto. O Operador continua com login, senha e 2FA como todo mundo. | F3   |
+| AUT-11 | O perfil é definido na criação da conta e mudado só pela CLI administrativa, nunca pela tela. Os usuários existentes são Administradores sem ação manual, o último Administrador não pode ser rebaixado e toda mudança de perfil aparece na Atividade.                                                                                                 | F3   |
 
 ### 6.2 Painel e controle do servidor
 
@@ -173,11 +177,11 @@ As opções de um mod recém-instalado só aparecem depois que o servidor liga u
 
 ### 6.5 Registro de atividade (F1)
 
-| ID     | Requisito                                                                                                                                                                                       |
-| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ATV-01 | Registrar cada ação com autor, descrição e data e hora. Ações automáticas aparecem com o autor **"Sistema"**.                                                                                   |
-| ATV-02 | Registrar também os eventos de segurança: login, falha de login, bloqueio por tentativas, troca de senha, troca de 2FA, sessões encerradas, pendências descartadas e falha do backup.           |
-| ATV-03 | Guardar o IP de origem de cada ação sem exibi-lo na interface, por 90 dias (valor proposto). Depois desse prazo, fica só o autor e a ação. Os usuários são informados de que o IP é registrado. |
+| ID     | Requisito                                                                                                                                                                                                                                       |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ATV-01 | Registrar cada ação com autor, descrição e data e hora. Ações automáticas aparecem com o autor **"Sistema"**.                                                                                                                                   |
+| ATV-02 | Registrar também os eventos de segurança: login, falha de login, bloqueio por tentativas, troca de senha, troca de 2FA, sessões encerradas, pendências descartadas, ações negadas por falta de permissão, mudanças de perfil e falha do backup. |
+| ATV-03 | Guardar o IP de origem de cada ação sem exibi-lo na interface, por 90 dias (valor proposto). Depois desse prazo, fica só o autor e a ação. Os usuários são informados de que o IP é registrado.                                                 |
 
 ### 6.6 Desligamento automático (F2)
 
@@ -468,7 +472,7 @@ Mudanças no servidor que a implementação exige. Cada uma é feita na hora da 
 
 ## 15. Critérios de aceite do MVP
 
-1. Os dois administradores entram com senha e 2FA; tentativas repetidas com erro causam bloqueio temporário.
+1. Os usuários (Administrador e Operador) entram com senha e 2FA; tentativas repetidas com erro causam bloqueio temporário.
 2. O primeiro acesso funciona de ponta a ponta: senha temporária, troca de senha, QR code e confirmação do código.
 3. O comando administrativo redefine a senha e o 2FA de um administrador, que refaz o primeiro acesso no login seguinte.
 4. Ligar e desligar funcionam e mostram o estado correto, incluindo "Atualizando" e "Falhou ao ligar".
