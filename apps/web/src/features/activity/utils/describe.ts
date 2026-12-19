@@ -393,6 +393,14 @@ const DESCRIBERS: Record<ActivityAction, (details: Details) => ActivityDescripti
   }),
   'user.created': () => ({ text: 'criou uma conta de acesso' }),
   'user.reset': () => ({ text: 'redefiniu o acesso de uma conta' }),
+  'user.role_changed': (details) => ({
+    text:
+      details.to === 'operator'
+        ? 'mudou o perfil de uma conta para Operador'
+        : details.to === 'admin'
+          ? 'mudou o perfil de uma conta para Administrador'
+          : 'mudou o perfil de uma conta',
+  }),
   'autoshutdown.changed': autoShutdownChanged,
   'autoshutdown.suspended': autoShutdownSuspended,
   'autoshutdown.resumed': () => ({

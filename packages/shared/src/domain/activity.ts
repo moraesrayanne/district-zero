@@ -39,6 +39,7 @@ export const ACTIVITY_ACTIONS = [
   'alert.acknowledged',
   'user.created',
   'user.reset',
+  'user.role_changed',
   'autoshutdown.changed',
   'autoshutdown.suspended',
   'autoshutdown.resumed',

@@ -140,10 +140,39 @@ describe('create-user', () => {
         at: NOW,
         actorUserId: null,
         action: 'user.created',
-        details: { source: 'cli', userId: user?.id },
+        details: { source: 'cli', userId: user?.id, role: 'admin' },
         ip: null,
       },
     ]);
+  });
+
+  it('creates an Administrator by default and an Operator with --role operator', async () => {
+    const { run, output } = setup();
+
+    expect(await run('create-user', 'ana')).toBe(0);
+    expect(await run('create-user', 'bia', '--role', 'operator')).toBe(0);
+
+    const roles = database.client.prepare('SELECT username, role FROM users ORDER BY id').all();
+    expect(roles).toEqual([
+      { username: 'ana', role: 'admin' },
+      { username: 'bia', role: 'operator' },
+    ]);
+    expect(output.stdout()).toContain('Perfil: Administrador\n');
+    expect(output.stdout()).toContain('Perfil: Operador\n');
+    const [, operator] = await database.db.select().from(activity);
+    expect(operator).toMatchObject({
+      action: 'user.created',
+      details: { source: 'cli', role: 'operator' },
+    });
+  });
+
+  it('exits 1 for a profile that does not exist, and creates nothing', async () => {
+    const { run, output } = setup();
+
+    expect(await run('create-user', 'ana', '--role', 'root')).toBe(1);
+
+    expect(output.stderr()).toContain('Perfil inválido');
+    expect(userRows()).toEqual([]);
   });
 
   it('writes the name in lowercase, as the login will read it', async () => {

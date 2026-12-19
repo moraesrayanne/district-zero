@@ -24,6 +24,7 @@ export type { AccessLevel } from './access';
 export { DEFAULT_ACCESS } from './access';
 export {
   InvalidUsernameError,
+  LastAdminError,
   SecretDecryptionError,
   UserNotFoundError,
   UsernameTakenError,

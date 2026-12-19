@@ -1,3 +1,4 @@
+import { type Role } from '@dz/shared';
 import { and, eq, gt, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import { type Db } from '../../platform/db';
 import { UsernameTakenError } from './errors';
@@ -10,6 +11,7 @@ export interface NewUser {
   passwordHash: string;
   mustChangePassword: boolean;
   temporaryPasswordExpiresAt: Date | null;
+  role?: Role;
   now: Date;
 }
 
@@ -67,7 +69,15 @@ export interface UserRepository {
   // temporary password, no 2FA (confirmed or pending), no failed attempts or lock, and every open
   // session ended. Returns how many sessions it ended; undefined if no such user.
   resetCredentials(userId: number, reset: CredentialsReset): Promise<number | undefined>;
+  // Gives the user a profile, all in one transaction so the count of administrators cannot change
+  // between the check and the write. `last_admin` means nothing was written: the user is the only
+  // Administrator and the new profile would leave none. Undefined if no such user.
+  changeRole(userId: number, role: Role, now: Date): Promise<RoleChange | undefined>;
 }
+
+export type RoleChange =
+  | { result: 'changed' | 'unchanged'; previous: string }
+  | { result: 'last_admin'; previous: string };
 
 export interface CredentialsReset {
   passwordHash: string;
@@ -272,6 +282,32 @@ export function createUserRepository(db: Db): UserRepository {
         )
         .returning({ id: users.id });
       return rows.length > 0;
+    },
+
+    changeRole(userId, role, now) {
+      return Promise.resolve(
+        db.transaction((tx): RoleChange | undefined => {
+          const [user] = tx
+            .select({ role: users.role })
+            .from(users)
+            .where(eq(users.id, userId))
+            .all();
+          if (!user) return undefined;
+          if (user.role === role) return { result: 'unchanged', previous: user.role };
+
+          if (user.role === 'admin') {
+            const [admins] = tx
+              .select({ total: sql<number>`count(*)` })
+              .from(users)
+              .where(eq(users.role, 'admin'))
+              .all();
+            if ((admins?.total ?? 0) <= 1) return { result: 'last_admin', previous: user.role };
+          }
+
+          tx.update(users).set({ role, updatedAt: now }).where(eq(users.id, userId)).run();
+          return { result: 'changed', previous: user.role };
+        }),
+      );
     },
 
     // The driver is synchronous, so the body is too: nothing of this process runs in between.

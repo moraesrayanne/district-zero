@@ -26,6 +26,13 @@ export class UserNotFoundError extends Error {
   }
 }
 
+export class LastAdminError extends Error {
+  constructor(readonly userId: number) {
+    super('the last administrator cannot be demoted');
+    this.name = 'LastAdminError';
+  }
+}
+
 export class UnknownRoleError extends Error {
   constructor(
     readonly userId: number,
