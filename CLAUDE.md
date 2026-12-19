@@ -34,6 +34,7 @@ mantenedora.
   no navegador vira conferência manual.
 - F0-01, F0-02 e F0-03 concluídas.
 - Próximo passo: seguir a F0 a partir da F0-04 (#7).
+- Perfis de permissão (Administrador e Operador) decididos em 2026-12-19: [ADR-0018](docs/adr/0018-permission-profiles.md), épico E18 (#394).
 
 ## Idiomas
 - Interface e documentação (README, CONTRIBUTING, PRD, arquitetura, ADRs, backlog, issues) em
