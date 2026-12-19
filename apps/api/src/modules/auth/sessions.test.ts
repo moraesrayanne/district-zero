@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createFakeClock, type FakeClock } from '../../platform/clock';
 import { createTestDatabase, type TestDatabase } from '../../platform/db/test-database';
+import { UnknownRoleError } from './errors';
 import { createSessionRepository } from './session-repository';
 import {
   createSessionsService,
@@ -86,8 +87,28 @@ describe('resolve', () => {
 
     expect(await sessions.resolve(token)).toEqual({
       kind: 'valid',
-      session: { id: 1, userId, username: 'ana', stage: 'active' },
+      session: { id: 1, userId, username: 'ana', role: 'admin', stage: 'active' },
     });
+  });
+
+  it('resolves the profile of an Operator', async () => {
+    const operator = addUser('bia');
+    database.client.prepare("UPDATE users SET role = 'operator' WHERE id = ?").run(operator);
+    const { token } = await sessions.create(operator, 'active');
+
+    expect(await sessions.resolve(token)).toMatchObject({
+      kind: 'valid',
+      session: { username: 'bia', role: 'operator' },
+    });
+  });
+
+  it('refuses a profile the code does not know, never reading it as admin', async () => {
+    const { token } = await sessions.create(userId, 'active');
+    database.client.exec('PRAGMA ignore_check_constraints = ON');
+    database.client.prepare("UPDATE users SET role = 'root' WHERE id = ?").run(userId);
+    database.client.exec('PRAGMA ignore_check_constraints = OFF');
+
+    await expect(sessions.resolve(token)).rejects.toBeInstanceOf(UnknownRoleError);
   });
 
   it('treats a malformed or unknown token as unknown', async () => {

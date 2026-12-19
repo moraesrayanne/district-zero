@@ -195,7 +195,7 @@ describe('the whole first access', () => {
     expect(confirmed.statusCode).toBe(200);
     expect(SessionState.parse(confirmed.json())).toEqual({
       state: 'active',
-      user: { id: anaId, username: 'ana' },
+      user: { id: anaId, username: 'ana', role: 'admin' },
     });
 
     // The token is new, the old one is worth nothing, and the new one opens the rest of the API.
@@ -205,7 +205,7 @@ describe('the whole first access', () => {
     expect(await stateOf(first)).toEqual({ state: 'anonymous', reason: 'expired' });
     expect(await stateOf(active)).toEqual({
       state: 'active',
-      user: { id: anaId, username: 'ana' },
+      user: { id: anaId, username: 'ana', role: 'admin' },
     });
     expect(
       (

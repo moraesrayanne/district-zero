@@ -29,7 +29,10 @@ describe('the development-only sample session', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
 
     expect(DEV_FAKE_SESSION).toBe(true);
-    expect(await fetchSession()).toEqual({ state: 'active', user: { id: 1, username: 'Ray' } });
+    expect(await fetchSession()).toEqual({
+      state: 'active',
+      user: { id: 1, username: 'Ray', role: 'admin' },
+    });
 
     await logout();
     expect(await fetchSession()).toEqual({ state: 'anonymous' });

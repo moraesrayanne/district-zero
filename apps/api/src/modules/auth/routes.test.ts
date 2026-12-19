@@ -98,8 +98,22 @@ describe('GET /api/auth/session', () => {
   it('says active with the user, and nothing else about them', async () => {
     const { state, response } = await sessionState(await fixture.signIn(userId));
 
-    expect(state).toEqual({ state: 'active', user: { id: userId, username: 'ana' } });
+    expect(state).toEqual({
+      state: 'active',
+      user: { id: userId, username: 'ana', role: 'admin' },
+    });
     expect(JSON.stringify(response.json())).not.toMatch(/token|hash|stage/i);
+  });
+
+  it('tells the profile of an Operator', async () => {
+    const bia = fixture.addUser('bia', 'operator');
+
+    const { state } = await sessionState(await fixture.signIn(bia));
+
+    expect(state).toEqual({
+      state: 'active',
+      user: { id: bia, username: 'bia', role: 'operator' },
+    });
   });
 });
 

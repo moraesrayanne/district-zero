@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { type FirstAccessStep } from '@dz/shared';
+import { type FirstAccessStep, type Role } from '@dz/shared';
 import { type Clock } from '../../platform/clock';
+import { readRole } from './role';
 import { type SessionStage } from './schema';
 import { type SessionRepository, type SessionRow } from './session-repository';
 
@@ -38,6 +39,7 @@ export interface SessionInfo {
   id: number;
   userId: number;
   username: string;
+  role: Role;
   stage: SessionStage;
 }
 
@@ -138,7 +140,13 @@ export function createSessionsService({
       const now = clock.now();
       if (!isValid(row, now)) return { kind: 'expired' };
 
-      const session = { id: row.id, userId: row.userId, username: row.username, stage: row.stage };
+      const session = {
+        id: row.id,
+        userId: row.userId,
+        username: row.username,
+        role: readRole(row.userId, row.role),
+        stage: row.stage,
+      };
       const idle = now.getTime() - row.lastUsedAt.getTime();
       if (row.stage !== 'active' || idle <= LAST_USED_REFRESH_MS) return { kind: 'valid', session };
 

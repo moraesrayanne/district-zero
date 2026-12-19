@@ -74,7 +74,8 @@ describe('SessionState', () => {
     { state: 'totp_required' },
     { state: 'first_access', step: 'password' },
     { state: 'first_access', step: 'totp' },
-    { state: 'active', user: { id: 1, username: 'ana' } },
+    { state: 'active', user: { id: 1, username: 'ana', role: 'admin' } },
+    { state: 'active', user: { id: 2, username: 'bia', role: 'operator' } },
   ])('accepts %j', (value) => {
     expect(SessionState.safeParse(value).success).toBe(true);
   });
@@ -82,6 +83,9 @@ describe('SessionState', () => {
   it.each([
     { state: 'active' },
     { state: 'active', user: { id: 1 } },
+    { state: 'active', user: { id: 1, username: 'ana' } },
+    { state: 'active', user: { id: 1, username: 'ana', role: 'root' } },
+    { state: 'active', user: { id: 1, username: 'ana', role: 'Admin' } },
     { state: 'first_access' },
     { state: 'first_access', step: 'done' },
     { state: 'anonymous', reason: 'other' },
@@ -92,7 +96,10 @@ describe('SessionState', () => {
   });
 
   it('refuses extra fields, so nothing leaks through a response', () => {
-    const value = { state: 'active', user: { id: 1, username: 'ana', passwordHash: 'x' } };
+    const value = {
+      state: 'active',
+      user: { id: 1, username: 'ana', role: 'admin', passwordHash: 'x' },
+    };
 
     expect(SessionState.safeParse(value).success).toBe(false);
   });

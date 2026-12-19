@@ -26,7 +26,7 @@ export const ENROLLMENT = {
 
 export const LOCKED_UNTIL = '2026-12-08T17:32:00.000Z';
 
-const ACTIVE: SessionState = { state: 'active', user: { id: 1, username: 'admin' } };
+const ACTIVE: SessionState = { state: 'active', user: { id: 1, username: 'admin', role: 'admin' } };
 
 // One simulated session for the whole test; resetAuthState() puts it back before the next test.
 let session: SessionState = ACTIVE;
@@ -72,7 +72,7 @@ export const authHandlers = [
       return error(423, 'ACCOUNT_LOCKED', { lockedUntil: LOCKED_UNTIL });
     }
     if (body.code !== CODES.right) return error(401, 'INVALID_CODE');
-    session = { state: 'active', user: { id: 2, username: 'ana' } };
+    session = { state: 'active', user: { id: 2, username: 'ana', role: 'admin' } };
     return HttpResponse.json(session);
   }),
 
@@ -100,7 +100,7 @@ export const authHandlers = [
       return error(423, 'ACCOUNT_LOCKED', { lockedUntil: LOCKED_UNTIL });
     }
     if (body.code !== CODES.right) return error(400, 'INVALID_CODE');
-    session = { state: 'active', user: { id: 3, username: 'novo' } };
+    session = { state: 'active', user: { id: 3, username: 'novo', role: 'admin' } };
     return HttpResponse.json(session);
   }),
 
