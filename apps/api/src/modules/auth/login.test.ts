@@ -182,7 +182,7 @@ describe('POST /api/auth/login and POST /api/auth/totp', () => {
     expect(second.statusCode).toBe(200);
     expect(SessionState.parse(second.json())).toEqual({
       state: 'active',
-      user: { id: anaId, username: 'ana' },
+      user: { id: anaId, username: 'ana', role: 'admin' },
     });
     expect(cookieOf(second)).toBeDefined();
     expect(cookieOf(second)).not.toBe(cookieOf(first));

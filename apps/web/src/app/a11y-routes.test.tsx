@@ -21,7 +21,10 @@ interface RouteCase {
   session: SessionState;
 }
 
-const SIGNED_IN: SessionState = { state: 'active', user: { id: 1, username: 'teste' } };
+const SIGNED_IN: SessionState = {
+  state: 'active',
+  user: { id: 1, username: 'teste', role: 'admin' },
+};
 
 const ROUTES: RouteCase[] = [
   { route: '/', url: '/', session: SIGNED_IN },

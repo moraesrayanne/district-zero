@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Role } from '../domain/role';
 
 // Lowercased before the checks, so "Ana" and "ana" are the same login.
 export const Username = z
@@ -31,6 +32,7 @@ export type FirstAccessStep = z.infer<typeof FirstAccessStep>;
 export const SessionUser = z.strictObject({
   id: z.number().int().positive(),
   username: z.string().min(1),
+  role: Role,
 });
 export type SessionUser = z.infer<typeof SessionUser>;
 

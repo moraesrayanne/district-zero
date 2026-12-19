@@ -16,7 +16,7 @@ const NOTICE = 'Esta área só está disponível no computador';
 const PAINEL = 'Boas-vindas, sobrevivente.';
 const noSession: SessionSource = { get: () => Promise.resolve({ state: 'anonymous' }) };
 const activeSession = (username = 'teste'): SessionSource => ({
-  get: () => Promise.resolve({ state: 'active', user: { id: 1, username } }),
+  get: () => Promise.resolve({ state: 'active', user: { id: 1, username, role: 'admin' } }),
 });
 
 describe('DesktopOnlyNotice', () => {
@@ -170,7 +170,7 @@ describe('requireSession', () => {
     await screen.findByRole('heading', { level: 1, name: 'Entrar' });
 
     // What the login screen (E3-10) does after signing in.
-    session = { state: 'active', user: { id: 1, username: 'teste' } };
+    session = { state: 'active', user: { id: 1, username: 'teste', role: 'admin' } };
     await router.navigate({ to: router.state.location.search.redirect ?? '/' });
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Mods' })).toBeInTheDocument();

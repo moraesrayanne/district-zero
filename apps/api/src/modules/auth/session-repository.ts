@@ -7,6 +7,7 @@ export interface SessionRow {
   id: number;
   userId: number;
   username: string;
+  role: string;
   stage: SessionStage;
   createdAt: Date;
   lastUsedAt: Date;
@@ -68,6 +69,7 @@ const columns = {
   id: sessions.id,
   userId: sessions.userId,
   username: users.username,
+  role: users.role,
   stage: sessions.stage,
   createdAt: sessions.createdAt,
   lastUsedAt: sessions.lastUsedAt,

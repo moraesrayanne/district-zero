@@ -5,6 +5,7 @@ import { type ActivityService } from '../activity';
 import { createFailureRecorder, isLocked, lockedError } from './lockout';
 import { type TotpLoginResult } from './login-service';
 import { type PasswordHasher } from './ports';
+import { readRole } from './role';
 import { type User, type UserRepository } from './repository';
 import { type AuthService } from './service';
 import { type SessionInfo, type SessionOrigin, type SessionsService } from './sessions';
@@ -128,7 +129,10 @@ export function createFirstAccessService({
       });
       const issued = await sessions.promote(session.id, 'active');
       if (!issued) throw signInAgain();
-      return { session: issued, user: { id: user.id, username: user.username } };
+      return {
+        session: issued,
+        user: { id: user.id, username: user.username, role: readRole(user.id, user.role) },
+      };
     },
   };
 }

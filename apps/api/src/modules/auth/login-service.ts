@@ -6,6 +6,7 @@ import { type Logger } from '../../platform/logger';
 import { type ActivityService } from '../activity';
 import { createFailureRecorder, isLocked, lockedError } from './lockout';
 import { type PasswordHasher } from './ports';
+import { readRole } from './role';
 import { type UserRepository } from './repository';
 import { type AuthService } from './service';
 import {
@@ -139,7 +140,10 @@ export function createLoginService({
 
       await repository.clearFailedAttempts(user.id, clock.now());
       await activity.record({ actor: user.id, action: 'auth.login', ip: origin.ip });
-      return { session: issued, user: { id: user.id, username: user.username } };
+      return {
+        session: issued,
+        user: { id: user.id, username: user.username, role: readRole(user.id, user.role) },
+      };
     },
   };
 }

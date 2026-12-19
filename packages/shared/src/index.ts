@@ -21,6 +21,7 @@ export * from './domain/auto-shutdown';
 export * from './domain/changes';
 export * from './domain/players';
 export * from './domain/players-history';
+export * from './domain/role';
 export * from './domain/server-status';
 export * from './domain/world';
 export * from './errors';

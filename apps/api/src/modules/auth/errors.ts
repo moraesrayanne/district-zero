@@ -25,3 +25,13 @@ export class UserNotFoundError extends Error {
     this.name = 'UserNotFoundError';
   }
 }
+
+export class UnknownRoleError extends Error {
+  constructor(
+    readonly userId: number,
+    readonly role: unknown,
+  ) {
+    super(`user ${userId} has a profile that no code knows`);
+    this.name = 'UnknownRoleError';
+  }
+}

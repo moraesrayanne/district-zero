@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import { ROLES } from '@dz/shared';
 import { check, index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 // Where a session stands in the login: after the password it waits for the TOTP code
@@ -18,6 +19,9 @@ export const users = sqliteTable(
     passwordHash: text('password_hash').notNull(),
     // On at the creation and at every reset: the account does nothing but the first access.
     mustChangePassword: integer('must_change_password', { mode: 'boolean' }).notNull(),
+    // The profile (ADR-0018). Born `admin` so an account made before the profiles stays whole; the
+    // check keeps a value no code knows out of the table.
+    role: text({ enum: ROLES }).notNull().default('admin'),
     // Set only while the password is a temporary one.
     temporaryPasswordExpiresAt: integer('temporary_password_expires_at', { mode: 'timestamp_ms' }),
     // Confirmed secret, stored encrypted. NULL means the account has no 2FA yet.
@@ -33,7 +37,10 @@ export const users = sqliteTable(
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
     updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
   },
-  (table) => [check('users_username_lowercase', sql`${table.username} = lower(${table.username})`)],
+  (table) => [
+    check('users_username_lowercase', sql`${table.username} = lower(${table.username})`),
+    check('users_role_known', sql`${table.role} in ('admin', 'operator')`),
+  ],
 );
 
 export const sessions = sqliteTable(

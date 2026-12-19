@@ -60,7 +60,10 @@ async function stateOf(
   if (session.stage === 'first_access') {
     return { state: 'first_access', step: await sessions.firstAccessStep(session.userId) };
   }
-  return { state: 'active', user: { id: session.userId, username: session.username } };
+  return {
+    state: 'active',
+    user: { id: session.userId, username: session.username, role: session.role },
+  };
 }
 
 // The service ended the session in these two cases; the browser stops carrying it.

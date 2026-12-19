@@ -28,7 +28,12 @@ describe('user repository', () => {
   it('creates a user and finds it by name and by id', async () => {
     const created = await repository().create(newUser('ana'));
 
-    expect(created).toMatchObject({ id: 1, username: 'ana', mustChangePassword: true });
+    expect(created).toMatchObject({
+      id: 1,
+      username: 'ana',
+      mustChangePassword: true,
+      role: 'admin',
+    });
     expect(await repository().findByUsername('ana')).toEqual(created);
     expect(await repository().findById(1)).toEqual(created);
   });
@@ -42,6 +47,21 @@ describe('user repository', () => {
     await repository().create(newUser('ana'));
 
     await expect(repository().create(newUser('ana'))).rejects.toBeInstanceOf(UsernameTakenError);
+  });
+
+  it('lets the database refuse a profile that is not known', () => {
+    const insert = (role: string) =>
+      database.client
+        .prepare(
+          `INSERT INTO users (username, password_hash, must_change_password, role,
+                              password_changed_at, created_at, updated_at)
+           VALUES ('bia', 'x', 0, ?, 1, 1, 1)`,
+        )
+        .run(role);
+
+    expect(() => insert('root')).toThrow();
+    expect(() => insert('Admin')).toThrow();
+    expect(insert('operator').changes).toBe(1);
   });
 
   it('lets the database refuse a name that is not lowercase', async () => {

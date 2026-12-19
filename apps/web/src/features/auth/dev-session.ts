@@ -19,7 +19,7 @@ let signedOut = false;
 
 export function readDevSession(): SessionState {
   if (signedOut) return { state: 'anonymous' };
-  return { state: 'active', user: { id: 1, username: 'Ray' } };
+  return { state: 'active', user: { id: 1, username: 'Ray', role: 'admin' } };
 }
 
 export function endDevSession() {
