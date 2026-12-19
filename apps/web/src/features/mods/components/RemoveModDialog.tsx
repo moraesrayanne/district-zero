@@ -8,8 +8,8 @@ import {
 import { Link } from '@tanstack/react-router';
 import { useRef, useState, type ReactNode, type RefObject } from 'react';
 
-import { PasswordConfirmDialog } from '@/features/auth';
 import { isApiError } from '@/shared/api/errors';
+import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
 import { LockIcon, TriangleMarkIcon } from '@/shared/ui/icons';
 import { Button } from '@/shared/ui/primitives/button';
 import { buttonVariants } from '@/shared/ui/primitives/button-variants';
@@ -49,8 +49,6 @@ interface RemoveModDialogProps {
   // Every way out of the dialog: cancel, Esc, the end of the removal.
   onClose: () => void;
   onRemoved: (response: RemoveModResponse) => void;
-  // Too many wrong passwords: the screen tells until when (ISO time).
-  onLocked: (lockedUntil: string) => void;
 }
 
 function stopFromCheck(check: RemovalCheckResponse): Stop | null {
@@ -273,8 +271,8 @@ function Warning({
 
 // Removing a mod is the most dangerous thing the screen does, so it goes in steps: the dialog
 // first checks the map, the backup and the dependents; only a removal that can go on asks for
-// the warning to be read and for the password.
-export function RemoveModDialog({ mod, onClose, onRemoved, onLocked }: RemoveModDialogProps) {
+// the warning to be read.
+export function RemoveModDialog({ mod, onClose, onRemoved }: RemoveModDialogProps) {
   const check = useRemovalCheck(mod.workshopId);
   const remove = useRemoveMod();
   const [acknowledged, setAcknowledged] = useState(false);
@@ -332,7 +330,7 @@ export function RemoveModDialog({ mod, onClose, onRemoved, onLocked }: RemoveMod
   if (stop) return <StopDialog mod={mod} stop={stop} onClose={onClose} />;
 
   return (
-    <PasswordConfirmDialog
+    <ConfirmDialog
       open
       onOpenChange={(open) => {
         if (!open) onClose();
@@ -342,9 +340,9 @@ export function RemoveModDialog({ mod, onClose, onRemoved, onLocked }: RemoveMod
       confirmLabel="Remover mod"
       tone="danger"
       confirmDisabled={!acknowledged}
-      onConfirm={async (password) => {
+      onConfirm={async () => {
         try {
-          onRemoved(await remove.mutateAsync({ workshopId: mod.workshopId, password }));
+          onRemoved(await remove.mutateAsync(mod.workshopId));
         } catch (error) {
           // The world changed since the check: the dialog turns into the explanation.
           const reason = stopFromError(error);
@@ -352,12 +350,8 @@ export function RemoveModDialog({ mod, onClose, onRemoved, onLocked }: RemoveMod
           throw error;
         }
       }}
-      onLocked={(lockedUntil) => {
-        onLocked(lockedUntil);
-        onClose();
-      }}
     >
       <Warning check={check.data} acknowledged={acknowledged} onAcknowledge={setAcknowledged} />
-    </PasswordConfirmDialog>
+    </ConfirmDialog>
   );
 }

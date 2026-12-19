@@ -165,7 +165,7 @@ const MODULES: readonly ModuleFactory[] = [
   ({ backupRuns, backupRequests }) =>
     createBackupRoutes({ runs: backupRuns, requests: backupRequests }),
   ({ autoShutdown }) => createAutoShutdownRoutes({ autoShutdown }),
-  ({ mods, passwordConfirmation }) => createModsRoutes({ mods, passwordConfirmation }),
+  ({ mods }) => createModsRoutes({ mods }),
   ({ world }) => createWorldRoutes({ world }),
 ];
 

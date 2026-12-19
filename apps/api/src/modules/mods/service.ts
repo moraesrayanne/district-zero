@@ -84,12 +84,11 @@ export interface ModsService {
     ip?: string;
     request: ParsedInstallRequest;
   }): Promise<InstallModResponse>;
-  // What the window of the removal tells before asking for the password; creates nothing.
+  // What the window of the removal tells before it is confirmed; creates nothing.
   // MOD_HAS_PENDING_CHANGE and MOD_NOT_INSTALLED stop it.
   checkRemoval(workshopId: string): Promise<RemovalCheckResponse>;
   // The same check again, then MOD_PROVIDES_MAP_IN_USE or NO_RECENT_BACKUP stop it; otherwise the
-  // removal goes to the changes (written now with the server off, pending otherwise). The password
-  // was confirmed by the route.
+  // removal goes to the changes (written now with the server off, pending otherwise).
   removeMod(input: {
     actor: Extract<Author, { kind: 'user' }>;
     ip?: string;

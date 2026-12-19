@@ -81,17 +81,17 @@ describe('the answers of the install', () => {
 });
 
 describe('RemoveModRequest', () => {
-  const body = { password: 'a-password', acknowledgeDataLoss: true };
+  const body = { acknowledgeDataLoss: true };
 
-  it('needs the password and the acknowledgment that the saved world may lose things', () => {
+  it('needs the acknowledgment that the saved world may lose things', () => {
     expect(RemoveModRequest.parse(body)).toEqual(body);
-    expect(RemoveModRequest.safeParse({ password: 'a-password' }).success).toBe(false);
-    expect(RemoveModRequest.safeParse({ ...body, acknowledgeDataLoss: false }).success).toBe(false);
-    expect(RemoveModRequest.safeParse({ acknowledgeDataLoss: true }).success).toBe(false);
+    expect(RemoveModRequest.safeParse({}).success).toBe(false);
+    expect(RemoveModRequest.safeParse({ acknowledgeDataLoss: false }).success).toBe(false);
   });
 
-  it('refuses a field beyond the contract', () => {
+  it('refuses a field beyond the contract, the password included', () => {
     expect(RemoveModRequest.safeParse({ ...body, workshopId: '1' }).success).toBe(false);
+    expect(RemoveModRequest.safeParse({ ...body, password: 'a-password' }).success).toBe(false);
   });
 });
 

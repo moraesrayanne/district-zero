@@ -12,7 +12,6 @@ import { InstalledTab } from './InstalledTab';
 import { ModDetailsDialog } from './ModDetailsDialog';
 import { InstallModDialog } from './InstallModDialog';
 import { NewlyFailedBanner } from './NewlyFailedBanner';
-import { RemovalLockedBanner } from './RemovalLockedBanner';
 import { RemoveModDialog } from './RemoveModDialog';
 import { WorkshopTab } from './WorkshopTab';
 
@@ -43,29 +42,16 @@ export function ModsPage() {
     previewUrl: string | null;
   } | null>(null);
   const [removing, setRemoving] = useState<InstalledMod | null>(null);
-  const [lockedUntil, setLockedUntil] = useState<string | null>(null);
   const view = useCallback(
     (mod: { workshopId: string; title: string; previewUrl: string | null }) => {
       setViewing({ workshopId: mod.workshopId, title: mod.title, previewUrl: mod.previewUrl });
     },
     [],
   );
-  const unlock = useCallback(() => {
-    setLockedUntil(null);
-  }, []);
 
   return (
     <>
-      <PageHeader
-        eyebrow="Steam Workshop"
-        title="Mods"
-        alerts={
-          <>
-            <NewlyFailedBanner />
-            {lockedUntil && <RemovalLockedBanner lockedUntil={lockedUntil} onElapsed={unlock} />}
-          </>
-        }
-      />
+      <PageHeader eyebrow="Steam Workshop" title="Mods" alerts={<NewlyFailedBanner />} />
       <Tabs
         value={tab}
         onValueChange={(value) => {
@@ -144,7 +130,6 @@ export function ModsPage() {
             const { title, description } = REMOVED_TEXT[response.result];
             toast.success(title, { description });
           }}
-          onLocked={setLockedUntil}
         />
       )}
     </>

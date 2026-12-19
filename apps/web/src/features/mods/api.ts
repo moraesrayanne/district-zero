@@ -28,7 +28,7 @@ export function getInstalledMods(signal?: AbortSignal): Promise<InstalledModsRes
   return get('/api/mods', { response: InstalledModsResponse, signal });
 }
 
-// What removing would meet (map, backup, dependents), read without a password.
+// What removing would meet (map, backup, dependents), read before the removal is confirmed.
 export function getRemovalCheck(
   workshopId: string,
   signal?: AbortSignal,
@@ -36,11 +36,10 @@ export function getRemovalCheck(
   return get(modPath(workshopId, 'removal-check'), { response: RemovalCheckResponse, signal });
 }
 
-// The password goes in the body and nowhere else: not in the cache, not in the URL.
-export function removeMod(workshopId: string, password: string): Promise<RemoveModResponse> {
+export function removeMod(workshopId: string): Promise<RemoveModResponse> {
   return post(modPath(workshopId, 'remove'), {
     request: RemoveModRequest,
-    body: { password, acknowledgeDataLoss: true },
+    body: { acknowledgeDataLoss: true },
     response: RemoveModResponse,
   });
 }
