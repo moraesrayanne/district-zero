@@ -53,6 +53,14 @@
 	}
 }
 
+# Another site of the same machine, optional (DZ_SECOND_SITE_DOMAIN in deploy/.env): this Caddy owns
+# ports 80 and 443, so it also does the HTTPS of that site and forwards it as it is. The headers
+# above are not added: that site sends its own. Without the variable the address is a port that is
+# not published, so nothing answers from outside.
+{$DZ_SECOND_SITE:http://127.0.0.1:8082} {
+	reverse_proxy {$DZ_SECOND_SITE_UPSTREAM:home-dash:80}
+}
+
 # Only for the container health check, inside the container: the site above answers on its domain
 # only, and over HTTPS.
 http://127.0.0.1:8081 {

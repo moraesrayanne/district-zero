@@ -7,7 +7,7 @@ import http from 'node:http';
 import https from 'node:https';
 import type { LookupFunction } from 'node:net';
 import path from 'node:path';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 const DOMAIN = process.env.DZ_DOMAIN ?? 'dz.localhost';
 const ORIGIN = `https://${DOMAIN}`;
@@ -23,6 +23,10 @@ const CSP =
   'https://cdn.cloudflare.steamstatic.com; ' +
   "font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; " +
   "form-action 'self'; frame-ancestors 'none'";
+
+// The other site of the machine (compose.sim.yaml), and the container that stands in for it.
+const SECOND_DOMAIN = 'second.localhost';
+const STAND_IN = 'dz-test-second-site';
 
 const CSRF_HEADERS = { 'X-DZ-CSRF': '1' };
 const SESSION_COOKIE = '__Host-dz_session';
@@ -42,21 +46,20 @@ interface Reply {
 }
 
 interface RequestOptions {
+  hostname?: string;
   scheme?: 'http' | 'https';
   method?: string;
   headers?: Record<string, string>;
   body?: unknown;
 }
 
-function baseOptions(scheme: 'http' | 'https') {
-  return scheme === 'https'
-    ? { hostname: DOMAIN, port: 443, ca, lookup }
-    : { hostname: DOMAIN, port: 80, lookup };
+function baseOptions(scheme: 'http' | 'https', hostname = DOMAIN) {
+  return scheme === 'https' ? { hostname, port: 443, ca, lookup } : { hostname, port: 80, lookup };
 }
 
 // Node's own client, with no redirects and no decompression: the test sees what Caddy sent.
 function send(urlPath: string, options: RequestOptions = {}): Promise<Reply> {
-  const { scheme = 'https', method = 'GET', headers = {}, body } = options;
+  const { hostname, scheme = 'https', method = 'GET', headers = {}, body } = options;
   const payload = body === undefined ? undefined : JSON.stringify(body);
   const requestHeaders = {
     ...headers,
@@ -81,7 +84,12 @@ function send(urlPath: string, options: RequestOptions = {}): Promise<Reply> {
         }),
       );
     };
-    const settings = { ...baseOptions(scheme), path: urlPath, method, headers: requestHeaders };
+    const settings = {
+      ...baseOptions(scheme, hostname),
+      path: urlPath,
+      method,
+      headers: requestHeaders,
+    };
     const request =
       scheme === 'https' ? https.request(settings, onResponse) : http.request(settings, onResponse);
     request.on('error', reject);
@@ -311,6 +319,50 @@ describe('through Caddy', () => {
 
       expect(reply.headers['content-encoding']).toBe('gzip');
       expect(reply.headers.vary).toContain('Accept-Encoding');
+    });
+  });
+
+  describe('second site', () => {
+    const remove = () => execFileSync('docker', ['rm', '--force', STAND_IN], { stdio: 'ignore' });
+
+    afterAll(remove);
+
+    it('answers 502 while the other project is down, and the dashboard keeps working', async () => {
+      const [other, own] = await Promise.all([
+        send('/', { hostname: SECOND_DOMAIN }),
+        send('/api/health'),
+      ]);
+
+      expect(other.status).toBe(502);
+      expect(own.status).toBe(200);
+    });
+
+    it('forwards the site as it is, over HTTPS, to the other project', async () => {
+      // The web image has a Caddy: here it only says what reached it.
+      const said = '{http.request.host} {http.request.header.X-Forwarded-Proto} {http.request.uri}';
+      execFileSync('docker', [
+        ...['run', '--detach', '--name', STAND_IN],
+        ...['--network', 'web-proxy', '--network-alias', 'home-dash'],
+        ...['dz-dashboard/web:dev', 'caddy', 'respond', '--listen', ':80', '--body', said],
+      ]);
+
+      const reply = await vi.waitFor(
+        async () => {
+          const answer = await send('/api/health?x=1', { hostname: SECOND_DOMAIN });
+          expect(answer.status).toBe(200);
+          return answer;
+        },
+        { timeout: 20_000, interval: 500 },
+      );
+      expect(text(reply)).toBe(`${SECOND_DOMAIN} https /api/health?x=1`);
+      // The headers of the dashboard are not forced on the other site.
+      expect(reply.headers['content-security-policy']).toBeUndefined();
+    });
+
+    it('redirects HTTP to HTTPS', async () => {
+      const reply = await send('/x', { hostname: SECOND_DOMAIN, scheme: 'http' });
+
+      expect(reply.headers.location).toBe(`https://${SECOND_DOMAIN}/x`);
     });
   });
 

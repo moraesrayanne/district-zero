@@ -51,11 +51,11 @@ documento à parte.
 
 Três contêineres, do projeto `dz-dashboard` (`deploy/compose.yaml`):
 
-| Serviço      | Imagem                          | O que faz                                                                        | Rede                |
-| ------------ | ------------------------------- | -------------------------------------------------------------------------------- | ------------------- |
-| `caddy`      | `dz-dashboard/web:<tag>`        | Serve o site, emite o certificado e redireciona HTTP para HTTPS. Portas 80 e 443 | `edge`              |
-| `api`        | `dz-dashboard/api:<tag>`        | A API, o banco SQLite e a CLI de contas. Roda como UID 1000                      | `edge` e `control`  |
-| `controller` | `dz-dashboard/controller:<tag>` | Fala com o Docker. Único com o socket do Docker; só age no contêiner do jogo     | `control` (interna) |
+| Serviço      | Imagem                          | O que faz                                                                        | Rede                 |
+| ------------ | ------------------------------- | -------------------------------------------------------------------------------- | -------------------- |
+| `caddy`      | `dz-dashboard/web:<tag>`        | Serve o site, emite o certificado e redireciona HTTP para HTTPS. Portas 80 e 443 | `edge` e `web-proxy` |
+| `api`        | `dz-dashboard/api:<tag>`        | A API, o banco SQLite e a CLI de contas. Roda como UID 1000                      | `edge` e `control`   |
+| `controller` | `dz-dashboard/controller:<tag>` | Fala com o Docker. Único com o socket do Docker; só age no contêiner do jogo     | `control` (interna)  |
 
 - Só o `caddy` publica portas (80 e 443, TCP). A rede `control` é interna: sem rota para fora.
 - O jogo roda no contêiner `district-zero`, num compose próprio, **fora** deste projeto. Nenhum
@@ -204,6 +204,31 @@ ls -l deploy/.env
 ```
 
 O `ls -l` deve mostrar `-rw-------` e o usuário de manutenção como dono.
+
+### 2.5 Outro site na mesma VPS (opcional)
+
+O Caddy do dashboard é o dono das portas 80 e 443. Se a VPS tiver outro site (por exemplo, o painel do
+repositório `home-dash`), é este Caddy que recebe o endereço dele, cuida do certificado e repassa tudo
+pela rede `web-proxy`, que este compose cria.
+
+1. No DNS, aponte o endereço do outro site para a VPS.
+2. No `deploy/.env`, preencha `DZ_SECOND_SITE_DOMAIN` (só o nome, sem `https://`).
+3. Suba de novo, com a mesma versão que está no ar:
+
+   ```bash
+   export DZ_VERSION=<tag-atual>
+   docker compose -f deploy/compose.yaml up -d --wait
+   ```
+
+   O Caddy é recriado: o dashboard sai do ar por alguns segundos. O jogo não é afetado.
+
+4. Suba o outro projeto, com o contêiner dele na rede `web-proxy`. Até lá, o endereço responde 502.
+
+_Desfazer_: apague a variável e repita o passo 3.
+
+> [!NOTE]
+> Com o outro projeto no ar, `docker compose -f deploy/compose.yaml down` avisa que não conseguiu
+> apagar a rede `web-proxy`, porque ela está em uso. É o esperado: o resto é desligado normalmente.
 
 ## 3. Antes de publicar
 

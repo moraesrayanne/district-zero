@@ -22,7 +22,7 @@ function validConfig() {
   return {
     services: {
       caddy: hardened({
-        networks: { edge: null },
+        networks: { edge: null, 'web-proxy': null },
         cap_add: ['NET_BIND_SERVICE'],
         ports: [{ mode: 'ingress', target: 80, published: '80', protocol: 'tcp' }],
         volumes: [{ type: 'volume', source: 'caddy-data', target: '/data' }],
@@ -60,7 +60,7 @@ function validConfig() {
         ],
       }),
     },
-    networks: { edge: {}, control: { internal: true } },
+    networks: { edge: {}, 'web-proxy': { name: 'web-proxy' }, control: { internal: true } },
   };
 }
 
@@ -182,6 +182,13 @@ test('fails when a service other than caddy publishes a port', () => {
     config.services.api.ports = [{ target: 3000, published: '3000' }];
   });
   assert.deepEqual(problems, ['api: must not publish ports (only caddy may)']);
+});
+
+test('fails when a service other than caddy joins the network shared with other projects', () => {
+  const problems = problemsAfter((config) => {
+    config.services.api.networks['web-proxy'] = null;
+  });
+  assert.deepEqual(problems, ['api: must not be on the "web-proxy" network (only caddy may)']);
 });
 
 test('requires the same hardening of every service', () => {
