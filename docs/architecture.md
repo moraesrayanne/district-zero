@@ -58,6 +58,8 @@ O PRD define a forma geral (§11). Estas são as forças que guiam as decisões 
 - A rede `edge` liga o Caddy à API. A rede `control` é `internal: true` e só a API e o controller
   participam dela. O Caddy não alcança o controller, e o controller não tem saída para a internet.
 - Só o Caddy publica portas (§11.6). A API e o controller não publicam nenhuma.
+- A rede `web-proxy` tem só o Caddy deste projeto. Por ela ele repassa um segundo site da mesma VPS
+  (`DZ_SECOND_SITE_DOMAIN`, opcional), que entra na rede pelo próprio compose.
 - Todo contêiner tem `mem_limit` e `cpus`, `read_only: true` sempre que possível,
   `cap_drop: [ALL]`, `no-new-privileges` e roda com usuário sem privilégios (o controller usa o
   grupo dono do socket do Docker).
@@ -411,7 +413,8 @@ Podem mudar o desenho e devem ser conferidos antes ou durante as primeiras taref
 | [0017](adr/0017-player-history.md)                   | Histórico de jogadores: só nome e horários, 90 dias, tela só do computador (BKP-04)             | Aceito                |
 | [0018](adr/0018-permission-profiles.md)              | Perfis de permissão: Administrador e Operador, verificados na API, mudança só pela CLI          | Aceito                |
 
-Continuam em aberto no PRD (§16) e não são decididos aqui: proxy reverso compartilhado com outros
-serviços da VPS (#1: o dashboard sobe com o próprio Caddy; se o home lab for público, os dois passam
-a usar um único proxy), tempos limite (#3), "Criar backup agora" (#5)
+O proxy reverso compartilhado (PRD §16, #1) foi resolvido assim: o Caddy deste projeto continua dono
+das portas 80 e 443 e repassa também um segundo site da VPS, opcional.
+
+Continuam em aberto no PRD (§16) e não são decididos aqui: tempos limite (#3), "Criar backup agora" (#5)
 e domínio (#11). As decisões que aparecem durante as tarefas estão no [backlog](backlog.md).

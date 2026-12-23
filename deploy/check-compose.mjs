@@ -10,6 +10,8 @@ const CONTROL_NETWORK = 'control';
 // The only service that publishes ports, and the only capability it may get back.
 const PROXY = 'caddy';
 const PROXY_CAPABILITY = 'NET_BIND_SERVICE';
+// Other compose projects of the machine join this network.
+const SHARED_NETWORK = 'web-proxy';
 
 // Inside the API: only these are for reading (PRD 11.5). The Server folder, run/ and the data
 // folder are written by the API.
@@ -118,6 +120,9 @@ export function checkCompose(config) {
     problems.push(...checkHardening(name, service));
     if (name !== PROXY && (service.ports ?? []).length > 0) {
       problems.push(`${name}: must not publish ports (only ${PROXY} may)`);
+    }
+    if (name !== PROXY && networkNames(service).includes(SHARED_NETWORK)) {
+      problems.push(`${name}: must not be on the "${SHARED_NETWORK}" network (only ${PROXY} may)`);
     }
   }
 

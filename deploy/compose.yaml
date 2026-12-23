@@ -37,7 +37,10 @@ services:
     environment:
       # The address of the dashboard, without scheme (the site address in the Caddyfile).
       DZ_DOMAIN: ${DZ_DOMAIN:?Set DZ_DOMAIN in deploy/.env (see deploy/.env.example)}
-    networks: [edge]
+      # Another site of the same machine (optional). Without it, a port that is not published.
+      DZ_SECOND_SITE: ${DZ_SECOND_SITE_DOMAIN:-http://127.0.0.1:8082}
+      DZ_SECOND_SITE_UPSTREAM: ${DZ_SECOND_SITE_UPSTREAM:-home-dash:80}
+    networks: [edge, web-proxy]
     depends_on:
       api:
         condition: service_healthy
@@ -184,6 +187,10 @@ volumes:
 
 networks:
   edge: {}
+  # Shared with the other site that Caddy forwards to, which joins it from its own compose project.
+  # Fixed name, so that project can find it. Only Caddy is here: never the API nor the controller.
+  web-proxy:
+    name: web-proxy
   # No route to the outside: only the API and the controller are attached.
   control:
     internal: true

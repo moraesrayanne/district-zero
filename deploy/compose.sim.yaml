@@ -19,6 +19,9 @@ services:
     ports: !override
       - '${DZ_SIM_HTTP_PORT:-80}:80'
       - '${DZ_SIM_HTTPS_PORT:-443}:443'
+    environment:
+      # The test puts a stand-in behind it (deploy/test/caddy.test.ts).
+      DZ_SECOND_SITE: second.localhost
 
   api:
     environment:
